@@ -1249,6 +1249,35 @@ label.btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; 
 @media(min-width:981px){.pool-live-install-card{display:none!important}}
 @media(max-width:360px){.pool-live-install-card{padding:12px}.pool-live-install-description{font-size:13px}}
 @media print{.pool-live-install-card{display:none!important}}
+
+/* TV TERUGBLIK: pas na alle wedstrijden; 30s voor/na pauze. */
+@media screen and (min-width:981px){
+ html.viewer-tv .viewer-day-cols .games.tv-review-on{position:relative;isolation:isolate}
+ html.viewer-tv .viewer-day-cols .tv-review-banner{
+   display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 3px;
+   align-items:center;gap:6px 12px;flex:0 0 auto;
+   padding:11px 14px 9px;border-left:5px solid var(--accent);
+   background:var(--surface2);color:var(--ink);font-family:var(--font-body)
+ }
+ html.viewer-tv .viewer-day-cols .tv-review-banner.is-second{border-left-color:var(--brand)}
+ html.viewer-tv .tv-review-heading{font-size:clamp(16px,1.35vw,25px);font-weight:900;letter-spacing:.025em}
+ html.viewer-tv .tv-review-countdown{font-size:clamp(11px,.85vw,15px);font-weight:750;color:var(--muted);white-space:nowrap}
+ html.viewer-tv .tv-review-track{grid-column:1 / -1;height:3px;background:var(--line);border-radius:8px;overflow:hidden}
+ html.viewer-tv .tv-review-track i{display:block;width:100%;height:100%;background:var(--accent);transform:scaleX(var(--review-progress,0));transform-origin:left center;transition:transform .7s linear}
+ html.viewer-tv .tv-review-banner.is-second .tv-review-track i{background:var(--brand)}
+ html.viewer-tv .tv-review-flash{
+   position:absolute;inset:0;z-index:10;pointer-events:none;
+   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+   padding:22px;text-align:center;background:var(--surface);
+   border:5px solid var(--accent);color:var(--ink);
+   animation:tv-review-fade 1.65s ease-out both
+ }
+ html.viewer-tv .tv-review-flash strong{font-size:clamp(36px,4vw,86px);font-weight:900;line-height:1.04;letter-spacing:.02em;color:var(--accent)}
+ html.viewer-tv .tv-review-flash span{font-size:clamp(20px,2.1vw,40px);font-weight:750}
+}
+@keyframes tv-review-fade{0%,32%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.tv-review-flash{display:none!important}.tv-review-track i{transition:none!important}}
+@media screen and (max-width:980px){.tv-review-banner,.tv-review-flash{display:none!important}}
 </style>
 </head>
 <body>
@@ -3675,15 +3704,37 @@ function tvPauseState(){
  if(elapsed<630000)return {phase:'pause',split,remaining:Math.ceil((630000-elapsed)/1000)};
  return {phase:'second',split};
 }
+/* Na een volledig gespeelde dag: een rustige TV-terugblik van 30 seconden
+   per helft. Deze klok is uitsluitend voor de TV; hij wijzigt geen uitslagen,
+   Firebase-gegevens of de normale live-pauze van 10 minuten. */
+let tvReviewStarted=0;
+let tvReviewDay='';
+let tvReviewLastPhase=null;
 function applyTvHalf(){
  const enabled=UI.viewer&&!mobielWeergave()&&document.documentElement.classList.contains('viewer-tv')&&UI.tab==='dag';
  const games=document.querySelector('.viewer-day-cols .games.public-match-list');
  const badge=document.getElementById('tvHalfIndicator');
  if(!games){if(badge)badge.style.display='none';return;}
  const rows=Array.from(games.children).filter(el=>el.classList.contains('game'));
- const state=enabled?tvPauseState():{phase:'first'};
+ let state=enabled?tvPauseState():{phase:'first'};
  const split=state.split||Math.ceil(rows.length/2);
  const staged=enabled&&!document.documentElement.classList.contains('viewer-compact')&&rows.length>split&&split>0;
+ const p=staged&&UI.dag?P.zoekPoule(T,UI.dag.key,UI.dag.nr):null;
+ const regularDone=!!(p&&p.schema&&p.schema.length===rows.length&&p.schema.every(g=>!!g.w));
+ // Zolang er een interne beslissingsplay-off openstaat is de speeldag niet klaar.
+ // Een aparte beste-nummer-3-play-off kan nog op een latere speeldag volgen.
+ const playoffDone=!!(p&&(!p.pp||p.pp.voltooid||p.ppOvergeslagen)&&(!p.fin||p.fin.voltooid));
+ const review=staged&&regularDone&&playoffDone;
+ const dayId=UI.dag?UI.dag.key+':'+UI.dag.nr:'';
+ if(review){
+   if(tvReviewDay!==dayId||!tvReviewStarted){
+     tvReviewDay=dayId;tvReviewStarted=Date.now();tvReviewLastPhase=null;
+   }
+   const elapsed=Math.max(0,Date.now()-tvReviewStarted);
+   state={phase:Math.floor(elapsed/30000)%2?'second':'first',split,review:true,remaining:30-Math.floor((elapsed%30000)/1000)};
+ }else{
+   tvReviewStarted=0;tvReviewDay='';tvReviewLastPhase=null;
+ }
  tvHalf=state.phase==='second'?1:0;
  rows.forEach((el,i)=>el.classList.toggle('tv-half-hidden',staged&&(state.phase==='pause'||(tvHalf===0?i>=split:i<split))));
  Array.from(games.children).filter(el=>el.classList.contains('pauze')).forEach(el=>{
@@ -3700,9 +3751,40 @@ function applyTvHalf(){
   if(!panel){panel=document.createElement('div');panel.className='tv-pause-panel';panel.setAttribute('role','status');games.appendChild(panel);}
   panel.innerHTML='<div class="tv-pause-title">PAUZE</div>';
  }else if(panel)panel.remove();
+ // De hele linker wedstrijdkaart verandert; de stand rechts blijft altijd staan.
+ let banner=games.querySelector('.tv-review-banner');
+ if(review){
+   if(!banner){
+     banner=document.createElement('div');banner.className='tv-review-banner';
+     banner.innerHTML='<span class="tv-review-heading"></span><span class="tv-review-countdown"></span><span class="tv-review-track"><i></i></span>';
+     games.insertBefore(banner,games.firstChild);
+   }
+   const first=state.phase==='first';
+   banner.classList.toggle('is-second',!first);
+   banner.querySelector('.tv-review-heading').textContent=first?'VOOR DE PAUZE · PARTIJEN 1–'+split:'NA DE PAUZE · PARTIJEN '+(split+1)+'–'+rows.length;
+   banner.querySelector('.tv-review-countdown').textContent='Wisselt over '+state.remaining+' sec';
+   banner.style.setProperty('--review-progress',String((30-state.remaining)/30));
+   if(tvReviewLastPhase!==null&&tvReviewLastPhase!==state.phase){
+     const flash=document.createElement('div');
+     flash.className='tv-review-flash';flash.setAttribute('aria-hidden','true');
+     const title=document.createElement('strong');title.textContent=first?'VOOR DE PAUZE':'NA DE PAUZE';
+     const detail=document.createElement('span');detail.textContent='Partijen '+(first?'1–'+split:(split+1)+'–'+rows.length);
+     flash.append(title,detail);games.appendChild(flash);
+     setTimeout(()=>flash.remove(),1700);
+   }
+   tvReviewLastPhase=state.phase;
+   games.classList.add('tv-review-on');
+ }else{
+   if(banner)banner.remove();
+   games.classList.remove('tv-review-on');
+   games.querySelectorAll('.tv-review-flash').forEach(el=>el.remove());
+ }
  const nextMatch=document.getElementById('viewerNextMatch');
  if(nextMatch){const label=staged&&state.phase==='pause'?'Eerstvolgende partij:':'Nu aan tafel:';const first=nextMatch.firstChild;if(first&&first.nodeType===3)first.textContent=label+' ';}
- if(badge){badge.style.display=staged?'inline-flex':'none';badge.textContent=state.phase==='pause'?'Pauze · 10 minuten':state.phase==='second'?'2e helft · blijft in beeld':state.remaining?'1e helft · pauze over '+state.remaining+' sec':'1e helft';}
+ if(badge){
+   badge.style.display=staged?'inline-flex':'none';
+   badge.textContent=review?(tvHalf?'Terugblik · na de pauze':'Terugblik · voor de pauze'):state.phase==='pause'?'Pauze · 10 minuten':state.phase==='second'?'2e helft · blijft in beeld':state.remaining?'1e helft · pauze over '+state.remaining+' sec':'1e helft';
+ }
 }
 setInterval(()=>{
  if(!UI.viewer||mobielWeergave()||!document.documentElement.classList.contains('viewer-tv')||UI.tab!=='dag'||document.hidden)return;
