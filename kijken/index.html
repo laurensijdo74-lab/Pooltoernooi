@@ -2601,6 +2601,14 @@ function derdeStatus(T, key, i) {
   const [pa, pb] = derdeBronPoules(T, key, i);
   if (!pa || !pb) return { status: 'geen' };
   if (!pouleAfgerond(T, pa) || !pouleAfgerond(T, pb)) {
+     // Een historisch opgeslagen beste-derde-play-off kan al beslist zijn,
+     // terwijl een bronpoule door een uitgestelde interne play-off nog 'open' lijkt.
+     // De opgeslagen winnaar blijft dan leidend, mits hij werkelijk deelnam.
+     const saved=T.derden&&T.derden[key]&&T.derden[key][i];
+     if(saved&&saved.winnaar&&[saved.a,saved.b].includes(saved.winnaar)&&
+        (saved.forfait||Array.isArray(saved.games)&&saved.games.some(g=>g.w))){
+       return {status:'beslist',winnaar:saved.winnaar,a:saved.a,b:saved.b,playoff:saved};
+     }
      const pending=[pa,pb].filter(p=>p.pp&&!p.pp.voltooid&&p.pp.k===3);
      return {status:'wacht', kandidaten:pending.flatMap(p=>p.pp.stappen[0].groep), a:null,b:null};
    }
@@ -2791,6 +2799,15 @@ function spelerRondeStatus(T, key, id) {
   synchroniseerPoule(T, p);
   const e = eindvolgorde(T, p), rang = e.indexOf(id) + 1;
   const pending = p.pp && !p.pp.voltooid;
+  // Een opgeslagen, besliste beste-derde-play-off gaat boven een verouderde
+  // bronpoulestatus. Dit werkt ook bij een later gespeelde interne play-off.
+  if (pr && pr.derden && rang === 3 && !pending) {
+    const pi=derdePaarIndexVoorPoule(T,key,p.nr);
+    if(pi>=0){const ds=derdeStatus(T,key,pi);
+      if(ds.status==='beslist' && (ds.a===id||ds.b===id))
+        return {s:ds.winnaar===id?'door':'uit',rang,poule:p.nr,derde:true};
+    }
+  }
   if (key === 'FIN' || !volgendeKey(T, key)) {
     if (pending) return { s: p.pp.stappen[0].groep.includes(id) ? 'playoff' : 'bezig', rang, poule: p.nr };
     return { s: rang === 1 ? 'winnaar' : 'uit', rang, poule: p.nr };
@@ -5157,9 +5174,12 @@ function toernooiStatistieken(){
       if(p)laatste={r,p};
     });
     if(!laatste){row.actief=!((T.spelers||[]).find(x=>x.id===row.id)||{}).reserve;return;}
+    // Ook een uitgestelde interne play-off mag een reeds besliste
+    // beste-derde-uitslag niet weer op 'In' zetten.
+    const st=P.spelerRondeStatus(T,laatste.r.key,row.id);
+    if(st.s==='uit'||st.s==='door'){row.actief=st.s==='door';return;}
     if(!P.pouleAfgerond(T,laatste.p)){row.actief=true;return;}
     if(!P.volgendeKey(T,laatste.r.key)){row.actief=P.eindvolgorde(T,laatste.p)[0]===row.id;return;}
-    const st=P.spelerRondeStatus(T,laatste.r.key,row.id);
     row.actief=st.s!=='uit';
   });
   return [...stats.values()].sort((a,b)=>b.gewonnen-a.gewonnen||b.eigenBreak-a.eigenBreak||a.verloren-b.verloren||a.naam.localeCompare(b.naam,'nl'));
