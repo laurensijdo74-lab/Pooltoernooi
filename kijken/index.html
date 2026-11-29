@@ -5119,8 +5119,42 @@ function toernooiStatistieken(){
       if(p)laatste={r,p};
     });
     if(!laatste){row.actief=!((T.spelers||[]).find(x=>x.id===row.id)||{}).reserve;return;}
-    if(!P.pouleAfgerond(T,laatste.p)){row.actief=true;return;}
-    if(!P.volgendeKey(T,laatste.r.key)){row.actief=P.eindvolgorde(T,laatste.p)[0]===row.id;return;}
+    const volgende=P.volgendeKey(T,laatste.r.key);
+    // Een al gelote volgende ronde is beslissend. Een speler die daar niet
+    // is ingeloot en ook niet via een open play-offplaats kan instromen, is uit.
+    if(volgende && P.rondeGeloot(T,volgende)){
+      const vervolg=T.rondes[volgende];
+      const direct=vervolg.poules.some(p=>p.spelers.includes(row.id));
+      const mogelijk=vervolg.poules.some(p=>(p.spelers||[]).some(id=>{
+        if(!P.isPh(id))return false;
+        const h=T.ph&&T.ph[id];
+        if(h&&h.key===laatste.r.key){
+          if(h.soort==='pool'){
+            const bron=P.zoekPoule(T,h.key,h.poule);
+            return !!(bron&&bron.pp&&!bron.pp.voltooid&&bron.pp.stappen.some(st=>st.groep.includes(row.id)));
+          }
+          if(h.soort==='derde'){
+            const bronnen=P.derdeBronPoules(T,h.key,Number(h.i));
+            return bronnen.some(bron=>{
+              if(!bron||!bron.spelers.includes(row.id))return false;
+              if(!P.reguliereKlaar(bron))return true;
+              if(bron.pp&&!bron.pp.voltooid)return bron.pp.stappen.some(st=>st.groep.includes(row.id));
+              return P.eindvolgorde(T,bron)[2]===row.id;
+            });
+          }
+        }
+        if(id.startsWith('ph:'))return id.slice(3).split('|').includes(row.id);
+        return false;
+      }));
+      row.actief=direct||mogelijk;
+      return;
+    }
+    if(!P.pouleAfgerond(T,laatste.p)){
+      const kansen=P.pouleKansen(T,laatste.r.key,laatste.p);
+      row.actief=!!(kansen[row.id]&&kansen[row.id].kanDoor);
+      return;
+    }
+    if(!volgende){row.actief=P.eindvolgorde(T,laatste.p)[0]===row.id;return;}
     const st=P.spelerRondeStatus(T,laatste.r.key,row.id);
     row.actief=st.s!=='uit';
   });
