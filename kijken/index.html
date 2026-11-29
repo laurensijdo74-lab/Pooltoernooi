@@ -4015,12 +4015,12 @@ function rijStatus(key, p, rows, r, idx) {
       if (derde.status === 'wacht' && ander && !P.pouleAfgerond(T, ander)) {
         const dag = P.planDag(T, key, ander.nr);
         const wanneer = dag ? P.dagNaam(dag.datum) : 'andere poule';
-        return { cls: 'po', chip: '<span class="chip warn">Nr. 3 – wacht op uitslag ' + esc(wanneer) + '</span>' };
+        return { cls: 'po', chip: '<span class="chip info">Wacht op uitslag ' + esc(wanneer) + '</span>' };
       }
     }
     return { cls: 'po', chip: '<span class="chip warn">Nr. 3 play-off</span>' };
   }
-  if (st.s === 'bezig' && st.rang === 3) return { cls: '', chip: '<span class="chip info">Nr. 3 – wacht op andere poule</span>' };
+  if (st.s === 'bezig' && st.rang === 3) return { cls: '', chip: '<span class="chip info">Wacht op andere poule</span>' };
   return { cls: 'uit', chip: '<span class="chip bad">Uit</span>' };
 }
 
