@@ -12,6 +12,155 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./pool-live-red-apple-180.png">
 <meta name="apple-mobile-web-app-title" content="POOL LIVE">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<script id="pool-live-update-script">
+/* POOL LIVE: merk een nieuwe GEPUBLICEERDE kijkersapp op zonder extra bestanden.
+   Controleer bij openen en daarna elke 90 seconden. Ververs nooit ongevraagd
+   tijdens wedstrijden: de toeschouwer kiest zelf wanneer dat gebeurt. */
+(function () {
+  'use strict';
+  var CHECK_MS = 90000;
+  var SNOOZE_MS = 15 * 60 * 1000;
+  var currentVersion = '';
+  var knownHeaders = {etag: '', modified: ''};
+  var busy = false;
+  var updateFound = false;
+  var snoozedUntil = 0;
+  var notice = null;
+
+  // De cachebreker na een bewuste verversing hoort niet in gedeelde kijklinks.
+  try {
+    var clean = new URL(location.href);
+    if (clean.searchParams.has('_pool_fresh')) {
+      clean.searchParams.delete('_pool_fresh');
+      history.replaceState(history.state, '', clean.pathname + clean.search + clean.hash);
+    }
+  } catch (_) { /* De kijkersapp blijft altijd bruikbaar. */ }
+
+  function fingerprint(doc) {
+    // De statische, bij openen geparste HTML wordt vastgelegd VOORDAT de
+    // wedstrijden/Firebase die pagina dynamisch vullen.
+    if (!doc || !doc.documentElement) return '';
+    var html = doc.documentElement.outerHTML;
+    var hash = 2166136261;
+    for (var i = 0; i < html.length; i++) {
+      hash ^= html.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0).toString(16) + ':' + html.length;
+  }
+
+  function deployedIndex() {
+    var url = new URL(location.href);
+    url.hash = '';
+    url.search = '';
+    if (url.pathname.endsWith('/')) url.pathname += 'index.html';
+    else if (!/\.html?$/i.test(url.pathname)) url.pathname += '/index.html';
+    url.searchParams.set('_pool_check', String(Date.now()));
+    return url.href;
+  }
+
+  function responseHeaders(response) {
+    return {
+      etag: response.headers.get('etag') || '',
+      modified: response.headers.get('last-modified') || ''
+    };
+  }
+
+  function sameHeaders(a, b) {
+    if (a.etag && b.etag) return a.etag === b.etag;
+    if (a.modified && b.modified) return a.modified === b.modified;
+    return false;
+  }
+
+  async function remoteHtml() {
+    var response = await fetch(deployedIndex(), {cache: 'no-store', credentials: 'same-origin'});
+    if (!response.ok) return null;
+    var contentType = response.headers.get('content-type') || '';
+    if (contentType && !/html/i.test(contentType)) return null;
+    var source = await response.text();
+    if (!source.includes('id="app"') || !source.includes('pool-live-update-script')) return null;
+    var doc = new DOMParser().parseFromString(source, 'text/html');
+    return {version: fingerprint(doc), headers: responseHeaders(response)};
+  }
+
+  function dismiss() {
+    snoozedUntil = Date.now() + SNOOZE_MS;
+    if (notice) notice.remove();
+    notice = null;
+  }
+
+  function showNotice() {
+    if (!updateFound || document.hidden || Date.now() < snoozedUntil || notice) return;
+    notice = document.createElement('aside');
+    notice.id = 'poolLiveUpdateNotice';
+    notice.setAttribute('role', 'status');
+    notice.setAttribute('aria-live', 'polite');
+    notice.innerHTML = '<div class="pool-update-message"><strong>Nieuwe versie van POOL LIVE beschikbaar</strong>' +
+      '<span>Ververs om de nieuwste verbeteringen te bekijken.</span></div>' +
+      '<div class="pool-update-actions"><button type="button" class="pool-update-later">Later</button>' +
+      '<button type="button" class="pool-update-reload">Vernieuwen</button></div>';
+    notice.querySelector('.pool-update-later').addEventListener('click', dismiss);
+    notice.querySelector('.pool-update-reload').addEventListener('click', function () {
+      // Unieke URL voorkomt dat een oude HTML-versie uit de cache terugkomt.
+      var url = new URL(location.href);
+      url.searchParams.set('_pool_fresh', Date.now().toString(36));
+      location.replace(url.href);
+    });
+    document.body.appendChild(notice);
+  }
+
+  async function checkForUpdate() {
+    if (busy || updateFound || document.hidden || (navigator.onLine === false)) {
+      if (updateFound) showNotice();
+      return;
+    }
+    busy = true;
+    try {
+      var shouldDownload = !knownHeaders.etag && !knownHeaders.modified;
+      if (!shouldDownload) {
+        try {
+          var head = await fetch(deployedIndex(), {
+            method: 'HEAD', cache: 'no-store', credentials: 'same-origin'
+          });
+          shouldDownload = !head.ok || !sameHeaders(responseHeaders(head), knownHeaders);
+        } catch (_) { shouldDownload = true; }
+      }
+      if (!shouldDownload) return;
+      var remote = await remoteHtml();
+      if (!remote || !remote.version) return;
+      knownHeaders = remote.headers;
+      if (remote.version !== currentVersion) {
+        updateFound = true;
+        showNotice();
+      }
+    } catch (_) {
+      // Geen storende melding bij tijdelijk offline zijn of netwerkfouten.
+    } finally { busy = false; }
+  }
+
+  function start() {
+    currentVersion = fingerprint(document);
+    if (!currentVersion) return;
+    // De eerste check vangt ook een commit op die tijdens het laden is gepubliceerd.
+    setTimeout(checkForUpdate, 5000);
+    setInterval(function () {
+      if (updateFound) showNotice();
+      else checkForUpdate();
+    }, CHECK_MS);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) { if (updateFound) showNotice(); else checkForUpdate(); }
+    });
+    window.addEventListener('online', checkForUpdate);
+    window.addEventListener('focus', function () {
+      if (updateFound) showNotice();
+      else checkForUpdate();
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, {once: true});
+  else start();
+}());
+</script>
 <script id="pool-live-install-script">
 /* POOL LIVE: vrijblijvende installatie-uitnodiging bij eerste mobiele bezoek.
    Het echte Android-installatievenster mag alleen vanuit een gebruikersklik
@@ -1279,6 +1428,30 @@ label.btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; 
  .games.tv-review-fade-out > *, .games.tv-review-fade-in > *{animation:none!important;filter:none!important;opacity:1!important}
 }
 @media screen and (max-width:980px){.tv-review-banner{display:none!important}}
+
+/* POOL LIVE: compacte versie-updatebanner, voor telefoon en TV. */
+#poolLiveUpdateNotice{
+  position:fixed;z-index:250;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));
+  transform:translateX(-50%);box-sizing:border-box;
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  width:min(600px,calc(100vw - 28px));padding:13px 15px;
+  color:#f6f7ff;background:#172345;border:1px solid #78b9ff;
+  border-radius:12px;box-shadow:0 12px 38px #0008;
+  font:14px/1.35 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+}
+#poolLiveUpdateNotice .pool-update-message{display:flex;flex-direction:column;gap:3px;min-width:0}
+#poolLiveUpdateNotice .pool-update-message strong{font-size:15px;line-height:1.25;color:#fff}
+#poolLiveUpdateNotice .pool-update-message span{color:#d5e0f6}
+#poolLiveUpdateNotice .pool-update-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+#poolLiveUpdateNotice button{border-radius:8px;padding:8px 11px;font-family:inherit;font-size:13px;font-weight:700;line-height:1.25;cursor:pointer}
+#poolLiveUpdateNotice .pool-update-later{color:#e5e9fb;border:1px solid #657696;background:transparent}
+#poolLiveUpdateNotice .pool-update-reload{color:#10213d;border:1px solid #87caff;background:#a7d6ff}
+#poolLiveUpdateNotice button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+@media(max-width:620px){
+ #poolLiveUpdateNotice{flex-direction:column;align-items:stretch;gap:11px}
+ #poolLiveUpdateNotice .pool-update-actions{justify-content:flex-end}
+}
+@media print{#poolLiveUpdateNotice{display:none!important}}
 </style>
 </head>
 <body>
