@@ -1469,6 +1469,17 @@ label.btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; 
 .pool-live-news-actions button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 html.viewer-tv .pool-live-news-cover{display:none!important}
 @media print{.pool-live-news-cover,.pool-live-new-dot,.pool-live-new-tag{display:none!important}}
+
+/* POOL LIVE: informatie en bezwaar bij beperkte bezoekstatistieken; geen opstart-pop-up. */
+#poolLiveAnalyticsSettings{position:fixed;z-index:245;bottom:15px;left:15px;right:15px;max-width:530px;box-sizing:border-box;display:flex;flex-direction:column;gap:11px;padding:17px 19px;background:var(--surface,#142142);color:var(--ink,#fff);border:1px solid var(--line,#7894b0);border-radius:13px;box-shadow:0 12px 40px #0006;font:400 14px/1.5 var(--font-body,system-ui,sans-serif)}
+#poolLiveAnalyticsSettings strong{font-size:1.04rem;line-height:1.3}
+#poolLiveAnalyticsSettings p{margin:0;color:var(--muted,#b9c9de)}
+#poolLiveAnalyticsSettings .pool-analytics-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap}
+#poolLiveAnalyticsSettings button{font:700 .93rem var(--font-body,system-ui,sans-serif);cursor:pointer;border:1px solid var(--line,#7f91ae);border-radius:8px;padding:9px 15px;color:var(--ink,#fff);background:var(--surface2,#293958)}
+#poolLiveAnalyticsSettings button.pool-analytics-allow{background:var(--brand,#17613f);color:var(--brand-ink,#fff);border-color:var(--brand,#17613f)}
+#poolLiveAnalyticsSettings button:focus-visible{outline:2px solid var(--accent,#66c7ed);outline-offset:2px}
+@media (max-width:620px){#poolLiveAnalyticsSettings{max-width:none;bottom:8px;left:8px;right:8px;padding:14px}}
+@media print{#poolLiveAnalyticsSettings{display:none!important}}
 </style>
 </head>
 <body>
@@ -3667,7 +3678,7 @@ function poolLiveVoorStart(){
     (p.pp?.stappen||[]).some(st=>(st.games||[]).some(g=>g.w))));
   if(score)return false;
   const vandaag=poolLiveVandaag();
-  return vandaag<poolLivePlusDagen(dagen[0],-1);
+  return vandaag<dagen[0]||(vandaag===dagen[0]&&poolLiveUur()<14);
 }
 function poolLiveSwitcherHtml(){
   if(!UI.combined||!poolLiveMenuOpen)return '';
@@ -3678,7 +3689,8 @@ function poolLiveSwitcherHtml(){
   return '<div class="pool-live-switch noprint" id="poolLiveMenu" role="group" aria-label="Kies een openbaar toernooi">'+
     '<div class="pool-live-menu-title">Kies een openbaar toernooi</div>'+
     item('__auto__','Automatisch',auto?'Actueel: '+auto.naam:'Kies het actuele toernooi')+
-    poolLiveToernooien.map(t=>item(t.id,t.naam,(t.locatieNaam&&t.locatieNaam!==t.naam)?t.locatieNaam:'')).join('')+'</div>';
+    poolLiveToernooien.map(t=>item(t.id,t.naam,(t.locatieNaam&&t.locatieNaam!==t.naam)?t.locatieNaam:'')).join('')+
+    '<div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
 }
 function poolLiveFout(bericht){
   document.title='POOL LIVE – openbare toernooien';
@@ -3703,11 +3715,10 @@ async function poolLiveOpen(id, wijzigUrl){
     migreerNaLaden();UI.locEdit=T.locatieId;
     const d=publiekeActueleSpeeldag()||actueleSpeeldag();
     if(d)UI.dag={key:d.ronde,nr:d.poule};
-    // Tot de dag voor de eerste speeldag opent Loting; vanaf die dag de actuele speeldag.
-    if(poolLiveVoorStart()){UI.tab='standen';UI.stand=(T.plan.rondes[0]||{}).key||null;}
     if(wijzigUrl){const url=new URL(location.href);if(wijzigUrl==='auto')url.searchParams.delete('tournament');else url.searchParams.set('tournament',id);history.replaceState(null,'',url.pathname+url.search+url.hash);}
     UI.publicLink=location.href;UI.resetScroll=true;
     poolLiveNieuwsBijToernooi(T);render();startPubliekeVerversing();
+    window.dispatchEvent(new CustomEvent('pool-live-analytics-tournament'));
     return true;
   }catch(e){
     T=oldT;
@@ -5963,6 +5974,136 @@ window.POOL_ONLINE_CONFIG = window.POOL_ONLINE_CONFIG || {
   }
 };
 </script>
+<script id="pool-live-analytics-privacy">
+/* Privacyvriendelijke bezoekersmeting: geen Analytics-cookies of advertentiemeting.
+   Bezoekers zien GEEN toestemmingspop-up bij het openen. Bezwaar via toernooimenu.
+   Eerder uitgesproken weigeringen worden gerespecteerd. */
+(function(){
+  'use strict';
+  var OPT_OUT_KEY='pool_live_analytics_optout_v1';
+  var OLD_CHOICE_KEY='pool_live_analytics_choice_v1';
+  var disabled=false;
+  try {
+    if(localStorage.getItem(OPT_OUT_KEY)===null&&localStorage.getItem(OLD_CHOICE_KEY)==='declined')
+      localStorage.setItem(OPT_OUT_KEY,'1');
+    disabled=localStorage.getItem(OPT_OUT_KEY)==='1';
+    localStorage.removeItem(OLD_CHOICE_KEY);
+  } catch(e) { /* Browserinstellingen kunnen opslag blokkeren. */ }
+
+  // Ruim achtergebleven cookies van de eerdere versie op. Nieuwe GA4-metingen
+  // gebruiken analytics_storage=denied en schrijven zelf geen Analytics-cookies.
+  var id=(window.POOL_ONLINE_CONFIG&&window.POOL_ONLINE_CONFIG.firebase&&window.POOL_ONLINE_CONFIG.firebase.measurementId)||'';
+  var names=['_ga'];
+  if(/^G-[A-Z0-9]+$/i.test(id))names.push('_ga_'+id.substring(2));
+  var paths=['/','/Pooltoernooi/','/Pooltoernooi/kijken/'];
+  names.forEach(function(name){paths.forEach(function(path){
+    try{document.cookie=name+'=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path='+path+'; SameSite=Lax';}catch(e){}
+  });});
+
+  function enabled(){return !disabled;}
+  function close(){var old=document.getElementById('poolLiveAnalyticsSettings');if(old)old.remove();}
+  function showSettings(){
+    if(document.getElementById('poolLiveAnalyticsSettings'))return;
+    var el=document.createElement('section');
+    el.id='poolLiveAnalyticsSettings';el.className='noprint';
+    el.setAttribute('role','dialog');
+    el.setAttribute('aria-label','Privacyinstellingen voor bezoekstatistieken');
+    el.innerHTML='<strong>Bezoekstatistieken van POOL LIVE</strong>'+
+      '<p>We tellen bezoeken en het gekozen toernooi (Vue of Karroesel) met Google Analytics. '+
+      'Daarbij zijn Analytics-cookies, advertentiemeting en herkenbare gebruikers-ID&#39;s uitgeschakeld. '+
+      'Google ontvangt wel technische verbindingsgegevens, zoals browserinformatie en mogelijk een IP-adres. '+
+      'We bewaren hier geen bezoekersprofielen. Je kunt op ieder moment bezwaar maken.</p>'+
+      '<p><b>Huidige instelling: '+(enabled()?'Beperkte statistieken aan':'Statistieken uitgeschakeld')+'.</b></p>'+
+      '<div class="pool-analytics-actions">'+
+      '<button type="button" data-pool-analytics-action="close">Sluiten</button>'+
+      '<button type="button" class="pool-analytics-allow" data-pool-analytics-action="toggle">'+
+      (enabled()?'Statistieken uitschakelen':'Statistieken inschakelen')+'</button></div>';
+    document.body.appendChild(el);
+  }
+  window.POOL_LIVE_ANALYTICS_PRIVACY={enabled:enabled,showSettings:showSettings};
+  document.addEventListener('click',function(e){
+    var action=e.target.closest('[data-pool-analytics-action]');
+    if(action){
+      e.preventDefault();e.stopImmediatePropagation();
+      if(action.getAttribute('data-pool-analytics-action')==='close'){close();return;}
+      var next=enabled()?'1':'0';
+      try{localStorage.setItem(OPT_OUT_KEY,next);}catch(err){
+        var note=document.querySelector('#poolLiveAnalyticsSettings p');
+        if(note)note.textContent='Deze browser kon je keuze niet opslaan. Controleer de browserinstellingen.';
+        return;
+      }
+      disabled=next==='1';
+      // Herladen is noodzakelijk om ook automatische GA4-gebeurtenissen te stoppen.
+      location.reload();
+      return;
+    }
+    var settings=e.target.closest('.pool-live-analytics-settings');
+    if(settings){e.preventDefault();e.stopImmediatePropagation();showSettings();}
+  },true);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')close();});
+})();
+</script>
+<script id="pool-live-analytics-cookieless">
+/* GA4 in cookieloze modus: uitsluitend paginabezoek en gekozen openbaar toernooi.
+   Alle Consent Mode v2-opslag en alle advertentiedoelen blijven denied. */
+(function(){
+  'use strict';
+  var id=window.POOL_ONLINE_CONFIG&&window.POOL_ONLINE_CONFIG.firebase&&window.POOL_ONLINE_CONFIG.firebase.measurementId;
+  if(!/^G-[A-Z0-9]+$/i.test(id||''))return;
+  var started=false,lastTournament='';
+  function viewer(){return !!(window.__pool&&window.__pool.UI&&window.__pool.UI.viewer);}
+  function allowed(){return !!(window.POOL_LIVE_ANALYTICS_PRIVACY&&window.POOL_LIVE_ANALYTICS_PRIVACY.enabled());}
+  function cleanPage(){return location.origin+location.pathname;}
+  function start(){
+    if(started||!allowed()||!viewer())return;
+    started=true;
+    window.dataLayer=window.dataLayer||[];
+    window.gtag=window.gtag||function(){window.dataLayer.push(arguments);};
+    // Eerst privacy-instellingen, daarna pas Google-script en meetgebeurtenissen.
+    window.gtag('consent','default',{
+      analytics_storage:'denied',ad_storage:'denied',
+      ad_user_data:'denied',ad_personalization:'denied'
+    });
+    window.gtag('set','ads_data_redaction',true);
+    window.gtag('set','url_passthrough',false);
+    window.gtag('set','allow_google_signals',false);
+    window.gtag('set','allow_ad_personalization_signals',false);
+    window.gtag('js',new Date());
+    window.gtag('config',id,{
+      send_page_view:false,allow_google_signals:false,
+      allow_ad_personalization_signals:false,
+      page_location:cleanPage(),page_title:'POOL LIVE - Toeschouwers',page_referrer:''
+    });
+    window.gtag('event','page_view',{
+      send_to:id,page_location:cleanPage(),page_title:'POOL LIVE - Toeschouwers',page_referrer:''
+    });
+    var tag=document.createElement('script');
+    tag.async=true;tag.src='https://www.googletagmanager.com/gtag/js?id='+encodeURIComponent(id);
+    tag.onerror=function(){console.warn('POOL LIVE: Google Analytics is niet bereikbaar.');};
+    document.head.appendChild(tag);
+    recordTournament();
+  }
+  function recordTournament(){
+    if(!started||!allowed()||!viewer())return;
+    var t=window.__pool.T;
+    if(!t||!t.id||String(t.id)===lastTournament)return;
+    lastTournament=String(t.id);
+    var name=String(t.naam||'').slice(0,95);
+    var place=/karroesel/i.test(name)?'Karroesel':/vue/i.test(name)?'Vue Grandige':'Overig';
+    window.gtag('event','toernooi_bekeken',{
+      send_to:id,toernooi_locatie:place,toernooi_naam:name,toernooi_id:lastTournament.slice(0,90),
+      page_location:cleanPage(),page_referrer:''
+    });
+  }
+  function update(){start();recordTournament();}
+  window.addEventListener('pool-live-analytics-tournament',update);
+  window.addEventListener('pool-online-ready',update);
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(update,800);},{once:true});
+  else setTimeout(update,800);
+  setTimeout(update,4000);
+})();
+</script>
+
 <script type="module">
 /*
  * Firebase-adapter voor de online versie.
