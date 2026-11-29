@@ -1355,6 +1355,39 @@ label.btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; 
 :root[data-theme="karroesel"] .big-winner .naam {color:#ffcb64}
 @media print { :root[data-theme="karroesel"] body {background:#fff!important} :root[data-theme="karroesel"] .sect,:root[data-theme="karroesel"] .card {box-shadow:none!important} }
 
+
+/* POOL LIVE – openbare loting: volledige speeldag naast de poule.
+   De datum mag op smalle schermen netjes naar een volgende regel springen. */
+.viewer-standings-cards .card > .ch { gap: 8px; }
+.viewer-standings-cards .card > .ch h4 { flex: 0 0 auto; margin-right: auto; }
+.viewer-standings-cards .loting-speeldatum {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  min-width: 0;
+  padding: 6px 11px;
+  border: 1px solid rgba(255,255,255,.35);
+  border-radius: 8px;
+  background: rgba(0,0,0,.2);
+  color: #fff;
+  font: 800 clamp(.78rem, 3.25vw, .92rem)/1.28 var(--font-body);
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+:root[data-theme="karroesel"] .viewer-standings-cards .loting-speeldatum {
+  color: #ffda8b;
+  background: linear-gradient(120deg,rgba(49,29,14,.9),rgba(99,60,26,.72));
+  border-color: #b9853e;
+  box-shadow: inset 0 1px 0 rgba(255,220,140,.13);
+}
+@media (max-width: 390px) {
+  .viewer-standings-cards .card > .ch { padding: 10px 12px; }
+  .viewer-standings-cards .loting-speeldatum { padding: 6px 8px; font-size: .79rem; }
+}
+
 /* De volgende play-off is nog niet beslisbaar, maar toont het werkelijke standaardformaat. */
 .viewer-next-playoff-format{padding:6px 5px 10px;font-size:.83rem;color:var(--muted);font-weight:600}
 /* POOL LIVE: toernooikiezer in het navigatiemenu, direct links van Standen/Loting. */
@@ -3674,9 +3707,11 @@ function poolLiveVoorStart(){
   if(!UI.viewer||!UI.combined||!T||!T.plan||!Array.isArray(T.plan.dagen))return false;
   const dagen=T.plan.dagen.map(d=>d.datum).filter(Boolean).sort();
   if(!dagen.length)return false;
-  // Open de actuele speeldag vanaf twee kalenderdagen voor de eerste speeldag.
-  // Dit geldt voor alle locaties en onafhankelijk van het tijdstip of uitslagen.
-  return poolLiveVandaag()<poolLivePlusDagen(dagen[0],-2);
+  const score=(T.plan.rondes||[]).some(r=>((T.rondes||{})[r.key]||{}).poules?.some(p=>(p.schema||[]).some(g=>g.w)||
+    (p.pp?.stappen||[]).some(st=>(st.games||[]).some(g=>g.w))));
+  if(score)return false;
+  const vandaag=poolLiveVandaag();
+  return vandaag<dagen[0]||(vandaag===dagen[0]&&poolLiveUur()<14);
 }
 function poolLiveSwitcherHtml(){
   if(!UI.combined||!poolLiveMenuOpen)return '';
@@ -3711,10 +3746,6 @@ async function poolLiveOpen(id, wijzigUrl){
     UI.viewer=true;UI.combined=true;poolLiveMenuOpen=false;UI.tab='dag';UI.dag=null;UI.stand=null;UI.scorebord=false;UI.lotingPreview=false;
     UI.dagLijst=!mobielWeergave();
     migreerNaLaden();UI.locEdit=T.locatieId;
-    if(poolLiveVoorStart()){
-      UI.tab='standen';UI.lotingPreview=true;
-      UI.stand=(T.plan.rondes[0]||{}).key||null;
-    }
     const d=publiekeActueleSpeeldag()||actueleSpeeldag();
     if(d)UI.dag={key:d.ronde,nr:d.poule};
     if(wijzigUrl){const url=new URL(location.href);if(wijzigUrl==='auto')url.searchParams.delete('tournament');else url.searchParams.set('tournament',id);history.replaceState(null,'',url.pathname+url.search+url.hash);}
@@ -5065,7 +5096,7 @@ function poolLiveLotingHtml(){
     const spelers=(p.spelers||[]).map((id,i)=>'<div>'+ball(P.isPh(id)?0:i+1,P.isPh(id)?'ph':'')+
       '<span class="nm">'+esc(spelerNaam(id))+'</span></div>').join('');
     return '<article class="card"><div class="ch"><h4>'+esc(enkelPoule(key)?first.naam:'Poule '+p.nr)+'</h4>'+
-       (dag?'<span class="chip">'+esc(P.datumKort(dag.datum))+'</span>':'')+'</div><div class="rows">'+spelers+'</div>'+
+       (dag?'<span class="loting-speeldatum" aria-label="Speeldag: '+esc(P.datumLang(dag.datum))+'">'+esc(P.datumLang(dag.datum).toLowerCase())+'</span>':'')+'</div><div class="rows">'+spelers+'</div>'+
        (loc?'<div class="small muted" style="padding:9px 14px">'+esc(loc)+'</div>':'')+'</article>';
   }).join('');
   return '<div class="stack-l viewer-standings-page"><div class="sect"><header><h3>Loting · '+esc(first.naam)+'</h3></header><div class="body small muted">De poules en speeldagen zijn vastgesteld. Na de start verschijnt hier de actuele stand.</div></div><div class="cards viewer-standings-cards">'+cards+'</div></div>';
@@ -5121,42 +5152,8 @@ function toernooiStatistieken(){
       if(p)laatste={r,p};
     });
     if(!laatste){row.actief=!((T.spelers||[]).find(x=>x.id===row.id)||{}).reserve;return;}
-    const volgende=P.volgendeKey(T,laatste.r.key);
-    // Een al gelote volgende ronde is beslissend. Een speler die daar niet
-    // is ingeloot en ook niet via een open play-offplaats kan instromen, is uit.
-    if(volgende && P.rondeGeloot(T,volgende)){
-      const vervolg=T.rondes[volgende];
-      const direct=vervolg.poules.some(p=>p.spelers.includes(row.id));
-      const mogelijk=vervolg.poules.some(p=>(p.spelers||[]).some(id=>{
-        if(!P.isPh(id))return false;
-        const h=T.ph&&T.ph[id];
-        if(h&&h.key===laatste.r.key){
-          if(h.soort==='pool'){
-            const bron=P.zoekPoule(T,h.key,h.poule);
-            return !!(bron&&bron.pp&&!bron.pp.voltooid&&bron.pp.stappen.some(st=>st.groep.includes(row.id)));
-          }
-          if(h.soort==='derde'){
-            const bronnen=P.derdeBronPoules(T,h.key,Number(h.i));
-            return bronnen.some(bron=>{
-              if(!bron||!bron.spelers.includes(row.id))return false;
-              if(!P.reguliereKlaar(bron))return true;
-              if(bron.pp&&!bron.pp.voltooid)return bron.pp.stappen.some(st=>st.groep.includes(row.id));
-              return P.eindvolgorde(T,bron)[2]===row.id;
-            });
-          }
-        }
-        if(id.startsWith('ph:'))return id.slice(3).split('|').includes(row.id);
-        return false;
-      }));
-      row.actief=direct||mogelijk;
-      return;
-    }
-    if(!P.pouleAfgerond(T,laatste.p)){
-      const kansen=P.pouleKansen(T,laatste.r.key,laatste.p);
-      row.actief=!!(kansen[row.id]&&kansen[row.id].kanDoor);
-      return;
-    }
-    if(!volgende){row.actief=P.eindvolgorde(T,laatste.p)[0]===row.id;return;}
+    if(!P.pouleAfgerond(T,laatste.p)){row.actief=true;return;}
+    if(!P.volgendeKey(T,laatste.r.key)){row.actief=P.eindvolgorde(T,laatste.p)[0]===row.id;return;}
     const st=P.spelerRondeStatus(T,laatste.r.key,row.id);
     row.actief=st.s!=='uit';
   });
