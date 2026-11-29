@@ -3674,11 +3674,9 @@ function poolLiveVoorStart(){
   if(!UI.viewer||!UI.combined||!T||!T.plan||!Array.isArray(T.plan.dagen))return false;
   const dagen=T.plan.dagen.map(d=>d.datum).filter(Boolean).sort();
   if(!dagen.length)return false;
-  const score=(T.plan.rondes||[]).some(r=>((T.rondes||{})[r.key]||{}).poules?.some(p=>(p.schema||[]).some(g=>g.w)||
-    (p.pp?.stappen||[]).some(st=>(st.games||[]).some(g=>g.w))));
-  if(score)return false;
-  const vandaag=poolLiveVandaag();
-  return vandaag<dagen[0]||(vandaag===dagen[0]&&poolLiveUur()<14);
+  // Open de actuele speeldag vanaf twee kalenderdagen voor de eerste speeldag.
+  // Dit geldt voor alle locaties en onafhankelijk van het tijdstip of uitslagen.
+  return poolLiveVandaag()<poolLivePlusDagen(dagen[0],-2);
 }
 function poolLiveSwitcherHtml(){
   if(!UI.combined||!poolLiveMenuOpen)return '';
@@ -3713,6 +3711,10 @@ async function poolLiveOpen(id, wijzigUrl){
     UI.viewer=true;UI.combined=true;poolLiveMenuOpen=false;UI.tab='dag';UI.dag=null;UI.stand=null;UI.scorebord=false;UI.lotingPreview=false;
     UI.dagLijst=!mobielWeergave();
     migreerNaLaden();UI.locEdit=T.locatieId;
+    if(poolLiveVoorStart()){
+      UI.tab='standen';UI.lotingPreview=true;
+      UI.stand=(T.plan.rondes[0]||{}).key||null;
+    }
     const d=publiekeActueleSpeeldag()||actueleSpeeldag();
     if(d)UI.dag={key:d.ronde,nr:d.poule};
     if(wijzigUrl){const url=new URL(location.href);if(wijzigUrl==='auto')url.searchParams.delete('tournament');else url.searchParams.set('tournament',id);history.replaceState(null,'',url.pathname+url.search+url.hash);}
