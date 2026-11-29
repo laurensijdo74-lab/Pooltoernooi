@@ -3537,6 +3537,15 @@ function openDag(key, nr) { UI.dag = { key, nr }; UI.tab = 'dag'; if (mobielWeer
    Een nog openstaande speeldag houdt de klok vast, ook na zijn startdatum.
    De klok gebruikt expliciet Europe/Amsterdam, onafhankelijk van de telefoonzone. */
 function currentAmsterdamDay(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
+function amsterdamStartMs(datum, hh, minute){
+  const iso=datum+'T'+String(hh).padStart(2,'0')+':'+String(minute).padStart(2,'0')+':00';
+  const utc=Date.parse(iso+'Z');
+  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Amsterdam',timeZoneName:'shortOffset'}).formatToParts(new Date(utc));
+  const zone=(parts.find(x=>x.type==='timeZoneName')||{}).value||'GMT+1';
+  const m=zone.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/);
+  const offset=m?(m[1]==='+'?1:-1)*(Number(m[2])*60+Number(m[3]||0)):60;
+  return utc-offset*60000;
+}
 function countdownTarget(){
   if(!UI.viewer || !T || !T.plan || !T.plan.dagen)return null;
   const dagen=alleDagen().filter(d=>P.rondeGeloot(T,d.ronde));
@@ -3544,16 +3553,10 @@ function countdownTarget(){
    const d=(selected&&dagStatus(selected.ronde,selected.poule).code!=='klaar')?selected:dagen.find(d=>dagStatus(d.ronde,d.poule).code!=='klaar');
   if(!d)return null;
   const playoff=!!(UI.dag&&d.ronde===UI.dag.key&&d.poule===UI.dag.nr&&P.zoekPoule(T,d.ronde,d.poule)?.spelers.some(P.isPh));
-  const hh=playoff?13:14;
+  const hh=playoff?12:14;
   const minute=playoff?30:0;
-   const iso=d.datum+'T'+String(hh).padStart(2,'0')+':'+String(minute).padStart(2,'0')+':00';
-  // Tijdzone Nederland: offset via Intl, ook correct rond zomer-/wintertijd.
-  const utc=Date.parse(iso+'Z');
-  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Amsterdam',timeZoneName:'shortOffset'}).formatToParts(new Date(utc));
-  const zone=(parts.find(x=>x.type==='timeZoneName')||{}).value||'GMT+1';
-  const m=zone.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/);
-  const offset=m?(m[1]==='+'?1:-1)*(Number(m[2])*60+Number(m[3]||0)):60;
-  return {d,playoff,hh,minute,ms:utc-offset*60000};
+   // Nederlandse starttijd, ook correct tijdens zomertijd.
+  return {d,playoff,hh,minute,ms:amsterdamStartMs(d.datum,hh,minute)};
 }
 function countdownHtml(){
   if(!UI.viewer)return '';
@@ -4455,13 +4458,13 @@ function updateTvPlayoffPhase(){
  if(!target||!target.playoff){
    const d=UI.dag&&P.planDag(T,UI.dag.key,UI.dag.nr);
    if(!d){root.classList.add('tv-show-playoff');return;}
-   const start=Date.parse(d.datum+'T13:30:00+01:00');
+   const start=amsterdamStartMs(d.datum,12,30);
    const now=Date.now();
    root.classList.toggle('tv-show-playoff',now>=start-300000||Math.floor(now/30000)%2===0);
    return;
  }
  const now=Date.now();
- // Until 13:25 alternate every 30 seconds. From 13:25 only the play-off.
+ // Until 12:25 alternate every 30 seconds. From 12:25 only the play-off.
  const cutoff=target.ms-5*60000;
  const show=now>=cutoff || Math.floor(now/30000)%2===0;
  root.classList.toggle('tv-show-playoff',show);
