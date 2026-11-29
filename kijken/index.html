@@ -3667,7 +3667,7 @@ function poolLiveVoorStart(){
     (p.pp?.stappen||[]).some(st=>(st.games||[]).some(g=>g.w))));
   if(score)return false;
   const vandaag=poolLiveVandaag();
-  return vandaag<dagen[0]||(vandaag===dagen[0]&&poolLiveUur()<14);
+  return vandaag<poolLivePlusDagen(dagen[0],-1);
 }
 function poolLiveSwitcherHtml(){
   if(!UI.combined||!poolLiveMenuOpen)return '';
@@ -3703,6 +3703,8 @@ async function poolLiveOpen(id, wijzigUrl){
     migreerNaLaden();UI.locEdit=T.locatieId;
     const d=publiekeActueleSpeeldag()||actueleSpeeldag();
     if(d)UI.dag={key:d.ronde,nr:d.poule};
+    // Tot de dag voor de eerste speeldag opent Loting; vanaf die dag de actuele speeldag.
+    if(poolLiveVoorStart()){UI.tab='standen';UI.stand=(T.plan.rondes[0]||{}).key||null;}
     if(wijzigUrl){const url=new URL(location.href);if(wijzigUrl==='auto')url.searchParams.delete('tournament');else url.searchParams.set('tournament',id);history.replaceState(null,'',url.pathname+url.search+url.hash);}
     UI.publicLink=location.href;UI.resetScroll=true;
     poolLiveNieuwsBijToernooi(T);render();startPubliekeVerversing();
