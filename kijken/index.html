@@ -1452,6 +1452,23 @@ label.btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; 
  #poolLiveUpdateNotice .pool-update-actions{justify-content:flex-end}
 }
 @media print{#poolLiveUpdateNotice{display:none!important}}
+/* POOL LIVE: signaal voor een nieuwe Karroesel-loting. */
+.nav .pool-live-new-dot{display:inline-block;width:9px;height:9px;min-width:9px;border-radius:50%;background:#ff655d;box-shadow:0 0 0 2px var(--surface);vertical-align:middle;flex-shrink:0}
+.nav .pool-live-menu-toggle .pool-live-new-dot{margin-left:1px;align-self:flex-start;margin-top:-3px}
+.nav .pool-live-switch .pool-live-new-tag{display:inline-flex!important;align-items:center;margin-left:9px;margin-top:0!important;padding:2px 7px;border-radius:20px;background:#dcecff;color:#105ca7;font-size:.72rem;font-weight:800;vertical-align:middle}
+.nav .pool-live-switch .pool-live-new-title{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
+.pool-live-news-cover{position:fixed;inset:0;z-index:310;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(8,18,31,.64);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.pool-live-news-dialog{box-sizing:border-box;width:min(420px,100%);background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 20px 70px #0007;padding:23px 23px 20px;color:var(--ink);font-family:var(--font-body)}
+.pool-live-news-dialog .pool-live-news-eyebrow{font-size:.77rem;font-weight:850;letter-spacing:.07em;color:var(--accent);text-transform:uppercase;margin-bottom:9px}
+.pool-live-news-dialog h2{font-size:clamp(1.3rem,3vw,1.65rem);line-height:1.2;margin:0 0 10px;color:var(--ink)}
+.pool-live-news-dialog p{font-size:.98rem;line-height:1.5;color:var(--muted);margin:0}
+.pool-live-news-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:24px}
+.pool-live-news-actions button{border:1px solid var(--line);border-radius:9px;padding:11px 17px;font:700 .95rem var(--font-body);cursor:pointer;min-width:100px}
+.pool-live-news-actions .pool-live-news-later{background:var(--surface2);color:var(--ink)}
+.pool-live-news-actions .pool-live-news-show{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.pool-live-news-actions button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+html.viewer-tv .pool-live-news-cover{display:none!important}
+@media print{.pool-live-news-cover,.pool-live-new-dot,.pool-live-new-tag{display:none!important}}
 </style>
 </head>
 <body>
@@ -3036,7 +3053,7 @@ const UI = {
   tab: 'overzicht', dag: null, dagLijst: true, lotingKey: null, anim: null, modus: null, sel: null, manual: null,
   alleRondes: false, inst: 'toernooi', scorebord: false, opslag: { ok: true, fout: '', laatst: 0 },
   fh: null, fhNaam: '', fhPending: null, fhFout: '', bevestigd: {}, testPatroon: '1', stand: null, locEdit: null,
-  viewer: false, combined: false, publicLink: '', verslagVariant: 0
+  viewer: false, combined: false, publicLink: '', verslagVariant: 0, lotingPreview: false
 };
 
 /* ---------- hulpjes ---------- */
@@ -3517,6 +3534,98 @@ let poolLiveToernooien = [];
 let poolLiveMenuOpen = false;
 let poolLiveWisselTeller = 0;
 let poolLiveBezig = false;
+/* Nieuwe loting Karroesel: alleen de eerste gepubliceerde ronde.
+   Een uitslag, naamcorrectie of herladen van Firebase is geen nieuwe loting. */
+let poolLiveLotingNieuws = null;
+let poolLiveLotingUitgesteld = new Set();
+const poolLiveLotingGezienGeheugen = new Map();
+let poolLiveNieuwsControleBezig = false;
+let poolLiveNieuwsLaatst = 0;
+function poolLiveLotingKenmerk(toernooi){
+  const eerste=toernooi&&toernooi.plan&&toernooi.plan.rondes&&toernooi.plan.rondes[0];
+  const ronde=eerste&&toernooi.rondes&&toernooi.rondes[eerste.key];
+  if(!ronde||!ronde.geloot||!Array.isArray(ronde.poules)||!ronde.poules.length)return '';
+  return String(ronde.geloot_op||'')||'indeling:'+ronde.poules.map(p=>
+    String(p.nr)+':'+(p.spelers||[]).join(',')).join('|');
+}
+function poolLiveNieuwsIsKarroesel(item){
+  return !!item&&/karroesel/i.test(String(item.locatieNaam||'')+' '+String(item.naam||''));
+}
+function poolLiveNieuwsOpslagKey(n){return 'poollive.loting.gezien.v1.'+String(n.id||'');}
+function poolLiveNieuwsIsGezien(n){
+  if(!n)return true;
+  const key=poolLiveNieuwsOpslagKey(n);
+  try{return localStorage.getItem(key)===n.lotingKenmerk||poolLiveLotingGezienGeheugen.get(key)===n.lotingKenmerk;}
+  catch(e){return poolLiveLotingGezienGeheugen.get(key)===n.lotingKenmerk;}
+}
+function poolLiveNieuwsVerwerkLijst(items,redraw){
+  if(!UI.combined)return;
+  const vandaag=poolLiveVandaag();
+  const kandidaat=(items||[]).filter(x=>poolLiveNieuwsIsKarroesel(x)&&x.id&&x.lotingKenmerk&&
+    !x.afgerond&&(!x.einddatum||x.einddatum>=vandaag)&&!poolLiveNieuwsIsGezien(x));
+  kandidaat.sort((a,b)=>String(a.startdatum||'').localeCompare(String(b.startdatum||'')));
+  const vorig=poolLiveLotingNieuws&&poolLiveLotingNieuws.id+'|'+poolLiveLotingNieuws.lotingKenmerk;
+  poolLiveLotingNieuws=kandidaat[0]||null;
+  const nieuw=poolLiveLotingNieuws&&poolLiveLotingNieuws.id+'|'+poolLiveLotingNieuws.lotingKenmerk;
+  if(vorig!==nieuw&&redraw!==false&&T)render();
+}
+function poolLiveNieuwsBijToernooi(toernooi){
+  if(!UI.combined||!toernooi||!poolLiveNieuwsIsKarroesel({naam:toernooi.naam,
+    locatieNaam:(toernooi.locaties||[]).find(x=>x.id===toernooi.locatieId)?.naam||''}))return;
+  const item=poolLiveToernooien.find(x=>x.id===toernooi.id);
+  if(!item)return;
+  const kenmerk=poolLiveLotingKenmerk(toernooi);
+  if(item.lotingKenmerk===kenmerk)return;
+  item.lotingKenmerk=kenmerk;
+  poolLiveNieuwsVerwerkLijst(poolLiveToernooien,false);
+}
+function poolLiveNieuwsMarkGezien(n){
+  if(!n)return;
+  const key=poolLiveNieuwsOpslagKey(n);
+  poolLiveLotingGezienGeheugen.set(key,n.lotingKenmerk);
+  try{localStorage.setItem(key,n.lotingKenmerk);}catch(e){}
+  poolLiveNieuwsVerwerkLijst(poolLiveToernooien,false);
+}
+function poolLiveNieuwsPopupHtml(){
+  const n=poolLiveLotingNieuws;
+  if(!UI.combined||!n||poolLiveLotingUitgesteld.has(n.id+'|'+n.lotingKenmerk))return '';
+  return '<div class="pool-live-news-cover noprint" id="poolLiveLotingPopup">'+
+    '<section class="pool-live-news-dialog" role="dialog" aria-modal="true" aria-labelledby="poolLiveNewsTitle" aria-describedby="poolLiveNewsText">'+
+    '<div class="pool-live-news-eyebrow">Nieuw bij POOL LIVE</div>'+
+    '<h2 id="poolLiveNewsTitle">De Karroesel-loting is bekend!</h2>'+
+    '<p id="poolLiveNewsText">De poule-indeling en speeldagen staan klaar. Wil je de loting bekijken?</p>'+
+    '<div class="pool-live-news-actions"><button type="button" class="pool-live-news-later" data-act="pool-live-news-later">Later</button>'+
+    '<button type="button" class="pool-live-news-show" data-act="pool-live-news-view">Bekijken</button></div></section></div>';
+}
+async function poolLiveNieuwsBekijken(){
+  const n=poolLiveLotingNieuws;
+  if(!n||poolLiveBezig)return;
+  if(!T||T.id!==n.id){
+    const gelukt=await poolLiveOpen(n.id,'direct');
+    if(!gelukt)return; // Niet als gelezen markeren als laden mislukt.
+  }
+  UI.tab='standen';UI.lotingPreview=true;
+  UI.stand=(T.plan.rondes[0]||{}).key||null;
+  UI.resetScroll=true;
+  poolLiveMenuOpen=false;
+  poolLiveNieuwsMarkGezien(n);
+  render();
+}
+async function poolLiveNieuwsControle(){
+  if(!UI.combined||!window.POOL_ONLINE||poolLiveNieuwsControleBezig||document.hidden||navigator.onLine===false)return;
+  poolLiveNieuwsControleBezig=true;
+  try{
+    const items=await window.POOL_ONLINE.listPublicTournaments();
+    poolLiveNieuwsLaatst=Date.now();
+    if(Array.isArray(items)&&items.length){
+      // Directe toernooilink blijft bereikbaar wanneer deze niet in de lijst staat.
+      const huidig=T&&T.id&&!items.some(x=>x.id===T.id)?poolLiveToernooien.find(x=>x.id===T.id):null;
+      poolLiveToernooien=huidig?items.concat(huidig):items;
+      poolLiveNieuwsVerwerkLijst(poolLiveToernooien);
+    }
+  }catch(e){console.warn('POOL LIVE: controle nieuwe loting niet beschikbaar',e);}
+  finally{poolLiveNieuwsControleBezig=false;}
+}
 function poolLiveVandaag(){
   const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
   const get=x=>(parts.find(p=>p.type===x)||{}).value||'';
@@ -3565,7 +3674,7 @@ function poolLiveSwitcherHtml(){
   const direct=new URLSearchParams(location.search).get('tournament');
   const chosen=direct&&poolLiveToernooien.some(t=>t.id===direct)?direct:'__auto__';
   const auto=poolLiveKiesAutomatisch(poolLiveToernooien,poolLiveVandaag());
-  const item=(id,label,subtitle)=>'<button type="button" data-act="pool-live-pick" data-tournament="'+esc(id)+'" aria-current="'+String(chosen===id)+'"'+(poolLiveBezig?' disabled':'')+'>'+esc(label)+(subtitle?'<small>'+esc(subtitle)+'</small>':'')+'</button>';
+  const item=(id,label,subtitle)=>'<button type="button" data-act="pool-live-pick" data-tournament="'+esc(id)+'" aria-current="'+String(chosen===id)+'"'+(poolLiveBezig?' disabled':'')+'><span class="pool-live-new-title">'+esc(label)+(poolLiveLotingNieuws&&poolLiveLotingNieuws.id===id?'<span class="pool-live-new-tag">Nieuw: loting</span>':'')+'</span>'+(subtitle?'<small>'+esc(subtitle)+'</small>':'')+'</button>';
   return '<div class="pool-live-switch noprint" id="poolLiveMenu" role="group" aria-label="Kies een openbaar toernooi">'+
     '<div class="pool-live-menu-title">Kies een openbaar toernooi</div>'+
     item('__auto__','Automatisch',auto?'Actueel: '+auto.naam:'Kies het actuele toernooi')+
@@ -3589,14 +3698,14 @@ async function poolLiveOpen(id, wijzigUrl){
     if(!remote||!remote.plan||!Array.isArray(remote.locaties))throw new Error('Dit toernooi is niet openbaar beschikbaar.');
     if(publiekeFirestoreUnsub){publiekeFirestoreUnsub();publiekeFirestoreUnsub=null;}
     T=herstelOpenPlayoffsPubliek(remote);
-    UI.viewer=true;UI.combined=true;poolLiveMenuOpen=false;UI.tab='dag';UI.dag=null;UI.stand=null;UI.scorebord=false;
+    UI.viewer=true;UI.combined=true;poolLiveMenuOpen=false;UI.tab='dag';UI.dag=null;UI.stand=null;UI.scorebord=false;UI.lotingPreview=false;
     UI.dagLijst=!mobielWeergave();
     migreerNaLaden();UI.locEdit=T.locatieId;
     const d=publiekeActueleSpeeldag()||actueleSpeeldag();
     if(d)UI.dag={key:d.ronde,nr:d.poule};
     if(wijzigUrl){const url=new URL(location.href);if(wijzigUrl==='auto')url.searchParams.delete('tournament');else url.searchParams.set('tournament',id);history.replaceState(null,'',url.pathname+url.search+url.hash);}
     UI.publicLink=location.href;UI.resetScroll=true;
-    render();startPubliekeVerversing();
+    poolLiveNieuwsBijToernooi(T);render();startPubliekeVerversing();
     return true;
   }catch(e){
     T=oldT;
@@ -3628,15 +3737,20 @@ async function poolLiveStart(){
       const ok = await poolLiveOpen(direct,false);
       if (!ok) { poolLiveFout('Dit toernooi is niet openbaar beschikbaar of de verbinding werkt niet.');return; }
       if (!poolLiveToernooien.some(t => t.id === direct)) {
-        poolLiveToernooien.push({id:direct,naam:T.naam||'Pooltoernooi',locatieNaam:''});
+        const ds=(T.plan&&T.plan.dagen||[]).map(d=>d.datum).filter(Boolean).sort();
+        poolLiveToernooien.push({id:direct,naam:T.naam||'Pooltoernooi',
+          locatieNaam:(T.locaties||[]).find(x=>x.id===T.locatieId)?.naam||'',
+          startdatum:ds[0]||'',einddatum:ds[ds.length-1]||'',afgerond:false,
+          lotingKenmerk:poolLiveLotingKenmerk(T)});
       }
-      koppelEvents();return;
+      poolLiveNieuwsBijToernooi(T);poolLiveNieuwsVerwerkLijst(poolLiveToernooien);
+      poolLiveNieuwsLaatst=Date.now();koppelEvents();return;
     }
     poolLiveToernooien = await api.listPublicTournaments();
     if (!poolLiveToernooien.length) {poolLiveFout('Er zijn momenteel geen openbare toernooien gepubliceerd.');return;}
     const gekozen = poolLiveKiesAutomatisch(poolLiveToernooien,poolLiveVandaag());
     if (!gekozen) {poolLiveFout('Er is geen openbaar toernooi beschikbaar.');return;}
-    if (await poolLiveOpen(gekozen.id,false)) koppelEvents();
+    if (await poolLiveOpen(gekozen.id,false)) {poolLiveNieuwsVerwerkLijst(poolLiveToernooien);poolLiveNieuwsLaatst=Date.now();koppelEvents();}
   } catch (e) {
     console.warn('POOL LIVE: openbaar toernooi niet bereikbaar',e);
     poolLiveFout('De openbare toernooigegevens konden niet worden geladen. Controleer de verbinding en probeer opnieuw.');
@@ -3821,7 +3935,7 @@ function heroHtml() {
 function tabsVoorWeergave() {
   if (!UI.viewer) return TABS;
   const openbaar = ['standen', 'dag', 'statistieken'];
-  return openbaar.map(k => { const t=TABS.find(t => t[0] === k); return (UI.combined && k === 'standen' && (poolLiveWachtOpLoting() || poolLiveVoorStart())) ? ['standen','Loting'] : t; }).filter(Boolean);
+  return openbaar.map(k => { const t=TABS.find(t => t[0] === k); return (UI.combined && k === 'standen' && (poolLiveWachtOpLoting() || poolLiveVoorStart() || UI.lotingPreview)) ? ['standen','Loting'] : t; }).filter(Boolean);
 }
 function viewerFullscreenActive(){ return !!(document.fullscreenElement || document.webkitFullscreenElement); }
 function updateViewerFullscreenButton(){
@@ -3993,7 +4107,7 @@ setInterval(()=>{
 },1000);
 function navHtml() {
   const open = alleDagen().filter(d => P.rondeGeloot(T, d.ronde) && dagStatus(d.ronde, d.poule).code === 'playoff').length;
-  const poolMenu=UI.combined?'<button type="button" class="pool-live-menu-toggle" data-act="pool-live-menu" aria-label="Toernooien kiezen" aria-haspopup="true" aria-expanded="'+String(poolLiveMenuOpen)+'" aria-controls="poolLiveMenu"><span class="pool-menu-icon" aria-hidden="true">☰</span><span class="pool-menu-text">Toernooien</span></button>':'';
+  const poolMenu=UI.combined?'<button type="button" class="pool-live-menu-toggle" data-act="pool-live-menu" aria-label="'+(poolLiveLotingNieuws?'Toernooien kiezen, nieuwe Karroesel-loting':'Toernooien kiezen')+'" aria-haspopup="true" aria-expanded="'+String(poolLiveMenuOpen)+'" aria-controls="poolLiveMenu"><span class="pool-menu-icon" aria-hidden="true">☰</span><span class="pool-menu-text">Toernooien</span>'+(poolLiveLotingNieuws?'<span class="pool-live-new-dot" aria-hidden="true"></span>':'')+'</button>':'';
   return '<nav class="nav noprint" aria-label="Hoofdmenu"><div class="nav-in">' + poolMenu + tabsVoorWeergave().map(t =>
     '<button data-act="tab" data-tab="' + t[0] + '"' + (UI.tab === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + (t[0] === 'dag' && open ? '<span class="badge" title="Play-off nodig">' + open + '</span>' : '') + '</button>').join('') + (UI.viewer ? '<span id="tvHalfIndicator" class="tv-half-indicator" aria-live="off"></span><button type="button" id="viewerCompactBtn" class="viewer-tv-btn" data-act="viewer-compact" aria-pressed="false">Compacte weergave</button><button type="button" id="viewerTvBtn" class="viewer-tv-btn" data-act="viewer-tv" aria-pressed="false">TV-weergave aan</button><button type="button" id="viewerFullscreenBtn" class="viewer-fullscreen-btn" data-act="viewer-fullscreen" aria-label="Volledig scherm openen">⛶</button>' : '') + '</div>' + poolLiveSwitcherHtml() + '</nav>';
 }
@@ -4836,6 +4950,7 @@ function pasPubliekeStandToe(remote, melding) {
   const huidigeStand = UI.stand;
   notePlayoffResolution(T,remote);
   T = herstelOpenPlayoffsPubliek(remote); migreerNaLaden(); UI.viewer = true; UI.tab = huidigeTab;
+  poolLiveNieuwsBijToernooi(T);
   UI.dag = huidigeDag && P.planDag(T, huidigeDag.key, huidigeDag.nr) ? huidigeDag : null;
   UI.stand = huidigeStand && P.planRonde(T, huidigeStand) ? huidigeStand : null;
   render();
@@ -4941,7 +5056,7 @@ function poolLiveLotingHtml(){
   return '<div class="stack-l viewer-standings-page"><div class="sect"><header><h3>Loting · '+esc(first.naam)+'</h3></header><div class="body small muted">De poules en speeldagen zijn vastgesteld. Na de start verschijnt hier de actuele stand.</div></div><div class="cards viewer-standings-cards">'+cards+'</div></div>';
 }
 function viewStanden() {
-  if(UI.combined && poolLiveVoorStart())return poolLiveLotingHtml();
+  if(UI.combined && (poolLiveVoorStart() || UI.lotingPreview))return poolLiveLotingHtml();
   if (!T.plan.rondes.length) return '<div class="sect"><div class="body"><div class="note warn">Nog geen toernooi: voeg spelers toe.</div></div></div>';
   const rondes = UI.viewer ? standRondesVoorWeergave() : T.plan.rondes;
   const gewenst = UI.stand && P.planRonde(T, UI.stand) ? UI.stand : standKeyVoorWeergave();
@@ -5209,7 +5324,7 @@ function render() {
   const app = $('#app'); if (!app) return;
   const y = window.scrollY, focusId = UI.focusId; UI.focusId = null;
   pasThemaToe(locatieVoorWeergave());
-  app.innerHTML = heroHtml() + navHtml() + '<main class="wrap" id="main">' + view() + '</main>' + (UI.scorebord ? scorebordHtml() : '');
+  app.innerHTML = heroHtml() + navHtml() + '<main class="wrap" id="main">' + view() + '</main>' + (UI.scorebord ? scorebordHtml() : '') + poolLiveNieuwsPopupHtml();
   window.scrollTo(0, UI.resetScroll ? 0 : y); UI.resetScroll = false;
   updateViewerCountdown();
   updateViewerFullscreenButton();
@@ -5406,9 +5521,15 @@ const ACT = {
   'viewer-tv'() { toggleViewerTv(); },
   'viewer-compact'() { if(UI.viewer&&!mobielWeergave()){document.documentElement.classList.toggle('viewer-compact');updateViewerCompactButton();applyTvHalf();} },
   'pool-live-menu'(){ if(!UI.combined)return;poolLiveMenuOpen=!poolLiveMenuOpen;render(); },
-  'pool-live-pick'(b){ if(!UI.combined)return;poolLiveWissel(b.dataset.tournament); },
+  'pool-live-pick'(b){ if(!UI.combined)return;
+    if(poolLiveLotingNieuws&&b.dataset.tournament===poolLiveLotingNieuws.id){poolLiveNieuwsBekijken();return;}
+    poolLiveWissel(b.dataset.tournament); },
+  'pool-live-news-later'(){const n=poolLiveLotingNieuws;if(!n)return;poolLiveLotingUitgesteld.add(n.id+'|'+n.lotingKenmerk);render();},
+  'pool-live-news-view'(){poolLiveNieuwsBekijken();},
   'dag-lijst'() { UI.dagLijst = UI.dagLijst === false; render(); },
-  tab(b) { poolLiveMenuOpen=false; UI.tab = b.dataset.tab; if (b.dataset.tab === 'dag') { UI.dagLijst = mobielWeergave() ? false : true; const d = actueleSpeeldag(); if (d) UI.dag = { key: d.ronde, nr: d.poule }; } if (b.dataset.tab === 'standen') UI.stand = standKeyVoorWeergave(); if (b.dataset.inst) UI.inst = b.dataset.inst; UI.modus = null; UI.sel = null; UI.resetScroll = true; render(); },
+  tab(b) { poolLiveMenuOpen=false;
+    if(UI.combined&&b.dataset.tab==='standen'&&poolLiveLotingNieuws&&T&&T.id===poolLiveLotingNieuws.id&&poolLiveVoorStart())poolLiveNieuwsMarkGezien(poolLiveLotingNieuws);
+    UI.lotingPreview=false;UI.tab = b.dataset.tab; if (b.dataset.tab === 'dag') { UI.dagLijst = mobielWeergave() ? false : true; const d = actueleSpeeldag(); if (d) UI.dag = { key: d.ronde, nr: d.poule }; } if (b.dataset.tab === 'standen') UI.stand = standKeyVoorWeergave(); if (b.dataset.inst) UI.inst = b.dataset.inst; UI.modus = null; UI.sel = null; UI.resetScroll = true; render(); },
   'ga-gegevens'() { UI.tab = 'instellingen'; UI.inst = 'gegevens'; render(); },
   'naar-loting'(b) { UI.lotingKey = b.dataset.key; UI.tab = 'loting'; UI.resetScroll = true; render(); },
   'naar-ronde'(b) { const k = b.dataset.key; if (P.rondeGeloot(T, k)) { UI.stand = k; UI.tab = 'standen'; } else { UI.lotingKey = k; UI.tab = 'loting'; } UI.resetScroll = true; render(); },
@@ -5690,7 +5811,7 @@ function koppelEvents() {
       const toggle=document.querySelector('.pool-live-menu-toggle');if(toggle)toggle.setAttribute('aria-expanded','false');
     }
     const b = e.target.closest('[data-act]'); if (!b || b.disabled || b.classList.contains('off')) return;
-    if (UI.viewer && ['tab', 'open-dag', 'dag-nav', 'dag-lijst', 'viewer-refresh', 'stand-ronde', 'viewer-fullscreen', 'viewer-tv', 'pool-live-menu', 'pool-live-pick'].indexOf(b.dataset.act) < 0) return;
+    if (UI.viewer && ['tab', 'open-dag', 'dag-nav', 'dag-lijst', 'viewer-refresh', 'stand-ronde', 'viewer-fullscreen', 'viewer-tv', 'pool-live-menu', 'pool-live-pick', 'pool-live-news-later', 'pool-live-news-view'].indexOf(b.dataset.act) < 0) return;
     const f = ACT[b.dataset.act]; if (f) { e.preventDefault(); f(b, e); }
   });
   document.addEventListener('change', e => {
@@ -5728,7 +5849,10 @@ function koppelEvents() {
   });
   window.addEventListener('beforeunload', () => { try { bewaarNu(); } catch (e) { } });
   window.addEventListener('pagehide', () => { try { bewaarNu(); } catch (e) { } });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && UI.viewer) vernieuwPubliek(false); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && UI.viewer) vernieuwPubliek(false);
+    if(!document.hidden&&UI.combined&&Date.now()-poolLiveNieuwsLaatst>180000)poolLiveNieuwsControle(); });
+  // Een al geopende app ontdekt een nieuwe Karroesel-loting ook zonder herstart.
+  setInterval(()=>{if(UI.combined)poolLiveNieuwsControle();},180000);
   setInterval(() => { updateViewerCountdown(); updateViewerFrozenStand(); }, 1000);
   setInterval(updateStatusChip, 60000);
   setTimeout(() => { if (onlineActief()) startOnlineSynchronisatie(); }, 0);
@@ -6066,6 +6190,9 @@ async function listPublicTournaments() {
     if(d.toegang!=='openbaar'||!t.plan||!Array.isArray(t.plan.dagen))return;
     const ds=t.plan.dagen.map(x=>String(x.datum||'')).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)).sort();
     const rounds=(t.plan.rondes||[]),last=rounds[rounds.length-1];
+    const first=rounds[0],firstDraw=first&&(t.rondes||{})[first.key];
+    const lotingKenmerk=firstDraw&&firstDraw.geloot&&Array.isArray(firstDraw.poules)&&firstDraw.poules.length
+      ?String(firstDraw.geloot_op||'')||'indeling:'+firstDraw.poules.map(p=>String(p.nr)+':'+(p.spelers||[]).join(',')).join('|') : '';
     let afgerond=false;
     try{afgerond=!!(last&&window.POOL&&window.POOL.rondeAfgerond(t,last.key));}catch(e){}
     let laatst=0;
@@ -6083,7 +6210,7 @@ async function listPublicTournaments() {
     out.push({id:String(d.id||item.id),naam:String(d.naam||t.naam||'Pooltoernooi'),
       locatieNaam:String(loc.naam||''),startdatum:ds[0]||String(t.instellingen?.startdatum||''),
       einddatum:afgerond?(laatst?new Date(laatst).toISOString().slice(0,10):ds[ds.length-1]||''):ds[ds.length-1]||'',
-      afgerond});
+      afgerond,lotingKenmerk});
   });
   out.sort((a,b)=>a.startdatum.localeCompare(b.startdatum)||a.naam.localeCompare(b.naam,'nl'));
   return out;
