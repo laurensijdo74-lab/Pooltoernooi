@@ -4005,7 +4005,21 @@ function rijStatus(key, p, rows, r, idx) {
   }
   const st = P.spelerRondeStatus(T, key, r.id);
   if (st.s === 'door') return { cls: 'door', chip: '<span class="chip ok">Door' + (st.rang === 3 ? ' (beste nr. 3)' : '') + '</span>' };
-  if (st.s === 'playoff') return { cls: 'po', chip: '<span class="chip warn">Nr. 3 play-off</span>' };
+  if (st.s === 'playoff') {
+    // Een nog niet gespeelde tweede halvefinalepoule maakt een beslissingsplay-off
+    // niet automatisch noodzakelijk. Wacht eerst op de uitslag van die poule.
+    const paar = pr && pr.derden ? P.derdePaarIndexVoorPoule(T, key, p.nr) : -1;
+    if (st.rang === 3 && paar >= 0) {
+      const derde = P.derdeStatus(T, key, paar);
+      const ander = P.derdeBronPoules(T, key, paar).find(q => q.nr !== p.nr);
+      if (derde.status === 'wacht' && ander && !P.pouleAfgerond(T, ander)) {
+        const dag = P.planDag(T, key, ander.nr);
+        const wanneer = dag ? P.dagNaam(dag.datum) : 'andere poule';
+        return { cls: 'po', chip: '<span class="chip warn">Nr. 3 – wacht op uitslag ' + esc(wanneer) + '</span>' };
+      }
+    }
+    return { cls: 'po', chip: '<span class="chip warn">Nr. 3 play-off</span>' };
+  }
   if (st.s === 'bezig' && st.rang === 3) return { cls: '', chip: '<span class="chip info">Nr. 3 – wacht op andere poule</span>' };
   return { cls: 'uit', chip: '<span class="chip bad">Uit</span>' };
 }
