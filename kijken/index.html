@@ -3710,8 +3710,10 @@ function poolLiveVoorStart(){
   const score=(T.plan.rondes||[]).some(r=>((T.rondes||{})[r.key]||{}).poules?.some(p=>(p.schema||[]).some(g=>g.w)||
     (p.pp?.stappen||[]).some(st=>(st.games||[]).some(g=>g.w))));
   if(score)return false;
+  // Tot en met twee dagen voor het eerste toernooi toont POOL LIVE de loting.
+  // Vanaf de dag voor de eerste speeldag opent de gewone wedstrijdweergave.
   const vandaag=poolLiveVandaag();
-  return vandaag<dagen[0]||(vandaag===dagen[0]&&poolLiveUur()<14);
+  return vandaag<poolLivePlusDagen(dagen[0],-1);
 }
 function poolLiveSwitcherHtml(){
   if(!UI.combined||!poolLiveMenuOpen)return '';
@@ -3746,6 +3748,9 @@ async function poolLiveOpen(id, wijzigUrl){
     UI.viewer=true;UI.combined=true;poolLiveMenuOpen=false;UI.tab='dag';UI.dag=null;UI.stand=null;UI.scorebord=false;UI.lotingPreview=false;
     UI.dagLijst=!mobielWeergave();
     migreerNaLaden();UI.locEdit=T.locatieId;
+    // Bij openen van een toekomstig toernooi standaard de gepubliceerde loting tonen.
+    // De dag voor de eerste speeldag schakelt de startpagina naar Speeldagen.
+    if(poolLiveVoorStart())UI.tab='standen';
     const d=publiekeActueleSpeeldag()||actueleSpeeldag();
     if(d)UI.dag={key:d.ronde,nr:d.poule};
     if(wijzigUrl){const url=new URL(location.href);if(wijzigUrl==='auto')url.searchParams.delete('tournament');else url.searchParams.set('tournament',id);history.replaceState(null,'',url.pathname+url.search+url.hash);}
