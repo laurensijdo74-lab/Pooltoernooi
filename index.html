@@ -1358,6 +1358,7 @@ label.btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; 
  body:not(.public-mode) .admin-mobile-day .playoff-block .game .vs {min-width:0!important;text-align:center!important;}
  body:not(.public-mode) .admin-mobile-day .playoff-block .ghead span {min-width:0!important;padding:6px!important;}
 }
+.referee-row{padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.referee-row:last-child{border:0}.referee-row input{width:100%;font-size:16px}
 </style>
 </head>
 <body>
@@ -3927,6 +3928,16 @@ function walkoverHerstelHtml() {
   if (!items.length) return '';
   return '<div class="sect"><header><h3>Geregistreerde walk-overs</h3><span class="chip warn">Herstelbaar</span></header><div class="body stack"><p class="small">Een verkeerde verhindering? Maak de walk-over hier ongedaan. De playoff wordt opnieuw geopend.</p><div class="rows">' + items.map(x => '<div class="row between" style="padding:7px 0;border-bottom:1px solid var(--line)"><span>' + esc(x.tekst) + (x.datum ? ' <span class="tiny muted">· ' + esc(P.datumKort(x.datum.datum)) + '</span>' : '') + '</span><button class="btn sec sm" data-act="' + (x.soort === 'pp' ? 'pp-walkover-reset' : 'd-walkover-reset') + '" data-key="' + x.key + '"' + (x.soort === 'pp' ? ' data-nr="' + x.nr + '" data-stap="' + x.stap + '"' : ' data-i="' + x.i + '"') + '>Ongedaan maken</button></div>').join('') + '</div></div></div>';
 }
+function refereeName(key,nr){
+  const map=T.instellingen?.scheidsrechters||{}, k=key+':'+nr;
+  return String(Object.prototype.hasOwnProperty.call(map,k)?map[k]:(P.planDag(T,key,nr)?.scheidsrechter||'')).trim();
+}
+function refereeRoundHtml(key,edit=false){
+  if(!key)return '';
+  const days=P.planDagen(T,key).slice().sort((a,b)=>a.datum.localeCompare(b.datum)||a.poule-b.poule);
+  const rows=days.filter(d=>edit||refereeName(key,d.poule)).map(d=>'<div class="referee-row"><label class="f"><span>'+esc(P.datumLang(d.datum))+' · Poule '+d.poule+'</span>'+ (edit?'<input type="text" maxlength="250" data-chg="referee-name" data-key="'+esc(key)+'" data-nr="'+d.poule+'" value="'+esc(refereeName(key,d.poule))+'" placeholder="Naam of namen">':'<strong>'+esc(refereeName(key,d.poule))+'</strong>')+'</label></div>').join('');
+  return rows?'<div class="sect referee-round" style="margin-top:16px"><header><h3>Scheidsrechters – '+esc(P.planRonde(T,key).naam)+'</h3></header><div class="body stack">'+(edit?'<p class="muted small">Vul per speeldag een of meerdere namen in. Wijzigingen worden automatisch opgeslagen en online gesynchroniseerd indien ingeschakeld.</p>':'')+rows+'</div></div>':'';
+}
 function viewLoting() {
   if (!T.plan.rondes.length) return '<div class="sect"><div class="body"><div class="note warn">Voeg eerst minstens 4 spelers toe op het tabblad Spelers.</div></div></div>';
   const key = lotingKey(), r = P.planRonde(T, key);
@@ -4785,7 +4796,7 @@ function viewRegels() {
 function view() {
   switch (UI.tab) {
     case 'spelers': return viewSpelers();
-    case 'loting': return viewLoting();
+    case 'loting': return viewLoting() + (!UI.viewer ? refereeRoundHtml(lotingKey(),true) : '');
     case 'dag': return viewDag();
     case 'standen': return viewStanden();
     case 'planning': return viewPlanning();
@@ -5658,6 +5669,14 @@ function ververscScorebordVenster() {
 
 /* ---------- invoer-wijzigingen ---------- */
 const CHG = {
+  'referee-name'(el) {
+    if(UI.viewer || !P.planDag(T,el.dataset.key,+el.dataset.nr))return;
+    const k=el.dataset.key+':'+el.dataset.nr, value=el.value.trim();
+    if(value===refereeName(el.dataset.key,+el.dataset.nr))return;
+    T.instellingen.scheidsrechters=T.instellingen.scheidsrechters||{};
+    T.instellingen.scheidsrechters[k]=value;
+    commit({stil:true});
+  },
   'sp-naam'(el) { const s = P.spelerById(T, el.dataset.id); if (s) { s.naam = el.value.trim(); if (!s.naam && wijzigbaar()) T.spelers = T.spelers.filter(x => x.id !== s.id); planOpnieuw(); commit(); } },
   'sp-reserve'(el) { const s = P.spelerById(T, el.dataset.id); if (s) { s.reserve = el.checked; planOpnieuw(); commit(); } },
   'sp-pref'(el) { const s = P.spelerById(T, el.dataset.id); if (s) { if (el.value) s.voorkeur[el.dataset.key] = el.value; else delete s.voorkeur[el.dataset.key]; commit(); } },
