@@ -5169,7 +5169,7 @@ function poolLiveLotingHtml(){
        (dag?'<span class="loting-speeldatum" aria-label="Speeldag: '+esc(P.datumLang(dag.datum))+'">'+esc(P.datumLang(dag.datum).toLowerCase())+'</span>':'')+'</div><div class="rows">'+spelers+'</div>'+
        (scheidsrechter?'<div class="viewer-loting-referee"><span>Scheidsrechter:</span><strong>'+esc(scheidsrechter)+'</strong></div>':'')+'</article>';
   }).join('');
-  return '<div class="stack-l viewer-standings-page"><div class="sect"><header><h3>Loting · '+esc(first.naam)+'</h3></header><div class="body small muted">De poules en speeldagen zijn vastgesteld. Na de start verschijnt hier de actuele stand.</div></div><div class="cards viewer-standings-cards">'+cards+'</div>'+refereeRoundHtml(key)+'</div>';
+  return '<div class="stack-l viewer-standings-page"><div class="sect"><header><h3>Loting · '+esc(first.naam)+'</h3></header><div class="body small muted">De poules en speeldagen zijn vastgesteld. Na de start verschijnt hier de actuele stand.</div></div><div class="cards viewer-standings-cards">'+cards+'</div></div>';
 }
 function viewStanden() {
   if(UI.combined && (poolLiveVoorStart() || UI.lotingPreview))return poolLiveLotingHtml();
@@ -5378,7 +5378,7 @@ function view() {
   if (poolLiveWachtOpLoting()) return poolLiveWachtOpLotingHtml();
   switch (UI.tab) {
     case 'spelers': return viewSpelers();
-    case 'loting': return viewLoting() + refereeRoundHtml(lotingKey());
+    case 'loting': return viewLoting();
     case 'dag': return viewDag();
     case 'standen': return viewStanden();
     case 'statistieken': return viewStatistieken();
