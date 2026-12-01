@@ -1554,6 +1554,17 @@ html.viewer-tv .pool-live-news-cover{display:none!important}
 .viewer-po-notice+ .viewer-po-notice{margin-top:6px}
 .viewer-po-notice>div{font-size:.8rem;color:var(--muted);font-weight:650}
 .viewer-po-notice>strong{font-size:.95rem;color:var(--ink)}
+
+/* Stand buiten lopende poulewedstrijden: vier kolommen. */
+.viewer-stand-table.viewer-no-max th:first-child{width:42%!important}
+.viewer-stand-table.viewer-no-max th:nth-child(2){width:18%!important}
+.viewer-stand-table.viewer-no-max th:nth-child(3){width:20%!important}
+.viewer-stand-table.viewer-no-max th:last-child{width:20%!important}
+.viewer-stand-table.viewer-no-max th:nth-child(4),.viewer-stand-table.viewer-no-max td:nth-child(4){font-size:inherit!important}
+@media screen and (max-width:980px){
+ .viewer-stand-table.viewer-no-max th{font-size:clamp(9px,2.65vw,12px)!important}
+ .viewer-stand-table.viewer-no-max th:last-child,.viewer-stand-table.viewer-no-max td:last-child{font-size:clamp(9px,2.65vw,12px)!important}
+}
 </style>
 </head>
 <body>
@@ -4545,15 +4556,16 @@ function standHtml(key, p, compact) {
   const volgorde = klaar ? P.eindvolgorde(T, p).map(id => rows.find(r => r.id === id)) : rows;
   const posFn = id => p.spelers.indexOf(id) + 1;
   if (UI.viewer) {
+    const showMax = !compact && p.schema.some(g => g.w) && !P.reguliereKlaar(p);
     const tr = volgorde.map((r, i) => {
       const st = rijStatus(key, p, rows, r, i);
       return '<tr class="'+st.cls+'"><td class="viewer-team"><span class="viewer-team-inner">'+ball(P.isPh(r.id)?0:i+1,P.isPh(r.id)?'ph':'')+'<strong>'+esc(spelerNaam(r.id))+'</strong></span></td>'+
         '<td class="num"><b>'+r.punten+'</b></td>'+
-        (compact?'':'<td class="num">'+r.gespeeld+'</td><td class="num">'+r.max+'</td>')+
+        (compact?'':'<td class="num">'+r.gespeeld+'</td>')+(showMax?'<td class="num">'+r.max+'</td>':'')+
         '<td class="viewer-status">'+st.chip+'</td></tr>';
     }).join('');
-    return '<div class="viewer-stand-scroll"><table class="t stand viewer-stand-table"><thead><tr><th>Speler</th><th class="num" title="Punten">Ptn</th>'+
-      (compact?'':'<th class="num" title="Gespeeld">Ges</th><th class="num">Max</th>')+
+    return '<div class="viewer-stand-scroll"><table class="t stand viewer-stand-table'+(!compact&&!showMax?' viewer-no-max':'')+'"><thead><tr><th>Speler</th><th class="num" title="Punten">'+(showMax?'Ptn':'Punten')+'</th>'+
+      (compact?'':'<th class="num" title="Gespeeld">'+(showMax?'Ges':'Gespeeld')+'</th>')+(showMax?'<th class="num">Max</th>':'')+
       '<th>Status</th></tr></thead><tbody>'+tr+'</tbody></table></div>';
   }
   const tr = volgorde.map((r, i) => {
