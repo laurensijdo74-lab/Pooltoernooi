@@ -1593,6 +1593,13 @@ html.viewer-tv .pool-live-news-cover{display:none!important}
  :is(.viewer-day-cols,#viewerFrozenStand) .viewer-no-max th.num .day-short{display:inline}
 }
 .day-short{display:none}
+
+@media screen and (max-width:980px){
+ :is(.viewer-day-cols,#viewerFrozenStand) .viewer-team-inner strong{font-size:clamp(12px,3.8vw,17px)!important;overflow-wrap:anywhere!important}
+ :is(.viewer-day-cols,#viewerFrozenStand) .viewer-team-inner:has(.ball.ph) strong{font-size:clamp(11px,3.35vw,15px)!important}
+ :is(.viewer-day-cols,#viewerFrozenStand) .viewer-ph-break{display:block;height:0;overflow:hidden}
+ :is(.viewer-day-cols,#viewerFrozenStand) .viewer-stand-table:not(.viewer-no-max) .viewer-team-inner strong{font-size:clamp(11px,3.5vw,16px)!important}
+}
 </style>
 </head>
 <body>
@@ -4587,7 +4594,7 @@ function standHtml(key, p, compact) {
     const showMax = !compact && p.schema.some(g => g.w) && !P.reguliereKlaar(p);
     const tr = volgorde.map((r, i) => {
       const st = rijStatus(key, p, rows, r, i);
-      return '<tr class="'+st.cls+'"><td class="viewer-team"><span class="viewer-team-inner">'+ball(P.isPh(r.id)?0:i+1,P.isPh(r.id)?'ph':'')+'<strong>'+esc(spelerNaam(r.id))+'</strong></span></td>'+
+      return '<tr class="'+st.cls+'"><td class="viewer-team"><span class="viewer-team-inner">'+ball(P.isPh(r.id)?0:i+1,P.isPh(r.id)?'ph':'')+'<strong>'+(P.isPh(r.id)&&!compact?esc(spelerNaam(r.id)).split(' / ').join('<span class="viewer-ph-break"> / </span>'):esc(spelerNaam(r.id)))+'</strong></span></td>'+
         '<td class="num"><b>'+r.punten+'</b></td>'+
         (compact?'':'<td class="num">'+r.gespeeld+'</td>')+(showMax?'<td class="num">'+r.max+'</td>':'')+
         '<td class="viewer-status">'+st.chip+'</td></tr>';
