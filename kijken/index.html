@@ -1547,6 +1547,9 @@ html.viewer-tv .pool-live-news-cover{display:none!important}
 #poolLiveAnalyticsSettings button:focus-visible{outline:2px solid var(--accent,#66c7ed);outline-offset:2px}
 @media (max-width:620px){#poolLiveAnalyticsSettings{max-width:none;bottom:8px;left:8px;right:8px;padding:14px}}
 @media print{#poolLiveAnalyticsSettings{display:none!important}}
+.referee-day{padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);margin-top:8px;overflow-wrap:anywhere}.referee-day span{color:var(--muted)}
+@media(min-width:981px){html.viewer-tv .viewer-day-cols>div:first-child:has(.referee-day){flex-direction:column}.referee-day{flex:none}}
+.referee-row{padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.referee-row:last-child{border:0}.referee-row input{width:100%;font-size:16px}
 </style>
 </head>
 <body>
@@ -4377,6 +4380,16 @@ function walkoverHerstelHtml() {
   if (!items.length) return '';
   return '<div class="sect"><header><h3>Geregistreerde walk-overs</h3><span class="chip warn">Herstelbaar</span></header><div class="body stack"><p class="small">Een verkeerde verhindering? Maak de walk-over hier ongedaan. De playoff wordt opnieuw geopend.</p><div class="rows">' + items.map(x => '<div class="row between" style="padding:7px 0;border-bottom:1px solid var(--line)"><span>' + esc(x.tekst) + (x.datum ? ' <span class="tiny muted">· ' + esc(P.datumKort(x.datum.datum)) + '</span>' : '') + '</span><button class="btn sec sm" data-act="' + (x.soort === 'pp' ? 'pp-walkover-reset' : 'd-walkover-reset') + '" data-key="' + x.key + '"' + (x.soort === 'pp' ? ' data-nr="' + x.nr + '" data-stap="' + x.stap + '"' : ' data-i="' + x.i + '"') + '>Ongedaan maken</button></div>').join('') + '</div></div></div>';
 }
+function refereeName(key,nr){
+  const map=T.instellingen?.scheidsrechters||{}, k=key+':'+nr;
+  return String(Object.prototype.hasOwnProperty.call(map,k)?map[k]:(P.planDag(T,key,nr)?.scheidsrechter||'')).trim();
+}
+function refereeRoundHtml(key,edit=false){
+  if(!key)return '';
+  const days=P.planDagen(T,key).slice().sort((a,b)=>a.datum.localeCompare(b.datum)||a.poule-b.poule);
+  const rows=days.filter(d=>edit||refereeName(key,d.poule)).map(d=>'<div class="referee-row"><label class="f"><span>'+esc(P.datumLang(d.datum))+' · Poule '+d.poule+'</span>'+ (edit?'<input type="text" maxlength="250" data-chg="referee-name" data-key="'+esc(key)+'" data-nr="'+d.poule+'" value="'+esc(refereeName(key,d.poule))+'" placeholder="Naam of namen">':'<strong>'+esc(refereeName(key,d.poule))+'</strong>')+'</label></div>').join('');
+  return rows?'<div class="sect referee-round" style="margin-top:16px"><header><h3>Scheidsrechters – '+esc(P.planRonde(T,key).naam)+'</h3></header><div class="body stack">'+(edit?'<p class="muted small">Vul per speeldag een of meerdere namen in. Wijzigingen worden automatisch opgeslagen en online gesynchroniseerd indien ingeschakeld.</p>':'')+rows+'</div></div>':'';
+}
 function viewLoting() {
   if (!T.plan.rondes.length) return '<div class="sect"><div class="body"><div class="note warn">Voeg eerst minstens 4 spelers toe op het tabblad Spelers.</div></div></div>';
   const key = lotingKey(), r = P.planRonde(T, key);
@@ -4955,7 +4968,7 @@ function dagDetailHtml(key, nr) {
   const waarschuw = UI.viewer ? '' : slot + (vorigeOpen ? '<div class="note warn">De vorige speeldag (' + esc(rondePoule(vorige.ronde, vorige.poule).replace(/^Ronde /, 'R').replace(' · poule ', ' poule ')) + ', ' + esc(P.datumKort(vorige.datum)) + ') is nog niet afgerond.</div>' : '') +
     (wachtPh ? '<div class="note warn">Eén van de spelers is nog niet bekend: de play-off voor deze plek moet eerst worden gespeeld (zie hieronder).</div>' : '');
   const uitleg = UI.viewer ? '' : '<div class="row between noprint" style="margin-bottom:8px"><span class="muted small">Tik op de winnaar van elke wedstrijd. De speler links heeft de break. Sneltoetsen: <kbd>1</kbd> of ← links wint, <kbd>2</kbd> of → rechts wint, <kbd>Backspace</kbd> herstelt de vorige.</span><button class="btn sec sm" data-act="herstel" data-key="' + key + '" data-nr="' + nr + '"' + (kanHerstel && !vast ? '' : ' disabled') + '>Herstel vorige wedstrijd</button></div>';
-  const links = '<div>' + uitleg + gamesHtml(key, p) + '</div>';
+  const links = '<div>' + uitleg + gamesHtml(key, p) + (UI.viewer && refereeName(key,nr)?'<div class="referee-day"><span>Scheidsrechter(s): </span><strong>'+esc(refereeName(key,nr))+'</strong></div>':'') + '</div>';
   const derdePp = derdeBlokkenVoorPoule(key, p);
   const rechts = '<div class="stack"><div class="sect"><header><h3>Stand</h3><span class="muted small">' + p.schema.filter(g => g.w).length + ' van ' + p.schema.length + ' gespeeld</span></header><div class="body stack">' + standHtml(key, p) + (UI.viewer ? '' : pouleSamenvatting(key, p)) + (!UI.viewer && actief && actief.soort === 'reg' ? '<div class="small muted" id="viewerNextMatch">Nu aan tafel: <b>' + esc(spelerNaam(actief.g.a)) + '</b> (break) tegen <b>' + esc(spelerNaam(actief.g.b)) + '</b></div>' : '') + '</div></div>' + brPaneel(key,nr) + testHulpHtml(key, p) + '</div>';
   const playoffs = (UI.viewer && wachtPh ? '' : ppBlokHtml(key, p) + derdePp);
@@ -5143,20 +5156,20 @@ function scorebordHtml(venster) {
 function poolLiveLotingHtml(){
   const all=(T.plan&&T.plan.rondes)||[];
   if(!all.length)return '<div class="sect"><div class="body"><p>De loting is nog niet beschikbaar.</p></div></div>';
-  const first=all[0],key=first.key,r=T.rondes[key];
+  const first=all.find(x=>x.key===UI.stand && P.rondeGeloot(T,x.key))||all[0],key=first.key,r=T.rondes[key];
   if(!r||!r.geloot||!Array.isArray(r.poules)||!r.poules.length)
     return '<div class="sect"><header><h3>Loting · '+esc(first.naam)+'</h3></header><div class="body"><p>De poule-indeling is nog niet gepubliceerd.</p></div></div>';
   const cards=r.poules.map(p=>{
     const dag=P.planDag(T,key,p.nr);
     const scheidsrechters=(T.instellingen&&T.instellingen.scheidsrechters)||{};
-    const scheidsrechter=String((dag&&dag.scheidsrechter)||scheidsrechters[key+':'+p.nr]||'').trim();
+    const scheidsrechter=refereeName(key,p.nr);
     const spelers=(p.spelers||[]).map((id,i)=>'<div>'+ball(P.isPh(id)?0:i+1,P.isPh(id)?'ph':'')+
       '<span class="nm">'+esc(spelerNaam(id))+'</span></div>').join('');
     return '<article class="card"><div class="ch"><h4>'+esc(enkelPoule(key)?first.naam:'Poule '+p.nr)+'</h4>'+
        (dag?'<span class="loting-speeldatum" aria-label="Speeldag: '+esc(P.datumLang(dag.datum))+'">'+esc(P.datumLang(dag.datum).toLowerCase())+'</span>':'')+'</div><div class="rows">'+spelers+'</div>'+
-       '<div class="viewer-loting-referee"><span>Scheidsrechter:</span><strong>'+(scheidsrechter?esc(scheidsrechter):'—')+'</strong></div></article>';
+       (scheidsrechter?'<div class="viewer-loting-referee"><span>Scheidsrechter:</span><strong>'+esc(scheidsrechter)+'</strong></div>':'')+'</article>';
   }).join('');
-  return '<div class="stack-l viewer-standings-page"><div class="sect"><header><h3>Loting · '+esc(first.naam)+'</h3></header><div class="body small muted">De poules en speeldagen zijn vastgesteld. Na de start verschijnt hier de actuele stand.</div></div><div class="cards viewer-standings-cards">'+cards+'</div></div>';
+  return '<div class="stack-l viewer-standings-page"><div class="sect"><header><h3>Loting · '+esc(first.naam)+'</h3></header><div class="body small muted">De poules en speeldagen zijn vastgesteld. Na de start verschijnt hier de actuele stand.</div></div><div class="cards viewer-standings-cards">'+cards+'</div>'+refereeRoundHtml(key)+'</div>';
 }
 function viewStanden() {
   if(UI.combined && (poolLiveVoorStart() || UI.lotingPreview))return poolLiveLotingHtml();
@@ -5365,7 +5378,7 @@ function view() {
   if (poolLiveWachtOpLoting()) return poolLiveWachtOpLotingHtml();
   switch (UI.tab) {
     case 'spelers': return viewSpelers();
-    case 'loting': return viewLoting();
+    case 'loting': return viewLoting() + refereeRoundHtml(lotingKey());
     case 'dag': return viewDag();
     case 'standen': return viewStanden();
     case 'statistieken': return viewStatistieken();
