@@ -1600,6 +1600,11 @@ html.viewer-tv .pool-live-news-cover{display:none!important}
  :is(.viewer-day-cols,#viewerFrozenStand) .viewer-ph-break{display:block;height:0;overflow:hidden}
  :is(.viewer-day-cols,#viewerFrozenStand) .viewer-stand-table:not(.viewer-no-max) .viewer-team-inner strong{font-size:clamp(11px,3.5vw,16px)!important}
 }
+
+/* Public finale heading: presentation only. */
+.public-dag-kop .public-finale-heading{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;min-width:0}
+.public-dag-kop .public-finale-title{width:100%;text-align:center;font-size:clamp(22px,6vw,32px);font-weight:900;letter-spacing:.06em;color:var(--warn);padding:3px 0 8px;border-bottom:1px solid var(--line)}
+.public-dag-kop .public-finale-heading .public-dag-datum,.public-dag-kop .public-finale-heading .public-live-state{white-space:normal;overflow-wrap:anywhere;max-width:100%}
 </style>
 </head>
 <body>
@@ -5023,8 +5028,8 @@ function dagDetailHtml(key, nr) {
   const viewerRefresh = '';
   const beheerKnoppen = '<button class="btn sec sm" data-act="scorebord">Scorebord</button><button class="btn sec sm" data-act="scorebord-venster" title="Opent het scorebord in een eigen venster, bijvoorbeeld voor een tweede scherm of tv">Scorebord in eigen venster</button><button class="btn sec sm" data-act="print">Afdrukken</button>';
   const ondertitel = UI.viewer ? P.datumLang(d.datum) : P.datumLang(d.datum) + ' · ' + locNaam(dagLocatie(key, nr));
-  const navigatie = '<button class="btn sec sm" data-act="dag-nav" data-d="-1"' + (vorige ? '' : ' disabled') + '>← Vorige</button><button class="btn sec sm" data-act="dag-nav" data-d="1"' + (volgendeOpenbaar ? '' : ' disabled') + '>Volgende →</button>' + (UI.viewer ? viewerRefresh : beheerKnoppen);
-  const titelBlok = UI.viewer ? '<div class="public-dag-heading"><div><div class="public-dag-datum">' + esc(P.datumLang(d.datum)) + '</div><div class="public-dag-ronde">' + esc(rondeNaam(key)) + '</div></div><span class="public-live-state" id="publicDayStatus">' + esc(s.code === 'klaar' ? 'Gespeeld' : s.tekst) + '</span></div>' : '<div class="stack"><div class="row"><h2>' + esc(rondePoule(key, nr)) + '</h2><span class="chip ' + s.cls + '">' + esc(s.tekst) + '</span></div><div class="muted">' + esc(ondertitel) + '</div></div>';
+  const navigatie = '<button class="btn sec sm" data-act="dag-nav" data-d="-1"' + (vorige ? '' : ' disabled') + '>← Vorige</button>' + (UI.viewer && !volgende ? '' : '<button class="btn sec sm" data-act="dag-nav" data-d="1"' + (volgendeOpenbaar ? '' : ' disabled') + '>Volgende →</button>') + (UI.viewer ? viewerRefresh : beheerKnoppen);
+  const titelBlok = UI.viewer ? '<div class="public-dag-heading' + (key === 'FIN' ? ' public-finale-heading' : '') + '">' + (key === 'FIN' ? '<h2 class="public-finale-title">🏆 FINALE</h2>' : '') + '<div><div class="public-dag-datum">' + esc(P.datumLang(d.datum)) + '</div>' + (key === 'FIN' ? '' : '<div class="public-dag-ronde">' + esc(rondeNaam(key)) + '</div>') + '</div><span class="public-live-state" id="publicDayStatus">' + esc(s.code === 'klaar' ? 'Gespeeld' : s.tekst) + '</span></div>' : '<div class="stack"><div class="row"><h2>' + esc(rondePoule(key, nr)) + '</h2><span class="chip ' + s.cls + '">' + esc(s.tekst) + '</span></div><div class="muted">' + esc(ondertitel) + '</div></div>';
   const kop = '<div class="sect ' + (UI.viewer ? 'public-dag-kop' : '') + '"><div class="body"><div class="row between">' + titelBlok +
     '<div class="row noprint' + (UI.viewer ? ' public-dag-controls' : '') + '">' + navigatie + '</div></div></div></div>';
   const vast = P.vergrendeld(T, key, nr), ontgrendeldKlaar = !vast && p.ontgrendeld && P.pouleAfgerond(T, p);
