@@ -1550,6 +1550,10 @@ html.viewer-tv .pool-live-news-cover{display:none!important}
 .referee-day{padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);margin-top:8px;overflow-wrap:anywhere}.referee-day span{color:var(--muted)}
 @media(min-width:981px){html.viewer-tv .viewer-day-cols>div:first-child:has(.referee-day){flex-direction:column}.referee-day{flex:none}}
 .referee-row{padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.referee-row:last-child{border:0}.referee-row input{width:100%;font-size:16px}
+.viewer-po-notice{border:1px solid var(--warn);border-radius:var(--radius);background:var(--surface);padding:8px 12px;line-height:1.35;overflow-wrap:anywhere}
+.viewer-po-notice+ .viewer-po-notice{margin-top:6px}
+.viewer-po-notice>div{font-size:.8rem;color:var(--muted);font-weight:650}
+.viewer-po-notice>strong{font-size:.95rem;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -4859,6 +4863,13 @@ function komendeDerdeViewerHtml(key,i) {
     '<div class="viewer-next-playoff-format">Standaard Best of 3 · na de eerste play-off</div>'+
     '<div class="games public-match-list">'+gameKopHtml()+regels+'</div></div></div>';
 }
+function viewerPlayoffEarly(key,p) {
+  const d=P.planDag(T,key,p.nr);
+  return UI.viewer && d && Date.now()<amsterdamStartMs(d.datum,12,30)-3600000;
+}
+function viewerPlayoffNotice(title,ids,time) {
+  return '<div class="viewer-po-notice"><div>'+esc(title)+' · '+esc(time)+'</div><strong>'+ids.map(id=>esc(spelerNaam(id))).join(' – ')+'</strong></div>';
+}
 function vorigePlayoffsHtml(key, p) {
   try {
     const {vk,pool,derde}=bronnenPh(key,p);if(!vk)return '';
@@ -4869,6 +4880,12 @@ function vorigePlayoffsHtml(key, p) {
     for(let i=0;i<Math.floor((vr.poules||[]).length/2);i++){
       const source=P.derdeBronPoules(T,vk,i);
       if(source.some(q=>pool[q.nr]) || source.some(q=>q.pp&&!q.pp.voltooid&&q.pp.stappen&&match(q.pp.stappen[0].groep)))derde[i]=true;
+    }
+    if(viewerPlayoffEarly(key,p)) {
+      let compact='';
+      Object.keys(pool).forEach(n=>{const q=P.zoekPoule(T,vk,+n);const pp=q&&q.pp;if(pp&&!pp.voltooid){const st=pp.stappen[pp.stappen.length-1];compact+=viewerPlayoffNotice(pp.k===3?'Play-off om nummer 3':'Play-off poule '+n,st.groep,'12:30 uur');}});
+      Object.keys(derde).forEach(i=>{const st=P.derdeStatus(T,vk,+i);if(st.status==='playoff')compact+=viewerPlayoffNotice('Play-off beste nummer 3',[st.a,st.b],'12:30 uur');else if(komendeDerdeViewerHtml(vk,+i)){const qs=P.derdeBronPoules(T,vk,+i);const q=qs.find(x=>x.pp&&!x.pp.voltooid&&x.pp.k===3);const other=qs.find(x=>x!==q);if(q&&other)compact+=viewerPlayoffNotice('Play-off 2 · Beste nummer 3',[...q.pp.stappen[0].groep,P.derdeVan(T,other)].filter(Boolean),'na play-off 1');}});
+      return compact;
     }
     let h='';
     Object.keys(pool).forEach(n=>{const q=P.zoekPoule(T,vk,+n);if(q&&q.pp&&!q.pp.voltooid)h+=ppBlokHtml(vk,q);});
@@ -4972,10 +4989,11 @@ function dagDetailHtml(key, nr) {
   const derdePp = derdeBlokkenVoorPoule(key, p);
   const rechts = '<div class="stack"><div class="sect"><header><h3>Stand</h3><span class="muted small">' + p.schema.filter(g => g.w).length + ' van ' + p.schema.length + ' gespeeld</span></header><div class="body stack">' + standHtml(key, p) + (UI.viewer ? '' : pouleSamenvatting(key, p)) + (!UI.viewer && actief && actief.soort === 'reg' ? '<div class="small muted" id="viewerNextMatch">Nu aan tafel: <b>' + esc(spelerNaam(actief.g.a)) + '</b> (break) tegen <b>' + esc(spelerNaam(actief.g.b)) + '</b></div>' : '') + '</div></div>' + brPaneel(key,nr) + testHulpHtml(key, p) + '</div>';
   const playoffs = (UI.viewer && wachtPh ? '' : ppBlokHtml(key, p) + derdePp);
-  const tvPlayoffOnly = UI.viewer && wachtPh && !!tvPlayoffScreenHtml(key,p);
-  const tvPlayoffMode = tvPlayoffOnly ? ' viewer-pending-playoff' : '';
+  const earlyPlayoff = wachtPh && viewerPlayoffEarly(key,p);
+  const tvPlayoffOnly = UI.viewer && wachtPh && !earlyPlayoff && !!tvPlayoffScreenHtml(key,p);
+  const tvPlayoffMode = earlyPlayoff ? ' viewer-early-playoff' : tvPlayoffOnly ? ' viewer-pending-playoff' : '';
   const verslagen = verslagBlokHtml('poule', key, nr) + verslagBlokHtml('weekend', key, nr);
-  return '<div class="stack-l dag-detail-stack' + tvPlayoffMode + '">' + kop + waarschuw + (wachtPh ? '<div class="viewer-playoff-mobile">' + vorigePlayoffsHtml(key, p) + '</div>' + (UI.viewer ? tvPlayoffScreenHtml(key,p) : '') : '') + '<div class="printtitle"><h2>' + esc(T.naam) + ' – ' + esc(rondePoule(key, nr)) + ' – ' + esc(P.datumLang(d.datum)) + ' – ' + esc(locNaam(dagLocatie(key, nr))) + '</h2></div><div class="cols' + (UI.viewer ? ' viewer-day-cols' : '') + '">' + links + rechts + '</div>' + (playoffs ? '<div class="playoff-fullwidth">' + playoffs + '</div>' : '') + (UI.viewer ? brVoetnoot() : '') + verslagen + '</div>';
+  return '<div class="stack-l dag-detail-stack' + tvPlayoffMode + '">' + kop + waarschuw + (wachtPh ? '<div class="viewer-playoff-mobile">' + vorigePlayoffsHtml(key, p) + '</div>' + (UI.viewer && !earlyPlayoff ? tvPlayoffScreenHtml(key,p) : '') : '') + '<div class="printtitle"><h2>' + esc(T.naam) + ' – ' + esc(rondePoule(key, nr)) + ' – ' + esc(P.datumLang(d.datum)) + ' – ' + esc(locNaam(dagLocatie(key, nr))) + '</h2></div><div class="cols' + (UI.viewer ? ' viewer-day-cols' : '') + '">' + links + rechts + '</div>' + (playoffs ? '<div class="playoff-fullwidth">' + playoffs + '</div>' : '') + (UI.viewer ? brVoetnoot() : '') + verslagen + '</div>';
 }
 function updateTvPlayoffPhase(){
  const root=document.querySelector('.viewer-pending-playoff');
@@ -5993,7 +6011,13 @@ function koppelEvents() {
     if(!document.hidden&&UI.combined&&Date.now()-poolLiveNieuwsLaatst>180000)poolLiveNieuwsControle(); });
   // Een al geopende app ontdekt een nieuwe Karroesel-loting ook zonder herstart.
   setInterval(()=>{if(UI.combined)poolLiveNieuwsControle();},180000);
-  setInterval(() => { updateViewerCountdown(); updateViewerFrozenStand(); }, 1000);
+  setInterval(() => {
+    if(UI.viewer && UI.tab==='dag' && UI.dag && document.querySelector('.viewer-early-playoff')) {
+      const p=P.zoekPoule(T,UI.dag.key,UI.dag.nr);
+      if(p && !viewerPlayoffEarly(UI.dag.key,p)) render();
+    }
+    updateViewerCountdown(); updateViewerFrozenStand();
+  }, 1000);
   setInterval(updateStatusChip, 60000);
   setTimeout(() => { if (onlineActief()) startOnlineSynchronisatie(); }, 0);
   startPubliekeVerversing();
