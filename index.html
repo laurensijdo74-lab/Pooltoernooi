@@ -5859,16 +5859,29 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 /* ---------- opstarten ---------- */
 const onlineBeheerVerplicht = /^https?:$/.test(location.protocol) && !new URLSearchParams(location.search).get('tournament') && !/\/vue\/?$/i.test(location.pathname);
 let beheerGestart = false;
-function beheerLoginScherm(tekst, formulier=false) {
+function beheerLoginScherm(tekst, formulier=false, wachtOpControle=false) {
   const app = $('#app');
   app.innerHTML = `<main style="min-height:100dvh;display:grid;place-items:center;padding:24px;background:#0d1020;color:#eceeff"><section style="width:min(100%,400px);background:#171a30;border:1px solid #35395c;border-radius:18px;padding:28px"><div style="font-size:42px;text-align:center">🎱</div><h2 style="text-align:center;margin:12px 0">Pooltoernooi Beheer</h2><p style="text-align:center;color:#b9bfd7" id="login-melding">${esc(tekst)}</p>${formulier?'<form id="beheer-login" style="display:grid;gap:14px;margin-top:22px"><label class="f">E-mailadres<input required type="email" autocomplete="username" style="padding:12px;border-radius:8px;border:1px solid #555b80;background:#0d1020;color:white;font-size:16px"></label><label class="f">Wachtwoord<input required type="password" autocomplete="current-password" style="padding:12px;border-radius:8px;border:1px solid #555b80;background:#0d1020;color:white;font-size:16px"></label><button class="btn lg" style="justify-content:center;background:#17613f;color:white">Inloggen</button></form>':'<button class="btn sec" style="margin-top:16px;color:white" id="login-retry">Opnieuw proberen</button>'}</section></main>`;
   const form=$('#beheer-login');
   if(form) form.onsubmit=async e=>{e.preventDefault();const inputs=form.querySelectorAll('input'),b=form.querySelector('button');b.disabled=true;try{await window.POOL_ONLINE.login(inputs[0].value,inputs[1].value); }catch(err){$('#login-melding').textContent='Inloggen mislukt. Controleer je gegevens.';b.disabled=false;}};
-  const retry=$('#login-retry');if(retry)retry.onclick=()=>location.reload();
+  const retry=$('#login-retry');
+  if(retry){
+    retry.onclick=()=>location.reload();
+    if(wachtOpControle){
+      retry.hidden=true;
+      retry.style.display='none';
+      setTimeout(()=>{
+        if(retry.isConnected && !beheerGestart){
+          retry.hidden=false;
+          retry.style.display='';
+        }
+      },10000);
+    }
+  }
 }
 async function beveiligdeStart(){
  if(!onlineBeheerVerplicht){await start();return;}
- beheerLoginScherm('Aanmelding controleren…');
+ beheerLoginScherm('Aanmelding controleren…', false, true);
  const o=window.POOL_ONLINE;
  if(!o){beheerLoginScherm('Online verbinding niet beschikbaar.');return;}
  let bezig=false;
