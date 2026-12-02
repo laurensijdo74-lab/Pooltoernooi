@@ -5188,7 +5188,7 @@ function adminTournamentLinks(x){
 }
 function adminAll(){
  adminCloseMenu();adminRemember();
- const local=adminCatalog(),online=(window.POOL_ONLINE?.state?.tournaments||[]),all={...local};
+ const local=onlineBeheerVerplicht && window.POOL_ONLINE?.state?.profile?.globalRole!=='superadmin'?{}:adminCatalog(),online=(window.POOL_ONLINE?.state?.tournaments||[]),all={...local};
  online.forEach(x=>{all[x.id]={...(all[x.id]||{}),...x,online:true}});
  const rows=Object.values(all).sort((a,b)=>String(a.datum||a.startdatum||'9999').localeCompare(String(b.datum||b.startdatum||'9999'))||String(a.naam||'').localeCompare(String(b.naam||''),'nl'));
  const groepen=new Map();
@@ -5857,7 +5857,42 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 
 /* ---------- opstarten ---------- */
-async function start() {
+const onlineBeheerVerplicht = /^https?:$/.test(location.protocol) && !new URLSearchParams(location.search).get('tournament') && !/\/vue\/?$/i.test(location.pathname);
+let beheerGestart = false;
+function beheerLoginScherm(tekst, formulier=false) {
+  const app = $('#app');
+  app.innerHTML = `<main style="min-height:100dvh;display:grid;place-items:center;padding:24px;background:#0d1020;color:#eceeff"><section style="width:min(100%,400px);background:#171a30;border:1px solid #35395c;border-radius:18px;padding:28px"><div style="font-size:42px;text-align:center">🎱</div><h2 style="text-align:center;margin:12px 0">Pooltoernooi Beheer</h2><p style="text-align:center;color:#b9bfd7" id="login-melding">${esc(tekst)}</p>${formulier?'<form id="beheer-login" style="display:grid;gap:14px;margin-top:22px"><label class="f">E-mailadres<input required type="email" autocomplete="username" style="padding:12px;border-radius:8px;border:1px solid #555b80;background:#0d1020;color:white;font-size:16px"></label><label class="f">Wachtwoord<input required type="password" autocomplete="current-password" style="padding:12px;border-radius:8px;border:1px solid #555b80;background:#0d1020;color:white;font-size:16px"></label><button class="btn lg" style="justify-content:center;background:#17613f;color:white">Inloggen</button></form>':'<button class="btn sec" style="margin-top:16px;color:white" id="login-retry">Opnieuw proberen</button>'}</section></main>`;
+  const form=$('#beheer-login');
+  if(form) form.onsubmit=async e=>{e.preventDefault();const inputs=form.querySelectorAll('input'),b=form.querySelector('button');b.disabled=true;try{await window.POOL_ONLINE.login(inputs[0].value,inputs[1].value); }catch(err){$('#login-melding').textContent='Inloggen mislukt. Controleer je gegevens.';b.disabled=false;}};
+  const retry=$('#login-retry');if(retry)retry.onclick=()=>location.reload();
+}
+async function beveiligdeStart(){
+ if(!onlineBeheerVerplicht){await start();return;}
+ beheerLoginScherm('Aanmelding controleren…');
+ const o=window.POOL_ONLINE;
+ if(!o){beheerLoginScherm('Online verbinding niet beschikbaar.');return;}
+ let bezig=false;
+ const controle=async()=>{
+  if(bezig||beheerGestart||!o.state.authChecked)return;
+  if(!o.state.user){if(!$('#beheer-login'))beheerLoginScherm('Log in met je beheeraccount.',true);return;}
+  bezig=true;
+  try{
+   if(!['superadmin','locationAdmin'].includes(o.state.profile?.globalRole))throw new Error('Geen geldig beheerprofiel.');
+   const lijst=await o.listTournaments();
+   const target=new URLSearchParams(location.search).get('beheer');
+   const lokaal=laadOpgeslagen();
+   const items=Array.isArray(lijst)?lijst:o.state.tournaments;
+   const id=target || (items.some(x=>x.id===lokaal?.id)?lokaal.id:items[0]?.id);
+   let remote=null;
+   if(id){remote=await o.loadTournament(id);if(!remote)throw new Error('Toernooi niet beschikbaar.');}
+   if(!o.state.user)throw new Error('Opnieuw inloggen.');
+   beheerGestart=true;await start(remote);
+  }catch(e){beheerLoginScherm(e.message||'Toegang niet beschikbaar.');const b=$('#login-retry');if(b){b.textContent='Ander account gebruiken';b.onclick=async()=>{await o.logout();location.reload();};}}finally{bezig=false;}
+ };
+ window.addEventListener('pool-online-status',()=>{if(beheerGestart&&!o.state.user){stopOnlineSynchronisatie();location.reload();return;}controle();});
+ await o.ready;if(!o.state.configured||o.state.status==='fout'){beheerLoginScherm('Online verbinding niet beschikbaar.');return;}controle();
+}
+async function start(onlineStart = null) {
   const queryPublicId = new URLSearchParams(location.search).get('tournament');
   const queryBeheerId = new URLSearchParams(location.search).get('beheer');
   const publicRoute = !!queryPublicId || /\/vue\/?$/i.test(location.pathname);
@@ -5887,8 +5922,8 @@ async function start() {
     } catch (e) { }
   }
   if (!publiekGeladen) {
-    opgeslagen = laadOpgeslagen();
-    T = opgeslagen || P.nieuwToernooi({ naam: 'Pooltoernooi 2027' });
+    opgeslagen = onlineBeheerVerplicht ? null : laadOpgeslagen();
+    T = onlineStart || opgeslagen || P.nieuwToernooi({ naam: 'Pooltoernooi 2027' });
   }
   migreerNaLaden();
   if (!T.instellingen.derden) T.instellingen.derden = {};
@@ -5937,7 +5972,7 @@ async function start() {
   if (!UI.opslag.ok) setTimeout(() => toast('Let op: de browser laat geen automatisch bewaren toe. Gebruik “Bewaar als bestand”.', true), 600);
 }
 window.__pool = { get T() { return T; }, set T(v) { T = v; }, UI, ACT, CHG, render, commit, P };
-document.addEventListener('DOMContentLoaded', start);
+document.addEventListener('DOMContentLoaded', beveiligdeStart);
 
 
 </script>
@@ -6038,6 +6073,7 @@ const ready = new Promise(resolve => { readyResolve = resolve; });
 
 const state = {
   configured,
+  authChecked: false,
   status: configured ? 'initialiseren' : 'lokaal',
   user: null,
   profile: null,
@@ -6079,6 +6115,7 @@ async function init() {
           currentProfile = profileSnap.exists() ? profileSnap.data() : null;
         } catch (e) { state.error = 'Gebruikersrechten konden niet worden geladen: ' + e.message; }
       }
+      state.authChecked = true;
       state.profile = currentProfile;
       state.user = user ? { uid: user.uid, email: user.email || '' } : null;
       state.status = user ? 'online' : 'niet-aangemeld';
@@ -6086,8 +6123,6 @@ async function init() {
       if (user && currentProfile) listTournaments().catch(() => {});
       notify();
     });
-    state.status = 'niet-aangemeld';
-    notify();
     readyResolve(api);
     return api;
   } catch (e) {
