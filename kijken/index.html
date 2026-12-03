@@ -1700,6 +1700,29 @@ html.viewer-tv .games:has(.tv-pause-panel) > .ghead,html.viewer-tv .games:has(.t
   }
 }
 </style>
+
+<style id="tv-readable-match-layout">
+/* TV/laptop only. Match information and existing theme colours are unchanged. */
+@media screen {
+ html.viewer-tv:not(.viewer-compact) .dag-detail-stack>.public-dag-kop {width:calc(56.521739% - 7.913px)!important;max-width:100%}
+ html.viewer-tv:not(.viewer-compact) .viewer-day-cols {align-items:start!important;min-height:0!important}
+ html.viewer-tv:not(.viewer-compact) .viewer-day-cols>div:first-child>.games.tv-readable-list {min-height:0!important;flex:1 1 auto}
+ html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game:not(.tv-half-hidden) {height:var(--tv-match-row,48px)!important;min-height:var(--tv-match-row,48px)!important;flex:0 0 var(--tv-match-row,48px)!important;grid-template-columns:minmax(0,1fr) 2.45em minmax(0,1fr)!important;align-items:stretch}
+ html.viewer-tv:not(.viewer-compact) .tv-readable-list>.ghead.viewer-ghead {grid-template-columns:minmax(0,1fr) 2.45em minmax(0,1fr)!important;flex:0 0 auto;font-size:clamp(12px,1vw,17px);text-align:center}
+ html.viewer-tv:not(.viewer-compact) .tv-readable-list>.ghead.viewer-ghead>span {text-align:center;padding:6px 4px;line-height:1.15}
+ html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl {display:grid!important;grid-template-columns:minmax(0,1fr) 1.7em;min-height:0!important;min-width:0!important;padding:0 clamp(7px,.9vw,16px)!important;gap:clamp(4px,.65vw,12px)!important;align-items:center!important;font-size:var(--tv-match-font,24px)!important}
+ html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl .nm {display:block;min-width:0!important;font-size:var(--tv-name-fit,var(--tv-match-font,24px))!important;font-weight:650!important;line-height:1.12!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;letter-spacing:-.012em}
+ html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl .sc {width:100%;min-width:0!important;font-size:var(--tv-match-font,24px)!important;text-align:center;line-height:1;align-self:center;font-variant-numeric:tabular-nums;font-weight:800}
+ html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .vs {font-size:clamp(12px,1vw,17px);align-self:stretch}
+ html.viewer-tv:not(.viewer-compact) .viewer-day-cols .viewer-stand-table .viewer-team-inner strong,
+ html.viewer-tv:not(.viewer-compact) .viewer-day-cols .viewer-stand-table td.num {font-size:clamp(15px,min(1.6vw,2.85vh),29px)!important;line-height:1.2;font-variant-numeric:tabular-nums}
+ html.viewer-tv:not(.viewer-compact) .viewer-day-cols .viewer-stand-table td {padding-top:clamp(7px,1.42vh,16px)!important;padding-bottom:clamp(7px,1.42vh,16px)!important}
+ html.viewer-tv:not(.viewer-compact) .viewer-day-cols .viewer-stand-table .viewer-team-inner {gap:clamp(5px,.55vw,10px)}
+ html.viewer-tv:not(.viewer-compact) .viewer-day-cols .viewer-stand-table .ball {font-size:clamp(13px,1.35vw,22px)!important}
+ html.viewer-tv:not(.viewer-compact) .viewer-day-cols .viewer-stand-table td.num,html.viewer-tv:not(.viewer-compact) .viewer-day-cols .viewer-stand-table th.num {text-align:right!important}
+ html.viewer-tv:not(.viewer-compact) .viewer-day-cols .tv-readable-list .tv-pause-panel{min-height:clamp(245px,44vh,540px)!important}
+}
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -4263,6 +4286,53 @@ function stopTvReviewTransition(){
  if(tvReviewTransitionNode)tvReviewTransitionNode.classList.remove('tv-review-fade-out','tv-review-fade-in');
  tvReviewTransitionTimer=null;tvReviewTransitionEndTimer=null;tvReviewTransitionNode=null;
 }
+/* Match display fitting, based on the actual available TV viewport and visible rows. */
+function fitTvMatchRows(){
+ if(!UI.viewer||mobielWeergave()||UI.tab!=='dag'||!document.documentElement.classList.contains('viewer-tv')||document.documentElement.classList.contains('viewer-compact'))return;
+ const h=window.innerHeight,w=window.innerWidth;
+ const lists=Array.from(document.querySelectorAll('.viewer-day-cols>div:first-child .games.public-match-list, .viewer-playoff-top .tv-po-matches .games'));
+ const visible=el=>el.getClientRects().length&&getComputedStyle(el).display!=='none';
+ for(const list of lists){
+  if(!visible(list))continue;
+  const rows=Array.from(list.children).filter(el=>el.classList.contains('viewer-game')&&visible(el));
+  if(!rows.length)continue;
+  const top=list.getBoundingClientRect().top+window.scrollY;
+  const rectWidth=list.getBoundingClientRect().width;
+  const wrapper=list.closest('.finale-tv-matches,.tv-po-matches');
+  // Reserve space for the playoff score, referee or any additional existing block.
+  let reserve=0;
+  if(wrapper){
+   const other=Array.from(wrapper.querySelectorAll('.games')).filter(el=>el!==list&&visible(el));
+   if(other.length>0){list.classList.remove('tv-readable-list');continue;}
+   const score=wrapper.querySelector('.finale-tv-score');if(score&&visible(score))reserve+=score.offsetHeight+30;
+  }
+  const ref=list.parentElement.querySelector('.referee-day');if(ref&&visible(ref))reserve+=ref.offsetHeight+12;
+  const extras=Array.from(document.querySelectorAll('.dag-detail-stack>.playoff-fullwidth,.dag-detail-stack>.br-foot,.dag-detail-stack>.verslagblok')).filter(visible);
+  for(const el of extras)reserve+=el.offsetHeight+12;
+  list.classList.add('tv-readable-list');
+  let chrome=2;
+  for(const child of list.children)if(!child.classList.contains('game')&&visible(child))chrome+=child.offsetHeight;
+  // Preserve a strip of the billiard background, while using more of the empty height.
+  const bottom=rows.length>10?Math.min(h-8,Math.max(h*.94,h-60)):Math.min(h-8,Math.max(h*.85,h-145));
+  const row=Math.max(22,Math.min(66,Math.floor((bottom-top-reserve-chrome)/rows.length)));
+  const font=Math.max(12,Math.min(32,Math.floor(row*.58),Math.floor(w*.019),Math.floor(rectWidth*.036)));
+  const signature=[row,font,Math.round(rectWidth),rows.map(el=>el.querySelector('.nm')?.textContent||'').join('|')].join(':');
+  if(list.dataset.tvFitSignature===signature)continue;
+  list.dataset.tvFitSignature=signature;
+  list.style.setProperty('--tv-match-row',row+'px');
+  list.style.setProperty('--tv-match-font',font+'px');
+  // For long names, decrease only that name rather than letting it collide with its score.
+  for(const el of rows){
+   for(const name of el.querySelectorAll('.nm')){
+    name.style.removeProperty('--tv-name-fit');
+    let size=font;
+    while(name.scrollWidth>name.clientWidth+1&&size>11){name.style.setProperty('--tv-name-fit',(--size)+'px');}
+   }
+  }
+ }
+}
+window.addEventListener('resize',()=>requestAnimationFrame(fitTvMatchRows),{passive:true});
+document.addEventListener('fullscreenchange',()=>requestAnimationFrame(fitTvMatchRows));
 function applyTvHalf(){
  const enabled=UI.viewer&&!mobielWeergave()&&document.documentElement.classList.contains('viewer-tv')&&UI.tab==='dag';
  const games=document.querySelector('.viewer-day-cols .games.public-match-list');
@@ -4363,6 +4433,7 @@ function applyTvHalf(){
    badge.style.display=staged?'inline-flex':'none';
    badge.textContent=review?(tvHalf?'Terugblik · na de pauze':'Terugblik · voor de pauze'):state.phase==='pause'?'Pauze · 10 minuten':state.phase==='second'?'2e helft · blijft in beeld':state.remaining?'1e helft · pauze over '+state.remaining+' sec':'1e helft';
  }
+ fitTvMatchRows();
 }
 setInterval(()=>{
  if(!UI.viewer||mobielWeergave()||!document.documentElement.classList.contains('viewer-tv')||UI.tab!=='dag'||document.hidden)return;
@@ -5192,7 +5263,7 @@ function updateTvPlayoffPhase(){
  const show=now>=cutoff || Math.floor(now/30000)%2===0;
  root.classList.toggle('tv-show-playoff',show);
 }
-setInterval(()=>{if(UI.viewer&&document.documentElement.classList.contains('viewer-tv')&&!document.hidden)updateTvPlayoffPhase();},1000);
+setInterval(()=>{if(UI.viewer&&document.documentElement.classList.contains('viewer-tv')&&!document.hidden){updateTvPlayoffPhase();fitTvMatchRows();}},1000);
 let tvPlayoffAnnouncement=null;
 function notePlayoffResolution(oldT,newT){
  if(!oldT||!newT||!oldT.rondes||!newT.rondes)return;
@@ -5768,6 +5839,7 @@ function render() {
   updateTvPlayoffWinner();
   updateViewerFrozenStand();
   updateTvPlayoffPhase();
+  fitTvMatchRows();
   updateFinalePodium();
   /* Standnamen mogen op meerdere regels, niet kleiner worden gemaakt. */
   ververscScorebordVenster();
