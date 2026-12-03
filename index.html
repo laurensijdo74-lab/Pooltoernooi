@@ -1405,6 +1405,12 @@ label.btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; 
 .match-mode .mm-score-format{font-size:clamp(10px,2.8vw,12px);color:var(--muted);margin:2px 0 4px;line-height:1.2}
 :root[data-mode="dark"] .match-mode .mm-score-heading{color:#f4f6ff}
 :root[data-mode="dark"] .match-mode .mm-score-format{color:#b4c3e7}
+/* BMW: herkenbare meldingen aan het einde van een wedstrijdblok. */
+.match-mode .mm-next.mm-boundary{border:1px solid var(--mm-boundary-color);background:var(--mm-panel);box-shadow:0 0 12px color-mix(in srgb,var(--mm-boundary-color) 25%,transparent),inset 0 1px 0 #ffffff15;padding:9px 10px}
+.match-mode .mm-boundary.mm-before-pause{--mm-boundary-color:var(--mm-gold)}
+.match-mode .mm-boundary.mm-last-game{--mm-boundary-color:var(--mm-cyan)}
+.match-mode .mm-boundary .mm-score-heading{color:var(--mm-boundary-color);font-size:clamp(12px,3.8vw,17px);font-weight:900;line-height:1.2}
+.match-mode .mm-boundary-detail{display:block;color:var(--ink);font-size:clamp(11px,3.2vw,14px);line-height:1.2;font-weight:650;margin-top:3px}
 .match-mode .mm-score-row{padding:5px 3px;gap:7px;min-height:30px;font-size:clamp(12px,3.7vw,17px);line-height:1.15}
 .match-mode .mm-score-row strong{min-width:0;overflow-wrap:anywhere}
 .match-mode .mm-score-row b{display:grid;place-items:center;min-width:30px;flex-shrink:0;min-height:27px;border-radius:8px;padding:2px 6px;background:var(--surface2);color:var(--mm-cyan);font-size:clamp(20px,5.6vw,27px);line-height:1.05}
@@ -4896,6 +4902,23 @@ function mmRows(){
  return [active,...list];
 }
 function mmNames(r){return r?$$('button.pl',r).map(b=>b.querySelector('.nm').textContent):[];}
+// De actuele reguliere wedstrijd bepaalt de melding, niet een eventueel volgend play-offblok in de DOM.
+function mmNextInfo(r,p,pause,next){
+ const d=r&&$('button.pl',r)?.dataset;
+ if(d?.act==='win'&&p&&Array.isArray(p.schema)){
+  const current=p.schema.findIndex(g=>g.nr===Number(d.g)&&!g.w);
+  if(current>=0){
+   const first=p.schema.slice(0,pause.split||0);
+   if(pause.phase==='first'&&current<first.length&&first.filter(g=>!g.w).length===1){
+    return '<div class="mm-next mm-boundary mm-before-pause"><div class="mm-score-heading">LAATSTE WEDSTRIJD VOOR DE PAUZE</div><span class="mm-boundary-detail">Hierna kun je de pauze starten.</span></div>';
+   }
+   if(p.schema.filter(g=>!g.w).length===1){
+    return '<div class="mm-next mm-boundary mm-last-game"><div class="mm-score-heading">LAATSTE REGULIERE WEDSTRIJD</div><span class="mm-boundary-detail">Hierna volgt de stand of een eventuele play-off.</span></div>';
+   }
+  }
+ }
+ return '<div class="mm-next"><div class="mm-score-heading">VOLGENDE WEDSTRIJD</div><b>'+(next.length?next.map(esc).join(' – '):'Nog niet bekend')+'</b></div>';
+}
 function mmPlayoffScore(r){
  const d=r&&$('button.pl',r)?.dataset;if(!d)return '';
  let obj,ids;
@@ -4956,7 +4979,7 @@ function mmRender(){
   const winnerPhase=false;
   ov.innerHTML=head+(winnerPhase?'<div class="mm-winner">Winnaar<br>'+esc(tr.name)+'</div>':names.length?'<div class="mm-announcement"><div class="mm-announcement-title">Volgende wedstrijd</div><div class="mm-announcement-team">'+esc(names[0])+'</div><div class="mm-announcement-vs">VS</div><div class="mm-announcement-team">'+esc(names[1])+'</div><div class="mm-announcement-clock">Over '+remain+' seconden</div></div>':'<div class="mm-announcement"><div class="mm-announcement-title">Geen volgende wedstrijd beschikbaar</div></div>');
  }
- else {ov.innerHTML=head+(r?'<div class="mm-context">'+esc(r.closest('.playoff-block')?.querySelector('h3')?.textContent||'Actieve wedstrijd')+' · '+esc($('button.pl',r).dataset.g)+'</div><p class="mm-instruction'+(mmSelected?' is-confirm':'')+'">'+(mmSelected?'Tik opnieuw op de groene knop om te bevestigen.':'Tik op de winnaar en tik opnieuw om te bevestigen.')+'</p>'+names.map((n,i)=>'<button class="mm-team '+(mmSelected?.i===i?'mm-selected':'')+'" data-mm="'+i+'" '+(mmBusy?'disabled':'')+'>'+esc(n)+'<small>'+(mmSelected?.i===i?'✓ Bevestig winnaar':i?'Tegenstander':'Breekt')+'</small></button>').join('<b class="mm-vs">VS</b>'):'<div class="note">Geen actieve wedstrijd beschikbaar. Controleer de speeldag of play-off in de standaardweergave.</div>')+(mmPlayoffScore(r)||'<div class="mm-next"><div class="mm-score-heading">VOLGENDE WEDSTRIJD</div><b>'+(next.length?next.map(esc).join(' – '):'Nog niet bekend')+'</b></div>')+'<button class="btn sec" id="mm-undo">Herstel vorige wedstrijd</button>';}
+ else {ov.innerHTML=head+(r?'<div class="mm-context">'+esc(r.closest('.playoff-block')?.querySelector('h3')?.textContent||'Actieve wedstrijd')+' · '+esc($('button.pl',r).dataset.g)+'</div><p class="mm-instruction'+(mmSelected?' is-confirm':'')+'">'+(mmSelected?'Tik opnieuw op de groene knop om te bevestigen.':'Tik op de winnaar en tik opnieuw om te bevestigen.')+'</p>'+names.map((n,i)=>'<button class="mm-team '+(mmSelected?.i===i?'mm-selected':'')+'" data-mm="'+i+'" '+(mmBusy?'disabled':'')+'>'+esc(n)+'<small>'+(mmSelected?.i===i?'✓ Bevestig winnaar':i?'Tegenstander':'Breekt')+'</small></button>').join('<b class="mm-vs">VS</b>'):'<div class="note">Geen actieve wedstrijd beschikbaar. Controleer de speeldag of play-off in de standaardweergave.</div>')+(mmPlayoffScore(r)||mmNextInfo(r,p,pause,next))+'<button class="btn sec" id="mm-undo">Herstel vorige wedstrijd</button>';}
  document.body.appendChild(ov);
  const bindAward=(id,fn)=>{const el=$(id,ov);if(el)el.onclick=fn;};
  bindAward('#mm-award-open',()=>{mmAwardScreen=finalAward.sig;T.prijsuitreiking={sig:finalAward.sig,rank:Math.min(5,finalAward.ids.length),at:Date.now()};commit();mmRender();});
