@@ -1615,6 +1615,11 @@ html.viewer-tv .pool-live-news-cover{display:none!important}
 .finale-podium-grid{display:grid;grid-template-columns:1fr 1.2fr 1fr;align-items:end;gap:2vw}.finale-place{min-width:0;padding:2vh 1vw;border:1px solid #ffffff30;border-radius:20px;background:#ffffff09}.finale-place svg{width: min(80%, 25vh);height:24vh;filter:drop-shadow(0 10px 12px #0008)}.finale-place.place-1{border-color:#e6ac28;background:linear-gradient(#dca52b25,#ffffff08)}.finale-place.place-1 svg{height:30vh;width:min(85%,30vh)}.finale-place-label{font-size:clamp(17px,2vw,34px);color:#d8e0ec;font-weight:800}.place-1 .finale-place-label{color:#ffe09a}.place-3 .finale-place-label{color:#e5ad80}.finale-place strong{display:block;font-size:clamp(20px,2.7vw,46px);line-height:1.15;overflow-wrap:anywhere;margin:1vh 0}.finale-rest{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;text-align:left;font-size:clamp(14px,1.5vw,25px)}.finale-rest>div{padding:8px 15px;background:#ffffff0b;border-radius:8px}.finale-rest span{float:right;color:#c9d4e5}
 
 @media screen and (hover:hover), screen and (pointer:fine){html.viewer-tv .dagview .cols,html.viewer-tv .viewer-day-cols{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)!important}html.viewer-tv .hero-public .hero-in{flex-wrap:nowrap;min-height:64px}html.viewer-tv .public-dag-kop .public-finale-title{display:none!important}}
+
+.finale-mini-cup{display:inline-flex;width:1.6em;height:1.8em;flex:none}.finale-mini-cup svg{width:100%;height:100%}
+.viewer-stand-table.finale-no-status th:first-child{width:58%!important}.viewer-stand-table.finale-no-status th:not(:first-child){width:auto!important}
+.finale-tv-matches{width:100%;min-width:0}.finale-tv-matches .body{width:100%;padding:10px}.finale-tv-score{display:grid;gap:8px;margin-top:12px;font-size:clamp(16px,1.8vw,30px)}.finale-tv-score>div{display:flex;justify-content:space-between;padding:8px;background:var(--surface2)}
+html.viewer-tv:has(.finale-tv-matches){overflow-y:hidden}html.viewer-tv .finale-tv-matches .games{min-height:0!important}html.viewer-tv .finale-tv-matches .game{min-height:0!important}
 </style>
 </head>
 <body>
@@ -4601,22 +4606,44 @@ function rijStatus(key, p, rows, r, idx) {
   return { cls: 'uit', chip: '<span class="chip bad">Uit</span>' };
 }
 
+function finaleVastePlaatsen(p) {
+ const result={}; if(!P.reguliereKlaar(p))return result;
+ P.synchroniseerPoule(T,p);
+ const rows=P.standPoule(T,p);
+ function resolve(ids,start,depth){
+  if(start>3)return;
+  if(ids.length===1){result[ids[0]]=start;return;}
+  const item=p.fin?.plaatsen.find(x=>x.sleutel===start+':'+depth+':'+ids.slice().sort().join(','));
+  if(!item?.pp.voltooid)return;
+  const wins=P.ppWins(item.pp.stappen[0]);
+  const sorted=ids.slice().sort((a,b)=>wins[b]-wins[a]);
+  for(let i=0;i<sorted.length;){let j=i+1;while(j<sorted.length&&wins[sorted[j]]===wins[sorted[i]])j++;resolve(sorted.slice(i,j),start+i,depth+1);i=j;}
+ }
+ for(let i=0;i<rows.length;){let j=i+1;while(j<rows.length&&rows[j].punten===rows[i].punten)j++;resolve(rows.slice(i,j).map(r=>r.id),i+1,0);i=j;}
+ return result;
+}
+function finaleTvMatches(key,p){
+ const item=p.fin?.plaatsen.find(x=>x.pp===p.pp);if(!item||p.pp.voltooid)return '';
+ const st=p.pp.stappen[p.pp.stappen.length-1], wins=P.ppWins(st);
+ return '<section class="sect finale-tv-matches"><header><h3>Play-off om de '+item.plek+'e plaats</h3><span>'+esc(st.formaat)+'</span></header><div class="body"><div class="games public-match-list">'+gameKopHtml()+st.games.filter(g=>P.ppGameNodig(st,g)).map(g=>gameRijHtml(g,()=>0,{locked:true,actief:!g.w&&st.games.find(x=>!x.w)===g})).join('')+'</div><div class="finale-tv-score">'+st.groep.map(id=>'<div>'+esc(spelerNaam(id))+' <b>'+wins[id]+'</b></div>').join('')+'</div></div></section>';
+}
 function standHtml(key, p, compact) {
   const rows = P.standPoule(T, p), klaar = P.pouleAfgerond(T, p);
   const volgorde = klaar ? P.eindvolgorde(T, p).map(id => rows.find(r => r.id === id)) : rows;
   const posFn = id => p.spelers.indexOf(id) + 1;
   if (UI.viewer) {
     const showMax = !compact && p.schema.some(g => g.w) && !P.reguliereKlaar(p);
+    const final=key==='FIN', fixed=final?finaleVastePlaatsen(p):{};
     const tr = volgorde.map((r, i) => {
       const st = rijStatus(key, p, rows, r, i);
-      return '<tr class="'+st.cls+'"><td class="viewer-team"><span class="viewer-team-inner">'+ball(P.isPh(r.id)?0:i+1,P.isPh(r.id)?'ph':'')+'<strong>'+(P.isPh(r.id)&&!compact?esc(spelerNaam(r.id)).split(' / ').join('<span class="viewer-ph-break"> / </span>'):esc(spelerNaam(r.id)))+'</strong></span></td>'+
+      return '<tr class="'+st.cls+'"><td class="viewer-team"><span class="viewer-team-inner">'+(fixed[r.id]?'<span class="finale-mini-cup">'+finaleCup(fixed[r.id])+'</span>':ball(P.isPh(r.id)?0:i+1,P.isPh(r.id)?'ph':''))+'<strong>'+(P.isPh(r.id)&&!compact?esc(spelerNaam(r.id)).split(' / ').join('<span class="viewer-ph-break"> / </span>'):esc(spelerNaam(r.id)))+'</strong></span></td>'+
         '<td class="num"><b>'+r.punten+'</b></td>'+
         (compact?'':'<td class="num">'+r.gespeeld+'</td>')+(showMax?'<td class="num">'+r.max+'</td>':'')+
-        '<td class="viewer-status">'+st.chip+'</td></tr>';
+        (final?'':'<td class="viewer-status">'+st.chip+'</td>')+'</tr>';
     }).join('');
-    return '<div class="viewer-stand-scroll"><table class="t stand viewer-stand-table'+(!compact&&!showMax?' viewer-no-max':'')+'"><thead><tr><th>Speler</th><th class="num" title="Punten">'+(showMax?'Ptn':compact?'Punten':'<span class="day-long">Punten</span><span class="day-short">Ptn</span>')+'</th>'+
+    return '<div class="viewer-stand-scroll"><table class="t stand viewer-stand-table'+(final?' finale-no-status':'')+(!compact&&!showMax?' viewer-no-max':'')+'"><thead><tr><th>Speler</th><th class="num" title="Punten">'+(showMax?'Ptn':compact?'Punten':'<span class="day-long">Punten</span><span class="day-short">Ptn</span>')+'</th>'+
       (compact?'':'<th class="num" title="Gespeeld">'+(showMax?'Ges':'<span class="day-long">Gespeeld</span><span class="day-short">Ges</span>')+'</th>')+(showMax?'<th class="num">Max</th>':'')+
-      '<th>Status</th></tr></thead><tbody>'+tr+'</tbody></table></div>';
+      (final?'':'<th>Status</th>')+'</tr></thead><tbody>'+tr+'</tbody></table></div>';
   }
   const tr = volgorde.map((r, i) => {
     const s = rijStatus(key, p, rows, r, i);
@@ -5047,10 +5074,11 @@ function dagDetailHtml(key, nr) {
   const waarschuw = UI.viewer ? '' : slot + (vorigeOpen ? '<div class="note warn">De vorige speeldag (' + esc(rondePoule(vorige.ronde, vorige.poule).replace(/^Ronde /, 'R').replace(' · poule ', ' poule ')) + ', ' + esc(P.datumKort(vorige.datum)) + ') is nog niet afgerond.</div>' : '') +
     (wachtPh ? '<div class="note warn">Eén van de spelers is nog niet bekend: de play-off voor deze plek moet eerst worden gespeeld (zie hieronder).</div>' : '');
   const uitleg = UI.viewer ? '' : '<div class="row between noprint" style="margin-bottom:8px"><span class="muted small">Tik op de winnaar van elke wedstrijd. De speler links heeft de break. Sneltoetsen: <kbd>1</kbd> of ← links wint, <kbd>2</kbd> of → rechts wint, <kbd>Backspace</kbd> herstelt de vorige.</span><button class="btn sec sm" data-act="herstel" data-key="' + key + '" data-nr="' + nr + '"' + (kanHerstel && !vast ? '' : ' disabled') + '>Herstel vorige wedstrijd</button></div>';
-  const links = '<div>' + uitleg + gamesHtml(key, p) + (UI.viewer && refereeName(key,nr)?'<div class="referee-day"><span>Scheidsrechter(s): </span><strong>'+esc(refereeName(key,nr))+'</strong></div>':'') + '</div>';
+  const finalTv=UI.viewer&&!mobielWeergave()&&key==='FIN'&&P.reguliereKlaar(p)&&p.pp&&!p.pp.voltooid;
+  const links = finalTv?'<div>'+finaleTvMatches(key,p)+'</div>':'<div>' + uitleg + gamesHtml(key, p) + (UI.viewer && refereeName(key,nr)?'<div class="referee-day"><span>Scheidsrechter(s): </span><strong>'+esc(refereeName(key,nr))+'</strong></div>':'') + '</div>';
   const derdePp = derdeBlokkenVoorPoule(key, p);
   const rechts = '<div class="stack"><div class="sect"><header><h3>Stand</h3><span class="muted small">' + p.schema.filter(g => g.w).length + ' van ' + p.schema.length + ' gespeeld</span></header><div class="body stack">' + standHtml(key, p) + (UI.viewer ? '' : pouleSamenvatting(key, p)) + (!UI.viewer && actief && actief.soort === 'reg' ? '<div class="small muted" id="viewerNextMatch">Nu aan tafel: <b>' + esc(spelerNaam(actief.g.a)) + '</b> (break) tegen <b>' + esc(spelerNaam(actief.g.b)) + '</b></div>' : '') + '</div></div>' + brPaneel(key,nr) + testHulpHtml(key, p) + '</div>';
-  const playoffs = (UI.viewer && wachtPh ? '' : ppBlokHtml(key, p) + derdePp);
+  const playoffs = (finalTv || (UI.viewer && !mobielWeergave() && key==='FIN' && P.pouleAfgerond(T,p)) || UI.viewer && wachtPh ? '' : ppBlokHtml(key, p) + derdePp);
   const earlyPlayoff = wachtPh && viewerPlayoffEarly(key,p);
   const tvPlayoffHtml = UI.viewer && wachtPh && (!earlyPlayoff || d.datum === poolLiveVandaag()) ? tvPlayoffScreenHtml(key,p) : '';
   const tvPlayoffOnly = !!tvPlayoffHtml;
@@ -5102,9 +5130,10 @@ function updateTvPlayoffWinner(){
 }
 setInterval(updateTvPlayoffWinner,1000);
 let finaleObserved = {key:'',at:0};
+let finaleCupSerial=0;
 function finaleCup(rank){
  const colors=[['#fff5b0','#e6ac28','#80500a'],['#ffffff','#b8c5d5','#526477'],['#ffdbad','#c47c45','#713a20']][rank-1];
- const id='finalCup'+rank;
+ const id='finalCup'+rank+'-'+(++finaleCupSerial); 
  return `<svg viewBox="0 0 180 190" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" x2="1" y1="0" y2=".3"><stop stop-color="${colors[2]}"/><stop offset=".28" stop-color="${colors[0]}"/><stop offset=".55" stop-color="${colors[1]}"/><stop offset=".8" stop-color="${colors[0]}"/><stop offset="1" stop-color="${colors[2]}"/></linearGradient></defs><g fill="url(#${id})" stroke="${colors[1]}" stroke-width="2"><path fill="none" stroke-width="10" d="M43 32H15Q10 87 55 91M137 32H165Q170 87 125 91"/><path d="M35 17H145L137 65Q130 108 98 115L98 143 122 153V164H58V153L82 143V115Q50 108 43 65Z"/><rect x="30" y="164" width="120" height="19" rx="4"/></g><text x="90" y="76" text-anchor="middle" font-size="38" font-weight="900" fill="${colors[2]}">${rank}</text></svg>`;
 }
 function updateFinalePodium(){
