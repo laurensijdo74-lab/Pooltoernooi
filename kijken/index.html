@@ -1621,6 +1621,10 @@ html.viewer-tv .pool-live-news-cover{display:none!important}
 .finale-tv-matches{width:100%;min-width:0}.finale-tv-matches .body{width:100%;padding:10px}.finale-tv-score{display:grid;gap:8px;margin-top:12px;font-size:clamp(16px,1.8vw,30px)}.finale-tv-score>div{display:flex;justify-content:space-between;padding:8px;background:var(--surface2)}
 html.viewer-tv:has(.finale-tv-matches){overflow-y:hidden}html.viewer-tv .finale-tv-matches .games{min-height:0!important}html.viewer-tv .finale-tv-matches .game{min-height:0!important}
 #finalePodium{background:var(--hero);overflow:hidden;animation:award-in .65s ease both}#finalePodium.award-out{animation:award-out .65s ease both}.award-exit{position:absolute;right:12px;top:12px;z-index:5;color:var(--hero-ink)!important}.award-single{position:relative;z-index:2;display:grid;justify-items:center;gap:2vh}.award-single svg{height:43vh;width:40vw;filter:drop-shadow(0 0 25px #ffdb7966)}.award-single strong{font-size:clamp(28px,6vw,100px);line-height:1.1}.award-number{font-size:25vh;font-weight:900;color:var(--brand);line-height:1}.finale-rest{font-size:clamp(18px,2.4vw,40px);font-weight:750}.finale-rest>div{padding:2vh 2vw}.award-fire{position:absolute;inset:0;pointer-events:none}.award-fire i{position:absolute;left:var(--x);top:var(--y);width:5px;height:5px;border-radius:50%;color:var(--accent);box-shadow:0 -65px,46px -46px,65px 0,46px 46px,0 65px,-46px 46px,-65px 0,-46px -46px;animation:award-burst 2.8s var(--delay) infinite;opacity:0}.award-fire i:nth-child(even){color:var(--brand)}@keyframes award-burst{0%{transform:scale(.1);opacity:0}20%{opacity:1}85%,100%{transform:scale(2.4);opacity:0}}@keyframes award-in{from{opacity:0}to{opacity:1}}@keyframes award-out{from{opacity:1}to{opacity:0}}
+
+html.viewer-tv .games.tv-review-fade-out > .tv-pause-panel,html.viewer-tv .games.tv-review-fade-out > .tv-review-banner{animation:tv-review-soft-out .65s ease-in both}
+html.viewer-tv .games.tv-review-fade-in > .tv-pause-panel,html.viewer-tv .games.tv-review-fade-in > .tv-review-banner{animation:tv-review-soft-in 1.1s ease both}
+html.viewer-tv .games:has(.tv-pause-panel) > .ghead,html.viewer-tv .games:has(.tv-pause-panel) > .pauze{display:none!important}
 </style>
 </head>
 <body>
@@ -4162,7 +4166,7 @@ function manualPauseState(p){
  const c=p.manualPause;
  if(!c||c.sig!==sig)return {phase:'waiting',split,sig};
  const remaining=Math.max(0,Math.ceil((Number(c.end)-Date.now())/1000));
- return {phase:remaining?'pause':'second',split,sig,remaining};
+ return {phase:remaining?'pause':'second',split,sig,remaining,end:Number(c.end)};
 }
 function pauseClock(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
 function tvPauseState(){
@@ -4201,8 +4205,14 @@ function applyTvHalf(){
  // Een aparte beste-nummer-3-play-off kan nog op een latere speeldag volgen.
  const playoffDone=!!(p&&(!p.pp||p.pp.voltooid||p.ppOvergeslagen)&&(!p.fin||p.fin.voltooid));
  const review=staged&&regularDone&&playoffDone;
- const dayId=UI.dag?UI.dag.key+':'+UI.dag.nr:'';
- if(review){
+ const pauseRotation=staged&&state.phase==='pause';
+ const rotating=review||pauseRotation;
+ const dayId=(T.id||'')+':'+(UI.dag?UI.dag.key+':'+UI.dag.nr:'')+(pauseRotation?':pause:'+state.end:':review');
+ if(pauseRotation){
+   if(tvReviewDay!==dayId){stopTvReviewTransition();tvReviewDay=dayId;tvReviewLastPhase=null;}
+   const elapsed=Math.max(0,Date.now()-(state.end-600000));
+   state.phase=['pause','first','second'][Math.floor(elapsed/30000)%3];
+ }else if(review){
    if(tvReviewDay!==dayId||!tvReviewStarted){
      stopTvReviewTransition();
      tvReviewDay=dayId;tvReviewStarted=Date.now();tvReviewLastPhase=null;
@@ -4216,7 +4226,7 @@ function applyTvHalf(){
  // Laat het oude wedstrijdblok eerst rustig vervagen. Pas na 650 ms
  // wordt de andere helft getoond, die dan van wazig naar scherp verschijnt.
  // De vaste 30-secondenrotatie en de rechterstand blijven ongewijzigd.
- if(review&&tvReviewLastPhase!==null&&tvReviewLastPhase!==state.phase){
+ if(rotating&&tvReviewLastPhase!==null&&tvReviewLastPhase!==state.phase){
    if(tvReviewTransitionNode===games)return;
    const minderBeweging=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
    if(!minderBeweging){
@@ -4253,11 +4263,11 @@ function applyTvHalf(){
  let panel=games.querySelector('.tv-pause-panel');
  if(staged&&state.phase==='pause'){
   if(!panel){panel=document.createElement('div');panel.className='tv-pause-panel';panel.setAttribute('role','status');games.appendChild(panel);}
-  panel.innerHTML='<div class="tv-pause-title">PAUZE</div><div class="tv-pause-clock">'+pauseClock(state.remaining)+'</div>';
+  if(!panel.firstChild)panel.innerHTML='<div class="tv-pause-title">PAUZE</div>';
  }else if(panel)panel.remove();
  // De hele linker wedstrijdkaart verandert; de stand rechts blijft altijd staan.
  let banner=games.querySelector('.tv-review-banner');
- if(review){
+ if(rotating){
    if(!banner){
      banner=document.createElement('div');banner.className='tv-review-banner';
      banner.innerHTML='<span class="tv-review-heading"></span>';
@@ -4265,6 +4275,7 @@ function applyTvHalf(){
    }
    const first=state.phase==='first';
    banner.classList.toggle('is-second',!first);
+   banner.style.display=state.phase==='pause'?'none':'';
    banner.querySelector('.tv-review-heading').textContent=first?'VOOR DE PAUZE · PARTIJEN 1–'+split:'NA DE PAUZE · PARTIJEN '+(split+1)+'–'+rows.length;
    tvReviewLastPhase=state.phase;
    games.classList.add('tv-review-on');
@@ -4273,7 +4284,7 @@ function applyTvHalf(){
    games.classList.remove('tv-review-on');
  }
  const nextMatch=document.getElementById('viewerNextMatch');
- if(nextMatch){const label=staged&&state.phase==='pause'?'Eerstvolgende partij:':'Nu aan tafel:';const first=nextMatch.firstChild;if(first&&first.nodeType===3)first.textContent=label+' ';}
+ if(nextMatch){const label=pauseRotation?'Eerstvolgende partij:':'Nu aan tafel:';const first=nextMatch.firstChild;if(first&&first.nodeType===3)first.textContent=label+' ';}
  if(badge){
    badge.style.display=staged?'inline-flex':'none';
    badge.textContent=review?(tvHalf?'Terugblik · na de pauze':'Terugblik · voor de pauze'):state.phase==='pause'?'Pauze · 10 minuten':state.phase==='second'?'2e helft · blijft in beeld':state.remaining?'1e helft · pauze over '+state.remaining+' sec':'1e helft';
