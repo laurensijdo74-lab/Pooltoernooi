@@ -1343,7 +1343,16 @@ label.btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; 
 .admin-second-playoff-vs{text-align:center;color:var(--muted);font-size:.8rem}
 @media(max-width:980px){.admin-second-playoff-head,.admin-second-playoff-row{grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr)}.admin-second-playoff-name{font-size:clamp(12px,3.5vw,16px);padding:9px 6px}.admin-second-playoff-head span{padding:6px}}
 </style>
-</head>
+<style>
+.match-mode{position:fixed;inset:0;z-index:96;background:var(--bg);color:var(--ink);padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));overflow:auto;display:flex;flex-direction:column;gap:12px;text-align:center}.match-mode .mm-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.match-mode .mm-team{width:100%;min-height:100px;padding:20px 10px;border:2px solid var(--line);border-radius:16px;background:var(--surface2);color:var(--ink);font-size:clamp(23px,6vw,36px);font-weight:800;overflow-wrap:anywhere;cursor:pointer}.match-mode .mm-team small{display:block;font-size:13px;color:var(--muted);margin-top:7px}.match-mode .mm-next{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--surface);margin-top:auto}.match-mode .mm-winner{padding:40px 8px;color:var(--good);font-size:clamp(28px,8vw,48px);font-weight:850;overflow-wrap:anywhere}.mm-launch{display:none}@media(max-width:980px){.mm-launch{display:inline-flex}}@media print{.match-mode,.mm-launch{display:none!important}}
+
+.match-mode .mm-announcement{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:clamp(12px,3vh,28px);padding:12px 4px;min-width:0;overflow-wrap:anywhere}
+.match-mode .mm-announcement-title{font-size:clamp(22px,6vw,36px);font-weight:800;color:var(--accent)}
+.match-mode .mm-announcement-team{font-size:clamp(28px,8vw,48px);font-weight:850;line-height:1.15;max-width:100%}
+.match-mode .mm-announcement-vs{font-size:clamp(16px,4vw,24px);font-weight:700;color:var(--muted)}
+.match-mode .mm-announcement-clock{font-size:clamp(18px,5vw,28px);font-variant-numeric:tabular-nums;color:var(--muted)}
+</style>
+<style>.match-mode .mm-team.mm-selected{background:var(--good-soft);border-color:var(--good);color:var(--good)}</style></head>
 <body>
 <div id="app"></div>
 <div id="print-overview" aria-hidden="true"></div>
@@ -3590,6 +3599,10 @@ function volgendeStap() {
 }
 function ballenRij(poule) { return poule.spelers.map((id, i) => '<span class="row gap-s" style="gap:6px">' + ball(P.isPh(id) ? 0 : i + 1, P.isPh(id) ? 'ph' : '') + '<span>' + esc(spelerNaam(id)) + '</span></span>').join(''); }
 
+function mmDirectKnop(key,nr) {
+  if(UI.viewer || !P.rondeGeloot(T,key)) return '';
+  return '<button class="btn mm-launch noprint" data-act="match-mode-day" data-key="'+esc(key)+'" data-nr="'+nr+'">Wedstrijdmodus</button>';
+}
 function viewOverzicht() {
   const stap = volgendeStap(), dagen = alleDagen(), totaal = dagen.length;
   const klaar = dagen.filter(d => dagStatus(d.ronde,d.poule).code === 'klaar').length;
@@ -3614,7 +3627,7 @@ function viewOverzicht() {
     '<div class="admin-stages">'+rondeKaarten+'</div></div></section>'+
     (huidig ? '<section class="sect"><header><h3>Huidige speeldag</h3><span class="chip '+status.cls+'">'+esc(status.tekst)+'</span></header><div class="body stack"><h2>'+esc(P.datumLang(huidig.datum))+'</h2><div class="muted">'+esc(rondePoule(huidig.ronde,huidig.poule))+' · '+esc(locNaam(dagLocatie(huidig.ronde,huidig.poule)))+'</div>'+
     (rd?'<div class="row small">'+rd.schema.filter(g=>g.w).length+' van '+rd.schema.length+' wedstrijden gespeeld</div><div class="admin-progress"><i style="width:'+(rd.schema.length?Math.round(100*rd.schema.filter(g=>g.w).length/rd.schema.length):0)+'%"></i></div>':'')+
-    playoffAgendaHtml(huidig)+'<div class="row">'+actie+'<button class="btn sec" data-act="tab" data-tab="dag">Alle speeldagen</button></div></div></section>' : '<section class="sect"><div class="body stack"><h3>Volgende stap</h3>'+actie+'</div></section>')+
+    playoffAgendaHtml(huidig)+'<div class="row">'+actie+mmDirectKnop(huidig.ronde,huidig.poule)+'<button class="btn sec" data-act="tab" data-tab="dag">Alle speeldagen</button></div></div></section>' : '<section class="sect"><div class="body stack"><h3>Volgende stap</h3>'+actie+'</div></section>')+
     '<section class="sect"><header><h3>Komende speeldagen</h3><button class="btn sec sm" data-act="tab" data-tab="planning">Planning</button></header><div class="body daglist">'+(open.slice(0,5).map(d=>{const st=dagStatus(d.ronde,d.poule);return '<button class="dagrow" data-act="open-dag" data-key="'+esc(d.ronde)+'" data-nr="'+d.poule+'"><div class="dd">'+P.isoNaarDatum(d.datum).getDate()+'<small>'+esc(P.MAANDEN[P.isoNaarDatum(d.datum).getMonth()].slice(0,3))+'</small></div><div><b>'+esc(rondePoule(d.ronde,d.poule))+'</b><div class="muted small">'+esc(P.hoofd(P.dagNaam(d.datum)))+'</div></div><span class="chip '+st.cls+'">'+esc(st.kort)+'</span></button>';}).join('')||'<p class="muted">Geen komende speeldagen.</p>')+'</div></section></div>';
 }
 
@@ -4478,7 +4491,7 @@ function dagDetailHtml(key, nr) {
   const viewerRefresh = UI.viewer ? '<button class="btn accent viewer-refresh" data-act="viewer-refresh" aria-label="Vernieuwen" title="Haal de actuele stand op">↻</button>' : '';
   const beheerKnoppen = '<button class="btn sec sm" data-act="scorebord">Scorebord</button><button class="btn sec sm" data-act="scorebord-venster" title="Opent het scorebord in een eigen venster, bijvoorbeeld voor een tweede scherm of tv">Scorebord in eigen venster</button><button class="btn sec sm" data-act="print">Afdrukken</button>';
   const ondertitel = UI.viewer ? P.datumLang(d.datum) : P.datumLang(d.datum) + ' · ' + locNaam(dagLocatie(key, nr));
-  const navigatie = '<button class="btn sec sm" data-act="dag-nav" data-d="-1"' + (vorige ? '' : ' disabled') + '>← Vorige</button><button class="btn sec sm" data-act="dag-nav" data-d="1"' + (volgendeOpenbaar ? '' : ' disabled') + '>Volgende →</button>' + (UI.viewer ? viewerRefresh : '<span class="admin-desktop-only">' + beheerKnoppen + '</span>');
+  const navigatie = (!UI.viewer ? '<button class="btn mm-launch" data-act="match-mode">Wedstrijdmodus</button>' : '') + '<button class="btn sec sm" data-act="dag-nav" data-d="-1"' + (vorige ? '' : ' disabled') + '>← Vorige</button><button class="btn sec sm" data-act="dag-nav" data-d="1"' + (volgendeOpenbaar ? '' : ' disabled') + '>Volgende →</button>' + (UI.viewer ? viewerRefresh : '<span class="admin-desktop-only">' + beheerKnoppen + '</span>');
   const titelBlok = UI.viewer ? '<div class="stack"><div class="public-dag-datum">' + esc(P.datumLang(d.datum)) + '</div><div class="public-dag-ronde">' + esc(rondeNaam(key)) + ' · ' + esc(s.tekst) + '</div></div>' : '<div class="stack"><div class="row"><h2>' + esc(rondePoule(key, nr)) + '</h2><span class="chip ' + s.cls + '">' + esc(s.tekst) + '</span></div><div class="muted">' + esc(ondertitel) + '</div></div>';
   const kop = '<div class="sect admin-day-top ' + (UI.viewer ? 'public-dag-kop' : '') + '"><div class="body"><div class="row between">' + titelBlok +
     '<div class="row noprint' + (UI.viewer ? ' public-dag-controls' : '') + '">' + navigatie + '</div></div></div></div>';
@@ -4606,7 +4619,7 @@ function viewStanden() {
     const openKnop = '<button class="btn sec sm noprint" data-act="open-dag" data-key="' + key + '" data-nr="' + p.nr + '">Open</button>';
     return UI.viewer
       ? '<div class="sect viewer-standings-card"><header><h3 class="stand-dag-titel">' + esc(P.datumLang(d.datum)) + '</h3><div class="viewer-standings-actions">' + statusHtml + openKnop + '</div></header><div class="body">' + standHtml(key, p, true) + '</div></div>'
-      : '<div class="sect admin-stand-card"><header><h3 class="stand-dag-titel">' + esc(P.datumLang(d.datum)) + '</h3>' + statusHtml + openKnop + '</header>' + (mobielWeergave() ? '<div class="admin-inline-playoffs">' + vorigePlayoffsHtml(key, p) + '</div>' : '') + '<div class="body">' + standHtml(key, p, true) + '</div></div>'; }).join('');
+      : '<div class="sect admin-stand-card"><header><h3 class="stand-dag-titel">' + esc(P.datumLang(d.datum)) + '</h3>' + statusHtml + openKnop + mmDirectKnop(key,p.nr) + '</header>' + (mobielWeergave() ? '<div class="admin-inline-playoffs">' + vorigePlayoffsHtml(key, p) + '</div>' : '') + '<div class="body">' + standHtml(key, p, true) + '</div></div>'; }).join('');
   let extra = '';
   const kw = P.kwalificatie(T, key);
   if (!P.volgendeKey(T, key)) {
@@ -4778,6 +4791,39 @@ function fitViewerStandNames(){
  });
 }
 
+let mmSelected=null, mmBusy=false, mmTransition=null, mmTimer=null;
+function mmRows(){
+ const rows=$$('#main .game');
+ const valid=r=>{const b=$$('button.pl',r);return b.length===2&&b.every(x=>!x.disabled&&x.dataset.w&&!P.isPh(x.dataset.w))&&!r.classList.contains('skip')&&!r.querySelector('.win');};
+ const active=rows.find(r=>r.classList.contains('actief')&&valid(r));
+ if(!active)return [];
+ const list=rows.slice(rows.indexOf(active)+1).filter(valid);
+ return [active,...list];
+}
+function mmNames(r){return r?$$('button.pl',r).map(b=>b.querySelector('.nm').textContent):[];}
+function mmRender(){
+ $('#match-mode')?.remove();
+ if(!UI.matchMode||UI.viewer||!mobielWeergave()||UI.tab!=='dag'||!UI.dag)return;
+ const rows=mmRows(), r=rows[0], names=mmNames(r), next=mmNames(rows[1]);
+ const selectionKey=r?JSON.stringify([T.id,UI.dag.key,UI.dag.nr,...$$('button.pl',r).map(b=>b.dataset)]):''; if(mmSelected&&mmSelected.key!==selectionKey)mmSelected=null;
+ const ov=document.createElement('section');ov.id='match-mode';ov.className='match-mode noprint';
+ const head='<div class="mm-head"><b>Wedstrijdmodus</b><button class="btn sec sm" id="mm-exit">Standaard</button></div><h2>'+esc(rondePoule(UI.dag.key,UI.dag.nr))+'</h2>';
+ const tr=mmTransition&&mmTransition.id===T.id&&mmTransition.day===UI.dag.key+':'+UI.dag.nr?mmTransition:null;
+ const remain=tr?Math.max(0,Math.ceil((tr.end-Date.now())/1000)):0;
+ if(tr&&remain){
+  const winnerPhase=false;
+  ov.innerHTML=head+(winnerPhase?'<div class="mm-winner">Winnaar<br>'+esc(tr.name)+'</div>':names.length?'<div class="mm-announcement"><div class="mm-announcement-title">Volgende wedstrijd</div><div class="mm-announcement-team">'+esc(names[0])+'</div><div class="mm-announcement-vs">VS</div><div class="mm-announcement-team">'+esc(names[1])+'</div><div class="mm-announcement-clock">Over '+remain+' seconden</div></div>':'<div class="mm-announcement"><div class="mm-announcement-title">Geen volgende wedstrijd beschikbaar</div></div>');
+ }
+ else {ov.innerHTML=head+(r?'<div class="muted">'+esc(r.closest('.playoff-block')?.querySelector('h3')?.textContent||'Actieve wedstrijd')+' · '+esc($('button.pl',r).dataset.g)+'</div><p>Tik op de winnaar en tik opnieuw om te bevestigen</p>'+names.map((n,i)=>'<button class="mm-team '+(mmSelected?.i===i?'mm-selected':'')+'" data-mm="'+i+'" '+(mmBusy?'disabled':'')+'>'+esc(n)+'<small>'+(i?'Tegenstander':'Breekt')+'</small></button>').join('<b class="muted">VS</b>'):'<div class="note">Geen actieve wedstrijd beschikbaar. Controleer de speeldag of play-off in de standaardweergave.</div>')+'<div class="mm-next"><div class="muted small">VOLGENDE WEDSTRIJD</div><b>'+(next.length?next.map(esc).join(' – '):'Nog niet bekend')+'</b></div><button class="btn sec" id="mm-undo">Herstel vorige wedstrijd</button>';}
+ document.body.appendChild(ov);
+ $('#mm-exit',ov).onclick=()=>{UI.matchMode=false;mmSelected=null;mmTransition=null;clearInterval(mmTimer);mmRender();};
+ $$('#match-mode [data-mm]').forEach(b=>b.onclick=async()=>{
+ if(mmBusy)return;const i=+b.dataset.mm;if(!mmSelected||mmSelected.i!==i){mmSelected={key:selectionKey,i};mmRender();return;}mmSelected=null;const source=$$('button.pl',r)[+b.dataset.mm], data={...source.dataset}, before=T.gewijzigd, id=T.id, day=UI.dag.key+':'+UI.dag.nr;
+ mmBusy=true;mmRender();try{await ACT[data.act]({dataset:data});if(T.id===id&&T.gewijzigd!==before&&UI.matchMode){mmTransition={id,day,name:P.naamVan(T,data.w),end:Date.now()+11000};clearInterval(mmTimer);mmTimer=setInterval(()=>{if(!mmTransition||Date.now()>=mmTransition.end){mmTransition=null;clearInterval(mmTimer);}mmRender();},250);}}finally{mmBusy=false;mmRender();}
+ });
+ const undo=$('#mm-undo',ov);if(undo)undo.onclick=async()=>{if(mmBusy)return;mmSelected=null;mmBusy=true;try{await herstelVorige(UI.dag.key,UI.dag.nr);}finally{mmBusy=false;mmRender();}};
+}
+
 function render() {
   actualiseerFasen();
   const app = $('#app'); if (!app) return;
@@ -4786,6 +4832,7 @@ function render() {
   document.body.classList.toggle('public-mode', !!UI.viewer);
   app.innerHTML = heroHtml() + navHtml() + (UI.tab==='instellingen'&&!UI.viewer?'<div class="wrap" style="padding-top:12px"><button class="btn sec sm" data-act="admin-back">← Terug naar beheer</button></div>':'') + '<main class="wrap" id="main">' + view() + '</main>' + (UI.scorebord ? scorebordHtml() : '') + (!UI.viewer ? '<nav class="admin-bottom-nav noprint" aria-label="Mobiele appnavigatie"><button data-act="tab" data-tab="overzicht"'+(UI.tab==='overzicht'?' aria-current="page"':'')+'><span class="app-nav-ico">⌂</span>Overzicht</button><button data-act="tab" data-tab="dag"'+(UI.tab==='dag'?' aria-current="page"':'')+'><span class="app-nav-ico">▦</span>Speeldagen</button><button data-act="tab" data-tab="spelers"'+(UI.tab==='spelers'?' aria-current="page"':'')+'><span class="app-nav-ico">♟</span>Spelers</button><button data-act="admin-menu"><span class="app-nav-ico">☰</span>Meer</button></nav>' : '');
   window.scrollTo(0, UI.resetScroll ? 0 : y); UI.resetScroll = false;
+  mmRender();
   updateViewerCountdown();
   /* Standnamen mogen op meerdere regels, niet kleiner worden gemaakt. */
   ververscScorebordVenster();
@@ -5182,6 +5229,8 @@ async function adminLoad(id,duplicate){let item=null;try{item=JSON.parse(localSt
 function adminTheme(){adminCloseMenu();const loc=locatieVoorWeergave();dialoog({titel:'Thema huidig toernooi',html:'<p>Wijzig het uiterlijk zonder loting of uitslagen te veranderen.</p><label class="f">Thema<select id="admin-theme">'+Object.keys(THEMAS).map(k=>'<option value="'+k+'"'+(loc.thema===k?' selected':'')+'>'+esc(THEMAS[k].naam)+'</option>').join('')+'</select></label>',knoppen:[{label:'Annuleren',val:null,cls:'sec'},{label:'Thema toepassen',val:'apply'}],lees:ov=>$('#admin-theme',ov).value}).then(v=>{if(!v)return;loc.thema=v;commit();toast('Thema aangepast');});}
 function adminChangelog(){adminCloseMenu();melding('Changelog',ADMIN_CHANGELOG.map(([d,t])=>'<p><b>'+esc(d)+'</b> · '+esc(t)+'</p>').join('')+'<p class="small muted">Alleen wijzigingen die betrouwbaar zijn vastgelegd worden getoond.</p>');}
 const ACT = {
+  'match-mode'() { UI.matchMode=true; mmRender(); },
+  'match-mode-day'(b) { if(UI.viewer||!mobielWeergave())return; UI.adminMenu=false; UI.matchMode=true; openDag(b.dataset.key,+b.dataset.nr); },
   async 'derde-kandidaten'(b) {
     const next=b.dataset.key, key=P.vorigeKey(T,next);
     if(!key)return;
@@ -5575,7 +5624,7 @@ function koppelEvents() {
     if ((e.key === 'Enter' || e.key === ' ') && t.matches && t.matches('[data-act="kies-speler"]')) { e.preventDefault(); kiesSpeler(t.dataset.id); return; }
     if (e.key === 'Escape' && UI.adminMenu) { UI.adminMenu=false; render(); return; }
     if (e.key === 'Escape' && UI.scorebord) { UI.scorebord = false; render(); return; }
-    if (UI.tab !== 'dag' || !UI.dag || document.querySelector('.overlay')) return;
+    if (UI.matchMode || UI.tab !== 'dag' || !UI.dag || document.querySelector('.overlay')) return;
     if (t.matches && t.matches('input,select,textarea')) return;
     const { key, nr } = UI.dag, p = P.zoekPoule(T, key, nr); if (!p) return;
     const a = actieveActie(key, p);
