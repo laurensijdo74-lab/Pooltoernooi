@@ -1605,6 +1605,10 @@ html.viewer-tv .pool-live-news-cover{display:none!important}
 .public-dag-kop .public-finale-heading{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;min-width:0}
 .public-dag-kop .public-finale-title{width:100%;text-align:center;font-size:clamp(22px,6vw,32px);font-weight:900;letter-spacing:.06em;color:var(--warn);padding:3px 0 8px;border-bottom:1px solid var(--line)}
 .public-dag-kop .public-finale-heading .public-dag-datum,.public-dag-kop .public-finale-heading .public-live-state{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+@media screen and (min-width:981px){
+ html.viewer-tv .public-dag-kop .public-finale-title{display:none!important}
+ html.viewer-tv .public-dag-kop .public-finale-heading{flex-direction:row;align-items:center;justify-content:space-between;gap:8px}
+}
 </style>
 </head>
 <body>
@@ -5042,10 +5046,11 @@ function dagDetailHtml(key, nr) {
   const rechts = '<div class="stack"><div class="sect"><header><h3>Stand</h3><span class="muted small">' + p.schema.filter(g => g.w).length + ' van ' + p.schema.length + ' gespeeld</span></header><div class="body stack">' + standHtml(key, p) + (UI.viewer ? '' : pouleSamenvatting(key, p)) + (!UI.viewer && actief && actief.soort === 'reg' ? '<div class="small muted" id="viewerNextMatch">Nu aan tafel: <b>' + esc(spelerNaam(actief.g.a)) + '</b> (break) tegen <b>' + esc(spelerNaam(actief.g.b)) + '</b></div>' : '') + '</div></div>' + brPaneel(key,nr) + testHulpHtml(key, p) + '</div>';
   const playoffs = (UI.viewer && wachtPh ? '' : ppBlokHtml(key, p) + derdePp);
   const earlyPlayoff = wachtPh && viewerPlayoffEarly(key,p);
-  const tvPlayoffOnly = UI.viewer && wachtPh && !earlyPlayoff && !!tvPlayoffScreenHtml(key,p);
-  const tvPlayoffMode = earlyPlayoff ? ' viewer-early-playoff' : tvPlayoffOnly ? ' viewer-pending-playoff' : '';
+  const tvPlayoffHtml = UI.viewer && wachtPh && (!earlyPlayoff || d.datum === poolLiveVandaag()) ? tvPlayoffScreenHtml(key,p) : '';
+  const tvPlayoffOnly = !!tvPlayoffHtml;
+  const tvPlayoffMode = (earlyPlayoff ? ' viewer-early-playoff' : '') + (tvPlayoffOnly ? ' viewer-pending-playoff' : '');
   const verslagen = verslagBlokHtml('poule', key, nr) + verslagBlokHtml('weekend', key, nr);
-  return '<div class="stack-l dag-detail-stack' + tvPlayoffMode + '">' + kop + waarschuw + (wachtPh ? '<div class="viewer-playoff-mobile">' + vorigePlayoffsHtml(key, p) + '</div>' + (UI.viewer && !earlyPlayoff ? tvPlayoffScreenHtml(key,p) : '') : '') + '<div class="printtitle"><h2>' + esc(T.naam) + ' – ' + esc(rondePoule(key, nr)) + ' – ' + esc(P.datumLang(d.datum)) + ' – ' + esc(locNaam(dagLocatie(key, nr))) + '</h2></div><div class="cols' + (UI.viewer ? ' viewer-day-cols' : '') + '">' + links + rechts + '</div>' + (playoffs ? '<div class="playoff-fullwidth">' + playoffs + '</div>' : '') + (UI.viewer ? brVoetnoot() : '') + verslagen + '</div>';
+  return '<div class="stack-l dag-detail-stack' + tvPlayoffMode + '">' + kop + waarschuw + (wachtPh ? '<div class="viewer-playoff-mobile">' + vorigePlayoffsHtml(key, p) + '</div>' + tvPlayoffHtml : '') + '<div class="printtitle"><h2>' + esc(T.naam) + ' – ' + esc(rondePoule(key, nr)) + ' – ' + esc(P.datumLang(d.datum)) + ' – ' + esc(locNaam(dagLocatie(key, nr))) + '</h2></div><div class="cols' + (UI.viewer ? ' viewer-day-cols' : '') + '">' + links + rechts + '</div>' + (playoffs ? '<div class="playoff-fullwidth">' + playoffs + '</div>' : '') + (UI.viewer ? brVoetnoot() : '') + verslagen + '</div>';
 }
 function updateTvPlayoffPhase(){
  const root=document.querySelector('.viewer-pending-playoff');
