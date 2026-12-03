@@ -1609,6 +1609,10 @@ html.viewer-tv .pool-live-news-cover{display:none!important}
  html.viewer-tv .public-dag-kop .public-finale-title{display:none!important}
  html.viewer-tv .public-dag-kop .public-finale-heading{flex-direction:row;align-items:center;justify-content:space-between;gap:8px}
 }
+
+#finalePodium{position:fixed;inset:0;z-index:240;background:radial-gradient(ellipse at 50% 25%,#26364f,#080d19 75%);color:#fff;display:flex;flex-direction:column;justify-content:center;gap:2vh;padding:3vh 5vw;text-align:center;overflow:auto;font-family:system-ui,sans-serif}
+#finalePodium header small{font-size:clamp(16px,2vw,30px);color:#c9d4e5}#finalePodium h1{font-size:clamp(30px,4vw,70px);margin:0;color:#ffe4a0}
+.finale-podium-grid{display:grid;grid-template-columns:1fr 1.2fr 1fr;align-items:end;gap:2vw}.finale-place{min-width:0;padding:2vh 1vw;border:1px solid #ffffff30;border-radius:20px;background:#ffffff09}.finale-place svg{width: min(80%, 25vh);height:24vh;filter:drop-shadow(0 10px 12px #0008)}.finale-place.place-1{border-color:#e6ac28;background:linear-gradient(#dca52b25,#ffffff08)}.finale-place.place-1 svg{height:30vh;width:min(85%,30vh)}.finale-place-label{font-size:clamp(17px,2vw,34px);color:#d8e0ec;font-weight:800}.place-1 .finale-place-label{color:#ffe09a}.place-3 .finale-place-label{color:#e5ad80}.finale-place strong{display:block;font-size:clamp(20px,2.7vw,46px);line-height:1.15;overflow-wrap:anywhere;margin:1vh 0}.finale-rest{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;text-align:left;font-size:clamp(14px,1.5vw,25px)}.finale-rest>div{padding:8px 15px;background:#ffffff0b;border-radius:8px}.finale-rest span{float:right;color:#c9d4e5}
 </style>
 </head>
 <body>
@@ -3925,7 +3929,7 @@ function dagStatus(key, nr) {
   // Publiek: reguliere wedstrijden zijn gespeeld, ook bij een uitgestelde play-off.
   if (UI.viewer && P.rondeGeloot(T, key)) {
     const poule = P.zoekPoule(T, key, nr);
-    if (poule && P.reguliereKlaar(poule)) return { code: 'klaar', cls: 'ok', tekst: 'Gespeeld', kort: 'Gespeeld' };
+    if (poule && P.reguliereKlaar(poule) && (key !== 'FIN' || P.pouleAfgerond(T,poule))) return { code: 'klaar', cls: 'ok', tekst: 'Gespeeld', kort: 'Gespeeld' };
   }
   if (!P.rondeGeloot(T, key)) return { code: 'gepland', cls: '', tekst: 'Nog niet geloot', kort: 'Gepland' };
   const p = P.zoekPoule(T, key, nr);
@@ -4549,7 +4553,7 @@ function rijStatus(key, p, rows, r, idx) {
   const klaarReg = P.reguliereKlaar(p);
   if (laatste) {
     if (P.pouleAfgerond(T, p)) { const e = P.eindvolgorde(T, p), ix = e.indexOf(r.id); return ix === 0 ? { cls: 'door', chip: '<span class="chip ok">Kampioen</span>' } : (ix === 1 ? { cls: '', chip: '<span class="chip info">2e plaats</span>' } : (ix === 2 ? { cls: '', chip: '<span class="chip info">3e plaats</span>' } : { cls: '', chip: '' })); }
-    if (klaarReg && p.pp && !p.pp.voltooid && p.pp.stappen[0].groep.indexOf(r.id) >= 0) return { cls: 'po', chip: '<span class="chip warn">Play-off ' + plaatsTekst(p.pp.start, p.pp.eind) + '</span>' };
+    if (!UI.viewer && klaarReg && p.pp && !p.pp.voltooid && p.pp.stappen[0].groep.indexOf(r.id) >= 0) return { cls: 'po', chip: '<span class="chip warn">Play-off ' + plaatsTekst(p.pp.start, p.pp.eind) + '</span>' };
     return { cls: '', chip: '' };
   }
   if (!klaarReg) {
@@ -5033,7 +5037,7 @@ function dagDetailHtml(key, nr) {
   const beheerKnoppen = '<button class="btn sec sm" data-act="scorebord">Scorebord</button><button class="btn sec sm" data-act="scorebord-venster" title="Opent het scorebord in een eigen venster, bijvoorbeeld voor een tweede scherm of tv">Scorebord in eigen venster</button><button class="btn sec sm" data-act="print">Afdrukken</button>';
   const ondertitel = UI.viewer ? P.datumLang(d.datum) : P.datumLang(d.datum) + ' · ' + locNaam(dagLocatie(key, nr));
   const navigatie = '<button class="btn sec sm" data-act="dag-nav" data-d="-1"' + (vorige ? '' : ' disabled') + '>← Vorige</button>' + (UI.viewer && !volgende ? '' : '<button class="btn sec sm" data-act="dag-nav" data-d="1"' + (volgendeOpenbaar ? '' : ' disabled') + '>Volgende →</button>') + (UI.viewer ? viewerRefresh : beheerKnoppen);
-  const titelBlok = UI.viewer ? '<div class="public-dag-heading' + (key === 'FIN' ? ' public-finale-heading' : '') + '">' + (key === 'FIN' ? '<h2 class="public-finale-title">🏆 FINALE</h2>' : '') + '<div><div class="public-dag-datum">' + esc(P.datumLang(d.datum)) + '</div>' + (key === 'FIN' ? '' : '<div class="public-dag-ronde">' + esc(rondeNaam(key)) + '</div>') + '</div><span class="public-live-state" id="publicDayStatus">' + esc(s.code === 'klaar' ? 'Gespeeld' : s.tekst) + '</span></div>' : '<div class="stack"><div class="row"><h2>' + esc(rondePoule(key, nr)) + '</h2><span class="chip ' + s.cls + '">' + esc(s.tekst) + '</span></div><div class="muted">' + esc(ondertitel) + '</div></div>';
+  const titelBlok = UI.viewer ? '<div class="public-dag-heading' + (key === 'FIN' ? ' public-finale-heading' : '') + '">' + (key === 'FIN' ? '<h2 class="public-finale-title">FINALE</h2>' : '') + '<div><div class="public-dag-datum">' + esc(P.datumLang(d.datum)) + '</div>' + (key === 'FIN' ? '' : '<div class="public-dag-ronde">' + esc(rondeNaam(key)) + '</div>') + '</div><span class="public-live-state" id="publicDayStatus">' + esc(s.code === 'klaar' ? 'Gespeeld' : s.tekst) + '</span></div>' : '<div class="stack"><div class="row"><h2>' + esc(rondePoule(key, nr)) + '</h2><span class="chip ' + s.cls + '">' + esc(s.tekst) + '</span></div><div class="muted">' + esc(ondertitel) + '</div></div>';
   const kop = '<div class="sect ' + (UI.viewer ? 'public-dag-kop' : '') + '"><div class="body"><div class="row between">' + titelBlok +
     '<div class="row noprint' + (UI.viewer ? ' public-dag-controls' : '') + '">' + navigatie + '</div></div></div></div>';
   const vast = P.vergrendeld(T, key, nr), ontgrendeldKlaar = !vast && p.ontgrendeld && P.pouleAfgerond(T, p);
@@ -5088,13 +5092,37 @@ function notePlayoffResolution(oldT,newT){
 }
 function updateTvPlayoffWinner(){
  let el=document.getElementById('tvPlayoffWinner');
- const on=tvPlayoffAnnouncement&&Date.now()<tvPlayoffAnnouncement.until&&UI.viewer&&!mobielWeergave()&&document.documentElement.classList.contains('viewer-tv');
+ const on=UI.dag?.key!=='FIN'&&tvPlayoffAnnouncement&&Date.now()<tvPlayoffAnnouncement.until&&UI.viewer&&!mobielWeergave()&&document.documentElement.classList.contains('viewer-tv');
  if(!on){if(el)el.remove();return;}
  if(!el){el=document.createElement('div');el.id='tvPlayoffWinner';el.className='tv-playoff-winner';document.body.appendChild(el);}
  el.replaceChildren();
  const h=document.createElement('div'),n=document.createElement('div');h.className='heading';n.className='winner';h.textContent='WINNAAR PLAYOFF';n.textContent=tvPlayoffAnnouncement.name;el.append(h,n);
 }
 setInterval(updateTvPlayoffWinner,1000);
+let finaleObserved = {key:'',at:0};
+function finaleCup(rank){
+ const colors=[['#fff5b0','#e6ac28','#80500a'],['#ffffff','#b8c5d5','#526477'],['#ffdbad','#c47c45','#713a20']][rank-1];
+ const id='finalCup'+rank;
+ return `<svg viewBox="0 0 180 190" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" x2="1" y1="0" y2=".3"><stop stop-color="${colors[2]}"/><stop offset=".28" stop-color="${colors[0]}"/><stop offset=".55" stop-color="${colors[1]}"/><stop offset=".8" stop-color="${colors[0]}"/><stop offset="1" stop-color="${colors[2]}"/></linearGradient></defs><g fill="url(#${id})" stroke="${colors[1]}" stroke-width="2"><path fill="none" stroke-width="10" d="M43 32H15Q10 87 55 91M137 32H165Q170 87 125 91"/><path d="M35 17H145L137 65Q130 108 98 115L98 143 122 153V164H58V153L82 143V115Q50 108 43 65Z"/><rect x="30" y="164" width="120" height="19" rx="4"/></g><text x="90" y="76" text-anchor="middle" font-size="38" font-weight="900" fill="${colors[2]}">${rank}</text></svg>`;
+}
+function updateFinalePodium(){
+ let el=document.getElementById('finalePodium');
+ const p=T&&UI.viewer&&UI.dag?.key==='FIN'&&P.zoekPoule(T,'FIN',UI.dag.nr);
+ const tv=UI.tab==='dag'&&!mobielWeergave()&&document.documentElement.classList.contains('viewer-tv');
+ if(!p||!P.pouleAfgerond(T,p)){finaleObserved={key:'',at:0};if(el)el.remove();return;}
+ const ids=P.eindvolgorde(T,p), times=p.schema.filter(g=>g.w).map(g=>Number(g.t)||0);
+ (p.fin?.plaatsen||[]).forEach(pl=>pl.pp.stappen.forEach(st=>{st.games.filter(g=>g.w).forEach(g=>times.push(Number(g.t)||0));if(st.forfait)times.push(Number(st.forfait.t)||0);}));
+ const last=Math.max(0,...times), key=T.id+'|'+ids.join('|')+'|'+last;
+ if(finaleObserved.key!==key)finaleObserved={key,at:last>0&&last<=Date.now()?last:Date.now()};
+ if(!tv||Date.now()-finaleObserved.at<120000){if(el)el.remove();return;}
+ if(el&&el.dataset.key===key)return;
+ if(el)el.remove();el=document.createElement('section');el.id='finalePodium';el.dataset.key=key;
+ const rows=P.standPoule(T,p);
+ el.innerHTML='<header><small>'+esc(T.naam)+'</small><h1>Definitieve eindstand</h1></header><div class="finale-podium-grid">'+[2,1,3].filter(n=>ids[n-1]).map(n=>'<article class="finale-place place-'+n+'">'+finaleCup(n)+'<div class="finale-place-label">'+(n===1?'Kampioenen':n+'e plaats')+'</div><strong>'+esc(spelerNaam(ids[n-1]))+'</strong><div>'+rows.find(r=>r.id===ids[n-1]).punten+' punten</div></article>').join('')+'</div><div class="finale-rest">'+ids.slice(3).map((id,i)=>'<div><b>'+(i+4)+'.</b> '+esc(spelerNaam(id))+' <span>'+rows.find(r=>r.id===id).punten+' ptn</span></div>').join('')+'</div>';
+ document.body.appendChild(el);
+}
+setInterval(updateFinalePodium,1000);
+
 /* Publieke herstelweergave: een ingetrokken uitslag mag geen oude winnaar
    in de volgende ronde laten staan. Alleen een ondubbelzinnige, nog niet
    gespeelde plaats wordt tijdelijk als placeholder weergegeven.
