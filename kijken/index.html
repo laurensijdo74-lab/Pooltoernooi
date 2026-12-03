@@ -1620,6 +1620,7 @@ html.viewer-tv .pool-live-news-cover{display:none!important}
 .viewer-stand-table.finale-no-status th:first-child{width:58%!important}.viewer-stand-table.finale-no-status th:not(:first-child){width:auto!important}
 .finale-tv-matches{width:100%;min-width:0}.finale-tv-matches .body{width:100%;padding:10px}.finale-tv-score{display:grid;gap:8px;margin-top:12px;font-size:clamp(16px,1.8vw,30px)}.finale-tv-score>div{display:flex;justify-content:space-between;padding:8px;background:var(--surface2)}
 html.viewer-tv:has(.finale-tv-matches){overflow-y:hidden}html.viewer-tv .finale-tv-matches .games{min-height:0!important}html.viewer-tv .finale-tv-matches .game{min-height:0!important}
+#finalePodium{background:var(--hero);overflow:hidden;animation:award-in .65s ease both}#finalePodium.award-out{animation:award-out .65s ease both}.award-exit{position:absolute;right:12px;top:12px;z-index:5;color:var(--hero-ink)!important}.award-single{position:relative;z-index:2;display:grid;justify-items:center;gap:2vh}.award-single svg{height:43vh;width:40vw;filter:drop-shadow(0 0 25px #ffdb7966)}.award-single strong{font-size:clamp(28px,6vw,100px);line-height:1.1}.award-number{font-size:25vh;font-weight:900;color:var(--brand);line-height:1}.finale-rest{font-size:clamp(18px,2.4vw,40px);font-weight:750}.finale-rest>div{padding:2vh 2vw}.award-fire{position:absolute;inset:0;pointer-events:none}.award-fire i{position:absolute;left:var(--x);top:var(--y);width:5px;height:5px;border-radius:50%;color:var(--accent);box-shadow:0 -65px,46px -46px,65px 0,46px 46px,0 65px,-46px 46px,-65px 0,-46px -46px;animation:award-burst 2.8s var(--delay) infinite;opacity:0}.award-fire i:nth-child(even){color:var(--brand)}@keyframes award-burst{0%{transform:scale(.1);opacity:0}20%{opacity:1}85%,100%{transform:scale(2.4);opacity:0}}@keyframes award-in{from{opacity:0}to{opacity:1}}@keyframes award-out{from{opacity:1}to{opacity:0}}
 </style>
 </head>
 <body>
@@ -2317,17 +2318,18 @@ function synchroniseerFinale(T, poule) {
     let it = fin.plaatsen.find(x => x.sleutel === k);
     if (!it) {
       const stap = nieuwePpStap(groep, groep.length, start);
-      it = { sleutel: k, extra: diepte > 0, plek: start, eind: Math.min(start + groep.length - 1, 3), groep: groep.slice(), pp: { sleutel: groep.slice().sort().join(','), start, eind: Math.min(start + groep.length - 1, 3), plekken: groep.length, stappen: [stap], voltooid: false } };
+      it = { sleutel: k, extra: diepte > 0, plek: start, eind: Math.min(start + groep.length - 1, 5), groep: groep.slice(), pp: { sleutel: groep.slice().sort().join(','), start, eind: Math.min(start + groep.length - 1, 5), plekken: groep.length, stappen: [stap], voltooid: false } };
       fin.plaatsen.push(it);
     }
-    evalPpKeten(it.pp);
+    it.eind = it.pp.eind = Math.min(start + groep.length - 1, 5);
+     evalPpKeten(it.pp);
     if (!it.pp.voltooid) { actiefPp = it.pp; return null; }
     const w = ppWins(it.pp.stappen[0]), gesorteerd = groep.slice().sort((x, y) => w[y] - w[x]);
     const uit = []; let pos = start, i = 0;
     while (i < gesorteerd.length) {
       let j = i; while (j + 1 < gesorteerd.length && w[gesorteerd[j + 1]] === w[gesorteerd[i]]) j++;
       const blok = gesorteerd.slice(i, j + 1);
-      if (blok.length === 1 || pos > 3) uit.push.apply(uit, blok);
+      if (blok.length === 1 || pos > 5) uit.push.apply(uit, blok);
       else { const sub = los(blok, pos, diepte + 1); if (sub === null) return null; uit.push.apply(uit, sub); }
       pos += blok.length; i = j + 1;
     }
@@ -2338,7 +2340,7 @@ function synchroniseerFinale(T, poule) {
   while (i < rows.length) {
     let j = i; while (j + 1 < rows.length && rows[j + 1].punten === rows[i].punten) j++;
     const blok = rows.slice(i, j + 1).map(r => r.id);
-    if (blok.length === 1 || pos > 3) volgorde.push.apply(volgorde, blok);
+    if (blok.length === 1 || pos > 5) volgorde.push.apply(volgorde, blok);
     else { const r = los(blok, pos, 0); if (r === null) { fin.plaatsen = fin.plaatsen.filter(x => bezocht[x.sleutel]); poule.pp = actiefPp; fin.voltooid = false; fin.volgorde = null; return; } volgorde.push.apply(volgorde, r); }
     pos += blok.length; i = j + 1;
   }
@@ -2409,11 +2411,11 @@ function finaleTussenstand(T, poule) {
     const w = ppWins(it.pp.stappen[0]); groep.forEach(id => { wins[id] = w[id]; });
     const g = groep.slice().sort((x, y) => w[y] - w[x]); if (!it.pp.voltooid) return g;
     const uit = []; let pos = start, i = 0;
-    while (i < g.length) { let j = i; while (j + 1 < g.length && w[g[j + 1]] === w[g[i]]) j++; const blok = g.slice(i, j + 1); if (blok.length === 1 || pos > 3) uit.push.apply(uit, blok); else uit.push.apply(uit, los(blok, pos, diepte + 1)); pos += blok.length; i = j + 1; }
+    while (i < g.length) { let j = i; while (j + 1 < g.length && w[g[j + 1]] === w[g[i]]) j++; const blok = g.slice(i, j + 1); if (blok.length === 1 || pos > 5) uit.push.apply(uit, blok); else uit.push.apply(uit, los(blok, pos, diepte + 1)); pos += blok.length; i = j + 1; }
     return uit;
   }
   const volgorde = []; let pos = 1, i = 0;
-  while (i < rows.length) { let j = i; while (j + 1 < rows.length && rows[j + 1].punten === rows[i].punten) j++; const blok = rows.slice(i, j + 1).map(r => r.id); if (blok.length === 1 || pos > 3) volgorde.push.apply(volgorde, blok); else volgorde.push.apply(volgorde, los(blok, pos, 0)); pos += blok.length; i = j + 1; }
+  while (i < rows.length) { let j = i; while (j + 1 < rows.length && rows[j + 1].punten === rows[i].punten) j++; const blok = rows.slice(i, j + 1).map(r => r.id); if (blok.length === 1 || pos > 5) volgorde.push.apply(volgorde, blok); else volgorde.push.apply(volgorde, los(blok, pos, 0)); pos += blok.length; i = j + 1; }
   return { volgorde, wins };
 }
 function pouleAfgerond(T, poule) {
@@ -5136,21 +5138,23 @@ function finaleCup(rank){
  const id='finalCup'+rank+'-'+(++finaleCupSerial); 
  return `<svg viewBox="0 0 180 190" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" x2="1" y1="0" y2=".3"><stop stop-color="${colors[2]}"/><stop offset=".28" stop-color="${colors[0]}"/><stop offset=".55" stop-color="${colors[1]}"/><stop offset=".8" stop-color="${colors[0]}"/><stop offset="1" stop-color="${colors[2]}"/></linearGradient></defs><g fill="url(#${id})" stroke="${colors[1]}" stroke-width="2"><path fill="none" stroke-width="10" d="M43 32H15Q10 87 55 91M137 32H165Q170 87 125 91"/><path d="M35 17H145L137 65Q130 108 98 115L98 143 122 153V164H58V153L82 143V115Q50 108 43 65Z"/><rect x="30" y="164" width="120" height="19" rx="4"/></g><text x="90" y="76" text-anchor="middle" font-size="38" font-weight="900" fill="${colors[2]}">${rank}</text></svg>`;
 }
+function awardState(){const p=T.rondes?.FIN?.poules?.[0];if(!p||!P.pouleAfgerond(T,p))return null;const ids=P.eindvolgorde(T,p);const sig=JSON.stringify([T.id,ids,p.schema.map(g=>[g.w,g.t]),p.fin.plaatsen.map(x=>x.pp.stappen.map(st=>[st.games.map(g=>[g.w,g.t]),st.forfait||null]))]);return {p,ids,sig};}
+let awardHidden='';
 function updateFinalePodium(){
- let el=document.getElementById('finalePodium');
- const p=T&&UI.viewer&&UI.dag?.key==='FIN'&&P.zoekPoule(T,'FIN',UI.dag.nr);
- const tv=UI.tab==='dag'&&!mobielWeergave()&&document.documentElement.classList.contains('viewer-tv');
- if(!p||!P.pouleAfgerond(T,p)){finaleObserved={key:'',at:0};if(el)el.remove();return;}
- const ids=P.eindvolgorde(T,p), times=p.schema.filter(g=>g.w).map(g=>Number(g.t)||0);
- (p.fin?.plaatsen||[]).forEach(pl=>pl.pp.stappen.forEach(st=>{st.games.filter(g=>g.w).forEach(g=>times.push(Number(g.t)||0));if(st.forfait)times.push(Number(st.forfait.t)||0);}));
- const last=Math.max(0,...times), key=T.id+'|'+ids.join('|')+'|'+last;
- if(finaleObserved.key!==key)finaleObserved={key,at:last>0&&last<=Date.now()?last:Date.now()};
- if(!tv||Date.now()-finaleObserved.at<120000){if(el)el.remove();return;}
- if(el&&el.dataset.key===key)return;
- if(el)el.remove();el=document.createElement('section');el.id='finalePodium';el.dataset.key=key;
+ let el=document.getElementById('finalePodium');const a=awardState(),c=T.prijsuitreiking;
+ const tv=UI.viewer&&UI.tab==='dag'&&UI.dag?.key==='FIN'&&!mobielWeergave()&&document.documentElement.classList.contains('viewer-tv');
+ if(!tv||!a||!c||c.sig!==a.sig||!c.rank){if(el)el.remove();return;}
+ const elapsed=Math.max(0,Date.now()-c.at), rank=c.rank, review=rank===1&&elapsed>=60000, show=!review||Math.floor((elapsed-60000)/30000)%2===0;
+ const key=T.id+'|'+c.at+'|'+(review?'review':'rank');
+ if(!show||awardHidden===key){if(el&&!el.classList.contains('award-out')){el.classList.add('award-out');setTimeout(()=>el.remove(),650);}return;}
+ if(el&&el.dataset.key===key&&!el.classList.contains('award-out'))return;
+ if(el)el.remove();el=document.createElement('section');el.id='finalePodium';el.dataset.key=key;const {p,ids}=a;
+ if(review){
  const rows=P.standPoule(T,p);
  el.innerHTML='<header><small>'+esc(T.naam)+'</small><h1>Definitieve eindstand</h1></header><div class="finale-podium-grid">'+[2,1,3].filter(n=>ids[n-1]).map(n=>'<article class="finale-place place-'+n+'">'+finaleCup(n)+'<div class="finale-place-label">'+(n===1?'Kampioenen':n+'e plaats')+'</div><strong>'+esc(spelerNaam(ids[n-1]))+'</strong><div>'+rows.find(r=>r.id===ids[n-1]).punten+' punten</div></article>').join('')+'</div><div class="finale-rest">'+ids.slice(3).map((id,i)=>'<div><b>'+(i+4)+'.</b> '+esc(spelerNaam(id))+' <span>'+rows.find(r=>r.id===id).punten+' ptn</span></div>').join('')+'</div>';
- document.body.appendChild(el);
+
+ }else{el.innerHTML='<header><small>'+esc(T.naam)+'</small><h1>'+(rank===1?'Winnaar':rank+'e plaats')+'</h1></header><div class="award-single">'+(rank<=3?finaleCup(rank):'<div class="award-number">'+rank+'</div>')+'<strong>'+esc(spelerNaam(ids[rank-1]))+'</strong></div><div class="award-fire" aria-hidden="true">'+Array.from({length:6},(_,i)=>'<i style="--x:'+(12+i*15)+'%;--y:'+(20+(i%3)*25)+'%;--delay:'+i*.65+'s"></i>').join('')+'</div>';}
+ const exit=document.createElement('button');exit.className='btn sec award-exit';exit.textContent='Fullscreen verlaten';exit.onclick=()=>{awardHidden=key;el.remove();if(viewerFullscreenActive())toggleViewerFullscreen();};el.appendChild(exit);document.body.appendChild(el);
 }
 setInterval(updateFinalePodium,1000);
 
