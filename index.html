@@ -1353,7 +1353,7 @@ label.btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; 
 .match-mode .mm-announcement-clock{font-size:clamp(18px,5vw,28px);font-variant-numeric:tabular-nums;color:var(--muted)}
 </style>
 <style>.match-mode .mm-team.mm-selected{background:var(--good-soft);border-color:var(--good);color:var(--good)}</style><style>.match-mode .mm-choice{justify-content:center;min-height:54px;font-size:1.15rem}.mm-final-list{display:grid;gap:7px}.mm-final-list>div{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--surface);text-align:left}.mm-final-list>div:first-child{border-color:var(--brand)}.mm-final-list b{min-width:35px;color:var(--brand);font-size:1.3rem}.match-mode .sect .btn{width:100%;justify-content:center;min-height:48px}</style><style>.mm-score-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 4px;border-bottom:1px solid var(--line);text-align:left}.mm-score-row:last-child{border-bottom:0}.mm-score-row b{font-size:1.6rem;color:var(--accent);font-variant-numeric:tabular-nums}</style>
-<style>.mm-final-table{table-layout:fixed;width:100%}.mm-final-table th:first-child{width:66%}.mm-final-table .naam{white-space:normal;overflow-wrap:anywhere;text-align:left}.mm-final-table td,.mm-final-table th{padding:10px 4px!important}.mm-cup{display:inline-flex;width:26px;height:30px;flex:none}.mm-cup svg{width:100%;height:100%}</style><style>#mm-award-next .mm-award-rank{display:block;font-size:clamp(36px,10vw,64px);font-weight:950;line-height:1.12;text-transform:uppercase;letter-spacing:.025em;margin-bottom:12px;color:var(--award-color);text-shadow:0 2px 3px #0009}#mm-award-next{background:#20243b;color:#fff}#mm-award-next[data-rank="5"]{--award-color:#70b8ff}#mm-award-next[data-rank="4"]{--award-color:#c69aff}#mm-award-next[data-rank="3"]{--award-color:#e4a36c}#mm-award-next[data-rank="2"]{--award-color:#d8e0ec}#mm-award-next[data-rank="1"]{--award-color:#ffd34f}</style></head>
+<style>.mm-final-table{table-layout:fixed;width:100%}.mm-final-table th:first-child{width:66%}.mm-final-table .naam{white-space:normal;overflow-wrap:anywhere;text-align:left}.mm-final-table td,.mm-final-table th{padding:10px 4px!important}.mm-cup{display:inline-flex;width:26px;height:30px;flex:none}.mm-cup svg{width:100%;height:100%}</style><style>.mm-award-current .mm-award-rank{display:block;font-size:clamp(36px,10vw,64px);font-weight:950;line-height:1.12;text-transform:uppercase;letter-spacing:.025em;margin-bottom:12px;color:var(--award-color);text-shadow:0 2px 3px #0009}.mm-award-current{cursor:default;text-align:center;background:#20243b;color:#fff}.mm-award-current[data-rank="5"]{--award-color:#70b8ff}.mm-award-current[data-rank="4"]{--award-color:#c69aff}.mm-award-current[data-rank="3"]{--award-color:#e4a36c}.mm-award-current[data-rank="2"]{--award-color:#d8e0ec}.mm-award-current[data-rank="1"]{--award-color:#ffd34f}</style></head>
 <body>
 <div id="app"></div>
 <div id="print-overview" aria-hidden="true"></div>
@@ -3355,7 +3355,7 @@ function dialoog(o) {
     });
     document.body.appendChild(ov);
  const bindAward=(id,fn)=>{const el=$(id,ov);if(el)el.onclick=fn;};
- bindAward('#mm-award-open',()=>{mmAwardScreen=finalAward.sig;mmRender();});
+ bindAward('#mm-award-open',()=>{mmAwardScreen=finalAward.sig;T.prijsuitreiking={sig:finalAward.sig,rank:Math.min(5,finalAward.ids.length),at:Date.now()};commit();mmRender();});
  bindAward('#mm-award-back',()=>{mmAwardScreen=null;mmRender();});
  bindAward('#mm-award-next',()=>ACT['award-next']());
  bindAward('#mm-award-repeat',()=>ACT['award-repeat']());
@@ -3788,7 +3788,7 @@ async function flyerOpen(key,selectedNr){
  ov.innerHTML='<div class="dialog wide" style="max-height:96dvh"><h3>🎱 Flyer maken</h3><div class="db stack"><label class="f">Speeldag<select id="flyer-day">'+options+'</select></label><img id="flyer-preview" alt="Voorbeeld van de flyer" style="display:block;width:min(100%,350px);max-height:55dvh;object-fit:contain;margin:auto;border-radius:10px"><p class="small muted">De afbeelding wordt automatisch opgebouwd uit de actuele loting. Controleer de namen voordat je deelt.</p></div><div class="df"><button class="btn sec" id="flyer-close">Sluiten</button><button class="btn sec" id="flyer-save">PNG bewaren</button><button class="btn" id="flyer-share">Delen via WhatsApp</button></div></div>';
  document.body.appendChild(ov);
  const bindAward=(id,fn)=>{const el=$(id,ov);if(el)el.onclick=fn;};
- bindAward('#mm-award-open',()=>{mmAwardScreen=finalAward.sig;mmRender();});
+ bindAward('#mm-award-open',()=>{mmAwardScreen=finalAward.sig;T.prijsuitreiking={sig:finalAward.sig,rank:Math.min(5,finalAward.ids.length),at:Date.now()};commit();mmRender();});
  bindAward('#mm-award-back',()=>{mmAwardScreen=null;mmRender();});
  bindAward('#mm-award-next',()=>ACT['award-next']());
  bindAward('#mm-award-repeat',()=>ACT['award-repeat']());
@@ -4862,7 +4862,7 @@ function mmFinalHtml(a){
  const rows=P.standPoule(T,a.p);
  return '<section class="sect"><header><h3>Eindstand</h3></header><div class="body"><table class="t stand mm-final-table"><thead><tr><th>Speler</th><th class="num">Ptn</th><th class="num">Ges</th></tr></thead><tbody>'+a.ids.map((id,i)=>{const r=rows.find(x=>x.id===id);return '<tr><td><span class="naam">'+(i<3?'<span class="mm-cup">'+mmFinalCup(i+1)+'</span>':ball(i+1))+'<strong>'+esc(P.naamVan(T,id))+'</strong></span></td><td class="num"><b>'+r.punten+'</b></td><td class="num">'+r.gespeeld+'</td></tr>';}).join('')+'</tbody></table></div></section><button class="btn lg mm-choice" id="mm-award-open">Start prijsuitreiking</button><button class="btn sec" id="mm-undo">Herstel vorige wedstrijd</button>';
 }
-function mmAwardHtml(a){const c=T.prijsuitreiking,n=c&&c.sig===a.sig?c.rank:0,next=n?n-1:Math.min(5,a.ids.length);return '<h2>Prijsuitreiking</h2>'+(n?'<p>Nu op TV: '+n+'e plaats · '+esc(P.naamVan(T,a.ids[n-1]))+'</p>':'<p>Kies de eerste prijswinnaar</p>')+(next>0?'<button class="mm-team" id="mm-award-next" data-rank="'+next+'"><span class="mm-award-rank">'+next+'e plaats</span>'+esc(P.naamVan(T,a.ids[next-1]))+'<small>Toon op TV</small></button>':'<div class="note good">Winnaar gepresenteerd. De automatische terugblik volgt.</div>')+(n?'<button class="btn sec" id="mm-award-repeat">Herhaal huidige plaats</button><button class="btn sec" id="mm-award-stop">Opnieuw beginnen</button>':'')+'<button class="btn sec" id="mm-award-back">Terug naar eindstand</button>';}
+function mmAwardHtml(a){const c=T.prijsuitreiking,n=c&&c.sig===a.sig?c.rank:0,next=n?n-1:Math.min(5,a.ids.length);return '<h2>Prijsuitreiking</h2>'+(n?'<div class="mm-team mm-award-current" data-rank="'+n+'"><span class="mm-award-rank">'+n+'e plaats</span>'+esc(P.naamVan(T,a.ids[n-1]))+'<small>Nu op TV</small></div>':'')+(next>0?'<button class="btn lg mm-choice" id="mm-award-next">'+(n?'Naar '+next+'e plek':'Start prijsuitreiking')+'</button>':'<div class="note good">Winnaar gepresenteerd. De automatische terugblik volgt.</div>')+(n?'<button class="btn sec" id="mm-award-repeat">Herhaal huidige plaats</button><button class="btn sec" id="mm-award-stop">Opnieuw beginnen</button>':'')+'<button class="btn sec" id="mm-award-back">Terug naar eindstand</button>'; }
 function mmRender(){
  $('#match-mode')?.remove();
  if(!UI.matchMode||UI.viewer||!mobielWeergave()||UI.tab!=='dag'||!UI.dag)return;
@@ -4887,7 +4887,7 @@ function mmRender(){
  else {ov.innerHTML=head+(r?'<div class="muted">'+esc(r.closest('.playoff-block')?.querySelector('h3')?.textContent||'Actieve wedstrijd')+' · '+esc($('button.pl',r).dataset.g)+'</div><p>Tik op de winnaar en tik opnieuw om te bevestigen</p>'+names.map((n,i)=>'<button class="mm-team '+(mmSelected?.i===i?'mm-selected':'')+'" data-mm="'+i+'" '+(mmBusy?'disabled':'')+'>'+esc(n)+'<small>'+(i?'Tegenstander':'Breekt')+'</small></button>').join('<b class="muted">VS</b>'):'<div class="note">Geen actieve wedstrijd beschikbaar. Controleer de speeldag of play-off in de standaardweergave.</div>')+(mmPlayoffScore(r)||'<div class="mm-next"><div class="muted small">VOLGENDE WEDSTRIJD</div><b>'+(next.length?next.map(esc).join(' – '):'Nog niet bekend')+'</b></div>')+'<button class="btn sec" id="mm-undo">Herstel vorige wedstrijd</button>';}
  document.body.appendChild(ov);
  const bindAward=(id,fn)=>{const el=$(id,ov);if(el)el.onclick=fn;};
- bindAward('#mm-award-open',()=>{mmAwardScreen=finalAward.sig;mmRender();});
+ bindAward('#mm-award-open',()=>{mmAwardScreen=finalAward.sig;T.prijsuitreiking={sig:finalAward.sig,rank:Math.min(5,finalAward.ids.length),at:Date.now()};commit();mmRender();});
  bindAward('#mm-award-back',()=>{mmAwardScreen=null;mmRender();});
  bindAward('#mm-award-next',()=>ACT['award-next']());
  bindAward('#mm-award-repeat',()=>ACT['award-repeat']());
