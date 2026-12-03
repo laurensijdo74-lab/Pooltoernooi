@@ -4153,21 +4153,22 @@ function updateViewerTvButton(){
  b.textContent=active?'TV-weergave uit':'TV-weergave aan';
  b.setAttribute('aria-pressed',String(active));
 }
+function manualPauseState(p){
+ const split=P.pauzeIndex(T,p); if(!split)return {phase:'second',split:0};
+ const first=p.schema.slice(0,split), second=p.schema.slice(split);
+ if(second.some(g=>g.w))return {phase:'second',split};
+ if(!first.every(g=>g.w))return {phase:'first',split};
+ const sig=JSON.stringify(first.map(g=>[g.nr,g.w,g.t]));
+ const c=p.manualPause;
+ if(!c||c.sig!==sig)return {phase:'waiting',split,sig};
+ const remaining=Math.max(0,Math.ceil((Number(c.end)-Date.now())/1000));
+ return {phase:remaining?'pause':'second',split,sig,remaining};
+}
+function pauseClock(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
 function tvPauseState(){
  if(!UI.dag||!T)return {phase:'first'};
  const p=P.zoekPoule(T,UI.dag.key,UI.dag.nr);
- if(!p||!p.schema||!p.schema.length)return {phase:'first'};
- const split0=P.pauzeIndex(T,p);
- const split=split0>0&&split0<p.schema.length?split0:Math.ceil(p.schema.length/2);
- const first=p.schema.slice(0,split);
- if(!first.length||!first.every(g=>!!g.w))return {phase:'first',split};
- // g.t is the recorded result time. A missing timestamp must not trigger a false pause.
- const last=Math.max(...first.map(g=>Number(g.t)||0));
- if(!last)return {phase:'first',split};
- const elapsed=Date.now()-last;
- if(elapsed<30000)return {phase:'first',split,remaining:Math.ceil((30000-elapsed)/1000)};
- if(elapsed<630000)return {phase:'pause',split,remaining:Math.ceil((630000-elapsed)/1000)};
- return {phase:'second',split};
+ return p&&p.schema&&p.schema.length?manualPauseState(p):{phase:'first'};
 }
 /* Na een volledig gespeelde dag: een rustige TV-terugblik van 30 seconden
    per helft. Deze klok is uitsluitend voor de TV; hij wijzigt geen uitslagen,
@@ -4192,7 +4193,7 @@ function applyTvHalf(){
  if(tvReviewTransitionNode&&tvReviewTransitionNode!==games)stopTvReviewTransition();
  const rows=Array.from(games.children).filter(el=>el.classList.contains('game'));
  let state=enabled?tvPauseState():{phase:'first'};
- const split=state.split||Math.ceil(rows.length/2);
+ const split=state.split===undefined?Math.ceil(rows.length/2):state.split;
  const staged=enabled&&!document.documentElement.classList.contains('viewer-compact')&&rows.length>split&&split>0;
  const p=staged&&UI.dag?P.zoekPoule(T,UI.dag.key,UI.dag.nr):null;
  const regularDone=!!(p&&p.schema&&p.schema.length===rows.length&&p.schema.every(g=>!!g.w));
@@ -4242,7 +4243,7 @@ function applyTvHalf(){
  rows.forEach((el,i)=>el.classList.toggle('tv-half-hidden',staged&&(state.phase==='pause'||(tvHalf===0?i>=split:i<split))));
  Array.from(games.children).filter(el=>el.classList.contains('pauze')).forEach(el=>{
    el.classList.toggle('tv-half-hidden',staged && state.phase!=='first');
-   el.classList.toggle('tv-first-pause-bar',staged && state.phase==='first');
+   el.classList.toggle('tv-first-pause-bar',staged && (state.phase==='first'||state.phase==='waiting'));
  });
  let secondBar=games.querySelector('.tv-second-half-bar');
  if(staged&&state.phase==='second'){
@@ -4252,7 +4253,7 @@ function applyTvHalf(){
  let panel=games.querySelector('.tv-pause-panel');
  if(staged&&state.phase==='pause'){
   if(!panel){panel=document.createElement('div');panel.className='tv-pause-panel';panel.setAttribute('role','status');games.appendChild(panel);}
-  panel.innerHTML='<div class="tv-pause-title">PAUZE</div>';
+  panel.innerHTML='<div class="tv-pause-title">PAUZE</div><div class="tv-pause-clock">'+pauseClock(state.remaining)+'</div>';
  }else if(panel)panel.remove();
  // De hele linker wedstrijdkaart verandert; de stand rechts blijft altijd staan.
  let banner=games.querySelector('.tv-review-banner');
