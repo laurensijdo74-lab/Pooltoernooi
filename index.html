@@ -4791,6 +4791,18 @@ function fitViewerStandNames(){
  });
 }
 
+function manualPauseState(p){
+ const split=P.pauzeIndex(T,p); if(!split)return {phase:'second',split:0};
+ const first=p.schema.slice(0,split), second=p.schema.slice(split);
+ if(second.some(g=>g.w))return {phase:'second',split};
+ if(!first.every(g=>g.w))return {phase:'first',split};
+ const sig=JSON.stringify(first.map(g=>[g.nr,g.w,g.t]));
+ const c=p.manualPause;
+ if(!c||c.sig!==sig)return {phase:'waiting',split,sig};
+ const remaining=Math.max(0,Math.ceil((Number(c.end)-Date.now())/1000));
+ return {phase:remaining?'pause':'second',split,sig,remaining};
+}
+function pauseClock(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
 let mmSelected=null, mmBusy=false, mmTransition=null, mmTimer=null;
 function mmRows(){
  const rows=$$('#main .game');
@@ -4804,26 +4816,32 @@ function mmNames(r){return r?$$('button.pl',r).map(b=>b.querySelector('.nm').tex
 function mmRender(){
  $('#match-mode')?.remove();
  if(!UI.matchMode||UI.viewer||!mobielWeergave()||UI.tab!=='dag'||!UI.dag)return;
+ const p=P.zoekPoule(T,UI.dag.key,UI.dag.nr); const pause=p?manualPauseState(p):{phase:'second'};
  const rows=mmRows(), r=rows[0], names=mmNames(r), next=mmNames(rows[1]);
  const selectionKey=r?JSON.stringify([T.id,UI.dag.key,UI.dag.nr,...$$('button.pl',r).map(b=>b.dataset)]):''; if(mmSelected&&mmSelected.key!==selectionKey)mmSelected=null;
  const ov=document.createElement('section');ov.id='match-mode';ov.className='match-mode noprint';
  const head='<div class="mm-head"><b>Wedstrijdmodus</b><button class="btn sec sm" id="mm-exit">Standaard</button></div><h2>'+esc(rondePoule(UI.dag.key,UI.dag.nr))+'</h2>';
  const tr=mmTransition&&mmTransition.id===T.id&&mmTransition.day===UI.dag.key+':'+UI.dag.nr?mmTransition:null;
  const remain=tr?Math.max(0,Math.ceil((tr.end-Date.now())/1000)):0;
- if(tr&&remain){
+ if(pause.phase==='waiting'||pause.phase==='pause'){
+  mmTransition=null;
+  ov.innerHTML=head+'<div class="mm-announcement"><div class="mm-announcement-title">'+(pause.phase==='waiting'?'Tijd voor pauze':'PAUZE')+'</div><div class="mm-announcement-clock">'+(pause.phase==='pause'?pauseClock(pause.remaining):'10 minuten')+'</div></div><button class="btn lg" id="mm-pause">'+(pause.phase==='waiting'?'Start pauze':'Beëindig pauze')+'</button><button class="btn sec" id="mm-undo">Herstel vorige wedstrijd</button>';
+ } else if(tr&&remain){
   const winnerPhase=false;
   ov.innerHTML=head+(winnerPhase?'<div class="mm-winner">Winnaar<br>'+esc(tr.name)+'</div>':names.length?'<div class="mm-announcement"><div class="mm-announcement-title">Volgende wedstrijd</div><div class="mm-announcement-team">'+esc(names[0])+'</div><div class="mm-announcement-vs">VS</div><div class="mm-announcement-team">'+esc(names[1])+'</div><div class="mm-announcement-clock">Over '+remain+' seconden</div></div>':'<div class="mm-announcement"><div class="mm-announcement-title">Geen volgende wedstrijd beschikbaar</div></div>');
  }
  else {ov.innerHTML=head+(r?'<div class="muted">'+esc(r.closest('.playoff-block')?.querySelector('h3')?.textContent||'Actieve wedstrijd')+' · '+esc($('button.pl',r).dataset.g)+'</div><p>Tik op de winnaar en tik opnieuw om te bevestigen</p>'+names.map((n,i)=>'<button class="mm-team '+(mmSelected?.i===i?'mm-selected':'')+'" data-mm="'+i+'" '+(mmBusy?'disabled':'')+'>'+esc(n)+'<small>'+(i?'Tegenstander':'Breekt')+'</small></button>').join('<b class="muted">VS</b>'):'<div class="note">Geen actieve wedstrijd beschikbaar. Controleer de speeldag of play-off in de standaardweergave.</div>')+'<div class="mm-next"><div class="muted small">VOLGENDE WEDSTRIJD</div><b>'+(next.length?next.map(esc).join(' – '):'Nog niet bekend')+'</b></div><button class="btn sec" id="mm-undo">Herstel vorige wedstrijd</button>';}
  document.body.appendChild(ov);
+ const pb=$('#mm-pause',ov);if(pb)pb.onclick=()=>{if(mmBusy)return;const state=manualPauseState(p);if(state.phase==='waiting')p.manualPause={sig:state.sig,end:Date.now()+600000};else if(state.phase==='pause')p.manualPause.end=Date.now();else return;mmTransition=null;commit();};
  $('#mm-exit',ov).onclick=()=>{UI.matchMode=false;mmSelected=null;mmTransition=null;clearInterval(mmTimer);mmRender();};
  $$('#match-mode [data-mm]').forEach(b=>b.onclick=async()=>{
  if(mmBusy)return;const i=+b.dataset.mm;if(!mmSelected||mmSelected.i!==i){mmSelected={key:selectionKey,i};mmRender();return;}mmSelected=null;const source=$$('button.pl',r)[+b.dataset.mm], data={...source.dataset}, before=T.gewijzigd, id=T.id, day=UI.dag.key+':'+UI.dag.nr;
- mmBusy=true;mmRender();try{await ACT[data.act]({dataset:data});if(T.id===id&&T.gewijzigd!==before&&UI.matchMode){mmTransition={id,day,name:P.naamVan(T,data.w),end:Date.now()+11000};clearInterval(mmTimer);mmTimer=setInterval(()=>{if(!mmTransition||Date.now()>=mmTransition.end){mmTransition=null;clearInterval(mmTimer);}mmRender();},250);}}finally{mmBusy=false;mmRender();}
+ mmBusy=true;mmRender();try{await ACT[data.act]({dataset:data});if(T.id===id&&T.gewijzigd!==before&&UI.matchMode&& !['waiting','pause'].includes(manualPauseState(P.zoekPoule(T,UI.dag.key,UI.dag.nr)).phase)){mmTransition={id,day,name:P.naamVan(T,data.w),end:Date.now()+11000};clearInterval(mmTimer);mmTimer=setInterval(()=>{if(!mmTransition||Date.now()>=mmTransition.end){mmTransition=null;clearInterval(mmTimer);}mmRender();},250);}}finally{mmBusy=false;mmRender();}
  });
  const undo=$('#mm-undo',ov);if(undo)undo.onclick=async()=>{if(mmBusy)return;mmSelected=null;mmBusy=true;try{await herstelVorige(UI.dag.key,UI.dag.nr);}finally{mmBusy=false;mmRender();}};
 }
 
+setInterval(()=>{if(!UI.matchMode||UI.tab!=='dag'||!UI.dag||mmBusy)return;const p=P.zoekPoule(T,UI.dag.key,UI.dag.nr);if(!p)return;const phase=manualPauseState(p).phase;if(phase==='pause'||document.getElementById('mm-pause'))mmRender();},1000);
 function render() {
   actualiseerFasen();
   const app = $('#app'); if (!app) return;
