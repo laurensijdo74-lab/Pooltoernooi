@@ -2329,24 +2329,24 @@ function synchroniseerFinale(T, poule) {
      evalPpKeten(it.pp);
     if (!it.pp.voltooid) { actiefPp = it.pp; return null; }
     const w = ppWins(it.pp.stappen[0]), gesorteerd = groep.slice().sort((x, y) => w[y] - w[x]);
-    const uit = []; let pos = start, i = 0;
-    while (i < gesorteerd.length) {
-      let j = i; while (j + 1 < gesorteerd.length && w[gesorteerd[j + 1]] === w[gesorteerd[i]]) j++;
-      const blok = gesorteerd.slice(i, j + 1);
-      if (blok.length === 1 || pos > 5) uit.push.apply(uit, blok);
-      else { const sub = los(blok, pos, diepte + 1); if (sub === null) return null; uit.push.apply(uit, sub); }
-      pos += blok.length; i = j + 1;
+    const uit = []; let i = gesorteerd.length - 1;
+    while (i >= 0) {
+      let j = i; while (j > 0 && w[gesorteerd[j - 1]] === w[gesorteerd[i]]) j--;
+      const pos = start + j; const blok = gesorteerd.slice(j, i + 1);
+      if (blok.length === 1 || pos > 5) uit.unshift(...blok);
+      else { const sub = los(blok, pos, diepte + 1); if (sub === null) return null; uit.unshift(...sub); }
+      i = j - 1;
     }
     return uit;
   }
   poule.pp = null;
-  const volgorde = []; let pos = 1, i = 0;
-  while (i < rows.length) {
-    let j = i; while (j + 1 < rows.length && rows[j + 1].punten === rows[i].punten) j++;
-    const blok = rows.slice(i, j + 1).map(r => r.id);
-    if (blok.length === 1 || pos > 5) volgorde.push.apply(volgorde, blok);
-    else { const r = los(blok, pos, 0); if (r === null) { fin.plaatsen = fin.plaatsen.filter(x => bezocht[x.sleutel]); poule.pp = actiefPp; fin.voltooid = false; fin.volgorde = null; return; } volgorde.push.apply(volgorde, r); }
-    pos += blok.length; i = j + 1;
+  const volgorde = []; let i = rows.length - 1;
+  while (i >= 0) {
+    let j = i; while (j > 0 && rows[j - 1].punten === rows[i].punten) j--;
+    const pos = j + 1; const blok = rows.slice(j, i + 1).map(r => r.id);
+    if (blok.length === 1 || pos > 5) volgorde.unshift(...blok);
+    else { const r = los(blok, pos, 0); if (r === null) { poule.pp = actiefPp; fin.voltooid = false; fin.volgorde = null; return; } volgorde.unshift(...r); }
+    i = j - 1;
   }
   fin.plaatsen = fin.plaatsen.filter(x => bezocht[x.sleutel]);
   fin.volgorde = volgorde; fin.voltooid = true;
