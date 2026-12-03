@@ -1674,6 +1674,15 @@ html.viewer-tv .games:has(.tv-pause-panel) > .ghead,html.viewer-tv .games:has(.t
 #finalePodium.award-cinematic.award-review .finale-rest b{color:#ffd47b;margin-right:.5em;}
 #finalePodium.award-cinematic.award-review .finale-rest span{font-size:.65em;color:#e0e6f4;margin-left:.5em;}
 @media(prefers-reduced-motion:reduce){#finalePodium.award-cinematic .award-plaque::after,#finalePodium.award-cinematic .award-nameplate::after{animation:none}}
+
+/* Prijsuitreiking: vaste, ondoorzichtige achtergrond; alleen de inhoud wisselt. */
+#finalePodium.award-cinematic{animation:none;opacity:1;}
+#finalePodium.award-cinematic.award-enter{animation:award-in .65s ease both;}
+#finalePodium.award-cinematic.award-out{animation:award-out .65s ease both;pointer-events:none;}
+#finalePodium.award-cinematic .award-stage{position:absolute;inset:0;z-index:2;opacity:1;transition:opacity .32s ease-in-out;}
+#finalePodium.award-cinematic .award-stage.award-stage-out{opacity:0;}
+#finalePodium.award-cinematic.award-review>.award-fire{display:none;}
+@media(prefers-reduced-motion:reduce){#finalePodium.award-cinematic,#finalePodium.award-cinematic .award-stage{animation:none!important;transition:none!important;}}
 </style>
 
 </head>
@@ -5214,25 +5223,77 @@ function awardLaurels(){
  return `<svg class="award-laurels" viewBox="0 0 340 165" aria-hidden="true"><defs><linearGradient id="awardLeaf" x1="0" x2="1" y1="0" y2=".7"><stop stop-color="#a75008"/><stop offset=".32" stop-color="#ffe7a0"/><stop offset=".48" stop-color="#ffb72b"/><stop offset=".73" stop-color="#d7770b"/><stop offset="1" stop-color="#fff5b4"/></linearGradient></defs><g><path d="M130 155Q29 133 32 19" stroke="#ffc25c" stroke-width="2.5" fill="none"/>${leaves}</g><g transform="translate(340 0) scale(-1 1)"><path d="M130 155Q29 133 32 19" stroke="#ffc25c" stroke-width="2.5" fill="none"/>${leaves}</g></svg>`;
 }
 function awardDigit(rank){const warm=document.documentElement.dataset.theme==='karroesel',c1=warm?'#ffcd68':'#ff158e',c2=warm?'#ff7b13':'#00cfff';return `<svg class="award-digit" viewBox="0 0 260 195" aria-hidden="true"><defs><linearGradient id="awardDigitMetal" x1=".2" x2=".9" y1="0" y2="1"><stop stop-color="#fff"/><stop offset=".11" stop-color="${c1}"/><stop offset=".42" stop-color="${c1}"/><stop offset=".78" stop-color="${c2}"/><stop offset=".91" stop-color="${c2}"/><stop offset="1" stop-color="#d4fbff"/></linearGradient><linearGradient id="awardBevel" x2=".75" y2="1"><stop stop-color="#fff"/><stop offset=".35" stop-color="#ff9dda"/><stop offset=".7" stop-color="#7241a6"/><stop offset="1" stop-color="#e3fcff"/></linearGradient></defs><g font-family="Arial Black,Arial,Helvetica,sans-serif" font-style="italic" font-weight="900"><text x="45" y="169" font-size="185" fill="#30133c" stroke="#160925" stroke-width="7" transform="translate(5 6)">${rank}</text><text x="45" y="169" font-size="185" fill="url(#awardDigitMetal)" stroke="url(#awardBevel)" stroke-width="2.8" paint-order="stroke fill">${rank}</text><text x="165" y="91" font-size="79" fill="${c2}" stroke="#d5faff" stroke-width="1.7" paint-order="stroke fill">e</text></g></svg>`;}
-function awardCinematicSingle(rank, name){const n=String(name||'');const cls=n.length>44?' very-long-name':n.length>26?' long-name':'';return '<header class="award-heading"><h1>'+esc(T.naam)+'</h1></header><div class="award-single"><div class="award-emblem">'+awardLaurels()+(rank<=3?awardPhotoCup(rank):awardDigit(rank))+'</div><div class="award-plaque"><span>'+(rank===1?'WINNAAR':rank<=3?rank+'e PLAATS':'PLAATS')+'</span></div><div class="award-nameplate'+cls+'"><strong>'+esc(n)+'</strong></div></div>'+awardFire();}
+function awardCinematicSingle(rank, name){const n=String(name||'');const cls=n.length>44?' very-long-name':n.length>26?' long-name':'';return '<header class="award-heading"><h1>'+esc(T.naam)+'</h1></header><div class="award-single"><div class="award-emblem">'+awardLaurels()+(rank<=3?awardPhotoCup(rank):awardDigit(rank))+'</div><div class="award-plaque"><span>'+(rank===1?'WINNAAR':rank<=3?rank+'e PLAATS':'PLAATS')+'</span></div><div class="award-nameplate'+cls+'"><strong>'+esc(n)+'</strong></div></div>';}
 
 let awardHidden='';
+function awardPresentationHtml(a,rank,review){
+ const {p,ids}=a;
+ if(review){
+const rows=P.standPoule(T,p);
+ return '<header class="award-heading"><small>'+esc(T.naam)+'</small><h1>Definitieve eindstand</h1></header><div class="finale-podium-grid">'+[2,1,3].filter(n=>ids[n-1]).map(n=>'<article class="finale-place place-'+n+'">'+awardPhotoCup(n)+'<div class="finale-place-label">'+(n===1?'Kampioenen':n+'e plaats')+'</div><strong>'+esc(spelerNaam(ids[n-1]))+'</strong><div>'+rows.find(r=>r.id===ids[n-1]).punten+' punten</div></article>').join('')+'</div><div class="finale-rest">'+ids.slice(3).map((id,i)=>'<div><b>'+(i+4)+'.</b> '+esc(spelerNaam(id))+' <span>'+rows.find(r=>r.id===id).punten+' ptn</span></div>').join('')+'</div>';
+ }
+ return awardCinematicSingle(rank,spelerNaam(ids[rank-1]));
+}
+function awardClearPending(el){
+ clearTimeout(el._awardSwitchTimer);el._awardSwitchTimer=null;el._awardPending=null;
+}
+function awardRemove(el){
+ if(!el)return;
+ awardClearPending(el);clearTimeout(el._awardExitTimer);clearTimeout(el._awardEnterTimer);el.remove();
+}
+function awardApplyPresentation(el,next){
+ const stage=el.querySelector('.award-stage');
+ el.classList.toggle('award-review',next.review);
+ stage.innerHTML=next.html;
+ el.dataset.key=next.key;
+ // De vorige inhoud is geheel uitgefade; achtergrond en logo blijven staan.
+ stage.classList.remove('award-stage-out');
+}
+function awardQueuePresentation(el,next){
+ const stage=el.querySelector('.award-stage');
+ if(el.dataset.key===next.key){
+  awardClearPending(el);stage.classList.remove('award-stage-out');return;
+ }
+ if(el._awardPending&&el._awardPending.key===next.key)return;
+ el._awardPending=next;
+ if(el._awardSwitchTimer)return; // Snel doortikken: toon de laatst ontvangen plaats.
+ if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+  awardClearPending(el);awardApplyPresentation(el,next);return;
+ }
+ stage.classList.add('award-stage-out');
+ el._awardSwitchTimer=setTimeout(()=>{
+  const target=el._awardPending;awardClearPending(el);
+  if(el.isConnected&&target&&!el.classList.contains('award-out'))awardApplyPresentation(el,target);
+ },340);
+}
 function updateFinalePodium(){
  let el=document.getElementById('finalePodium');const a=awardState(),c=T.prijsuitreiking;
  const tv=UI.viewer&&UI.tab==='dag'&&UI.dag?.key==='FIN'&&!mobielWeergave()&&document.documentElement.classList.contains('viewer-tv');
- if(!tv||!a||!c||c.sig!==a.sig||!c.rank){if(el)el.remove();return;}
- const elapsed=Math.max(0,Date.now()-c.at), rank=c.rank, review=rank===1&&elapsed>=60000, show=!review||Math.floor((elapsed-60000)/30000)%2===0;
- const key=T.id+'|'+c.at+'|'+(review?'review':'rank');
- if(!show||awardHidden===key){if(el&&!el.classList.contains('award-out')){el.classList.add('award-out');setTimeout(()=>el.remove(),650);}return;}
- if(el&&el.dataset.key===key&&!el.classList.contains('award-out'))return;
- if(el)el.remove();el=document.createElement('section');el.id='finalePodium';el.className='award-cinematic'+(review?' award-review':'');el.dataset.key=key;const {p,ids}=a;
- if(review){
- const rows=P.standPoule(T,p);
- el.innerHTML='<header class="award-heading"><small>'+esc(T.naam)+'</small><h1>Definitieve eindstand</h1></header><div class="finale-podium-grid">'+[2,1,3].filter(n=>ids[n-1]).map(n=>'<article class="finale-place place-'+n+'">'+awardPhotoCup(n)+'<div class="finale-place-label">'+(n===1?'Kampioenen':n+'e plaats')+'</div><strong>'+esc(spelerNaam(ids[n-1]))+'</strong><div>'+rows.find(r=>r.id===ids[n-1]).punten+' punten</div></article>').join('')+'</div><div class="finale-rest">'+ids.slice(3).map((id,i)=>'<div><b>'+(i+4)+'.</b> '+esc(spelerNaam(id))+' <span>'+rows.find(r=>r.id===id).punten+' ptn</span></div>').join('')+'</div>';
-
- }else{el.innerHTML=awardCinematicSingle(rank,spelerNaam(ids[rank-1]));}
+ if(!tv||!a||!c||c.sig!==a.sig||!c.rank){awardRemove(el);return;}
+ const elapsed=Math.max(0,Date.now()-c.at),rank=c.rank,review=rank===1&&elapsed>=60000,show=!review||Math.floor((elapsed-60000)/30000)%2===0;
+ const key=T.id+'|'+c.at+'|'+rank+'|'+(review?'review':'rank');
+ if(!show||awardHidden===key){
+  if(el&&!el.classList.contains('award-out')){
+   awardClearPending(el);clearTimeout(el._awardEnterTimer);el.classList.remove('award-enter');el.classList.add('award-out');
+   el._awardExitTimer=setTimeout(()=>{if(el.classList.contains('award-out'))awardRemove(el);},650);
+  }
+  return;
+ }
+ if(el){
+  if(el.dataset.tournament!==String(T.id)){awardRemove(el);el=null;}
+  else{
+   if(el.classList.contains('award-out')){clearTimeout(el._awardExitTimer);el.classList.remove('award-out');}
+   if(el.dataset.key===key){awardClearPending(el);el.querySelector('.award-stage').classList.remove('award-stage-out');return;}
+   if(el._awardPending?.key===key)return;
+   awardQueuePresentation(el,{key,review,html:awardPresentationHtml(a,rank,review)});return;
+  }
+ }
+ el=document.createElement('section');el.id='finalePodium';el.className='award-cinematic award-enter'+(review?' award-review':'');el.dataset.key=key;el.dataset.tournament=String(T.id);
+ const stage=document.createElement('div');stage.className='award-stage';stage.innerHTML=awardPresentationHtml(a,rank,review);el.appendChild(stage);
+ el.insertAdjacentHTML('beforeend',awardFire());
  const logo=document.querySelector('.hero-public .vue-wordmark,.hero-public .karroesel-letterlogo,.hero-public .logo,.hero-public .logo-bal');if(logo){const holder=document.createElement('div');holder.className='award-logo';holder.appendChild(logo.cloneNode(true));el.appendChild(holder);}
- const exit=document.createElement('button');exit.className='btn sec award-exit';exit.textContent='Fullscreen verlaten';exit.onclick=()=>{awardHidden=key;el.remove();if(viewerFullscreenActive())toggleViewerFullscreen();};el.appendChild(exit);document.body.appendChild(el);
+ const exit=document.createElement('button');exit.className='btn sec award-exit';exit.textContent='Fullscreen verlaten';exit.onclick=()=>{awardHidden=el._awardPending?.key||el.dataset.key;awardRemove(el);if(viewerFullscreenActive())toggleViewerFullscreen();};el.appendChild(exit);document.body.appendChild(el);
+ el._awardEnterTimer=setTimeout(()=>{if(el.isConnected)el.classList.remove('award-enter');},660);
 }
 setInterval(updateFinalePodium,1000);
 
