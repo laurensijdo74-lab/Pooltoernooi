@@ -1353,7 +1353,7 @@ label.btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; 
 .match-mode .mm-announcement-clock{font-size:clamp(18px,5vw,28px);font-variant-numeric:tabular-nums;color:var(--muted)}
 </style>
 <style>.match-mode .mm-team.mm-selected{background:var(--good-soft);border-color:var(--good);color:var(--good)}</style><style>.match-mode .mm-choice{justify-content:center;min-height:54px;font-size:1.15rem}.mm-final-list{display:grid;gap:7px}.mm-final-list>div{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--surface);text-align:left}.mm-final-list>div:first-child{border-color:var(--brand)}.mm-final-list b{min-width:35px;color:var(--brand);font-size:1.3rem}.match-mode .sect .btn{width:100%;justify-content:center;min-height:48px}</style><style>.mm-score-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 4px;border-bottom:1px solid var(--line);text-align:left}.mm-score-row:last-child{border-bottom:0}.mm-score-row b{font-size:1.6rem;color:var(--accent);font-variant-numeric:tabular-nums}</style>
-</head>
+<style>.mm-final-table{table-layout:fixed;width:100%}.mm-final-table th:first-child{width:66%}.mm-final-table .naam{white-space:normal;overflow-wrap:anywhere;text-align:left}.mm-final-table td,.mm-final-table th{padding:10px 4px!important}.mm-cup{display:inline-flex;width:26px;height:30px;flex:none}.mm-cup svg{width:100%;height:100%}</style></head>
 <body>
 <div id="app"></div>
 <div id="print-overview" aria-hidden="true"></div>
@@ -3354,6 +3354,12 @@ function dialoog(o) {
       df.appendChild(b);
     });
     document.body.appendChild(ov);
+ const bindAward=(id,fn)=>{const el=$(id,ov);if(el)el.onclick=fn;};
+ bindAward('#mm-award-open',()=>{mmAwardScreen=finalAward.sig;mmRender();});
+ bindAward('#mm-award-back',()=>{mmAwardScreen=null;mmRender();});
+ bindAward('#mm-award-next',()=>ACT['award-next']());
+ bindAward('#mm-award-repeat',()=>ACT['award-repeat']());
+ bindAward('#mm-award-stop',()=>ACT['award-stop']());
     const eerste = $('[autofocus]', ov) || $('input,select,textarea', ov) || $('.df .btn:last-child', ov); if (eerste) eerste.focus();
     if (o.klaar) o.klaar(ov);
   });
@@ -3780,7 +3786,13 @@ async function flyerOpen(key,selectedNr){
  const days=P.planDagen(T,key),options=days.map(d=>'<option value="'+d.poule+'">'+esc(P.datumLang(d.datum))+' · Poule '+d.poule+'</option>').join('');
  const ov=document.createElement('div');ov.className='overlay';ov.style.zIndex='250';
  ov.innerHTML='<div class="dialog wide" style="max-height:96dvh"><h3>🎱 Flyer maken</h3><div class="db stack"><label class="f">Speeldag<select id="flyer-day">'+options+'</select></label><img id="flyer-preview" alt="Voorbeeld van de flyer" style="display:block;width:min(100%,350px);max-height:55dvh;object-fit:contain;margin:auto;border-radius:10px"><p class="small muted">De afbeelding wordt automatisch opgebouwd uit de actuele loting. Controleer de namen voordat je deelt.</p></div><div class="df"><button class="btn sec" id="flyer-close">Sluiten</button><button class="btn sec" id="flyer-save">PNG bewaren</button><button class="btn" id="flyer-share">Delen via WhatsApp</button></div></div>';
- document.body.appendChild(ov);let canvas=null;
+ document.body.appendChild(ov);
+ const bindAward=(id,fn)=>{const el=$(id,ov);if(el)el.onclick=fn;};
+ bindAward('#mm-award-open',()=>{mmAwardScreen=finalAward.sig;mmRender();});
+ bindAward('#mm-award-back',()=>{mmAwardScreen=null;mmRender();});
+ bindAward('#mm-award-next',()=>ACT['award-next']());
+ bindAward('#mm-award-repeat',()=>ACT['award-repeat']());
+ bindAward('#mm-award-stop',()=>ACT['award-stop']());let canvas=null;
  if(selectedNr)ov.querySelector('#flyer-day').value=String(selectedNr);
   const draw=()=>{canvas=flyerCanvas(key,Number(ov.querySelector('#flyer-day').value));ov.querySelector('#flyer-preview').src=canvas?canvas.toDataURL('image/png'):'';};
  ov.querySelector('#flyer-day').onchange=draw;ov.querySelector('#flyer-close').onclick=()=>ov.remove();ov.addEventListener('click',e=>{if(e.target===ov)ov.remove()});
@@ -4840,7 +4852,17 @@ function mmSetupHtml(x){
  const heading='<div class="mm-announcement"><div class="mm-announcement-title">'+esc(x.title)+'</div>'+x.ids.map(id=>'<div class="mm-announcement-team">'+esc(P.naamVan(T,id))+'</div>').join('')+'</div>';
  return heading+(f&&x.ids.length===2?'<h3>Eerste break na laggen</h3><p>'+esc(f)+'</p>'+x.ids.map((id,i)=>'<button class="mm-team" data-mm-break="'+i+'">'+esc(P.naamVan(T,id))+'</button>').join('')+'<button class="btn sec" id="mm-back-format">Terug – format wijzigen</button>':'<h3>Kies wedstrijdformat</h3>'+P.ppFormaten(x.ids.length).map((f,i)=>'<button class="btn lg mm-choice" data-mm-format="'+i+'">'+esc(f)+'</button>').join(''))+'<button class="btn sec" id="mm-undo">Herstel vorige wedstrijd</button>';
 }
-function mmFinalHtml(a){return '<h2>Definitieve eindstand</h2><div class="mm-final-list">'+a.ids.map((id,i)=>'<div><b>'+ (i+1)+'e</b><strong>'+esc(P.naamVan(T,id))+'</strong></div>').join('')+'</div>'+awardControls()+'<button class="btn sec" id="mm-undo">Herstel vorige wedstrijd</button>';}
+let mmAwardScreen=null, mmFinalCupSerial=0;
+function mmFinalCup(rank){
+ const colors=[['#fff5b0','#e6ac28','#80500a'],['#ffffff','#b8c5d5','#526477'],['#ffdbad','#c47c45','#713a20']][rank-1];
+ const id='finalCup'+rank+'-'+(++mmFinalCupSerial); 
+ return `<svg viewBox="0 0 180 190" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" x2="1" y1="0" y2=".3"><stop stop-color="${colors[2]}"/><stop offset=".28" stop-color="${colors[0]}"/><stop offset=".55" stop-color="${colors[1]}"/><stop offset=".8" stop-color="${colors[0]}"/><stop offset="1" stop-color="${colors[2]}"/></linearGradient></defs><g fill="url(#${id})" stroke="${colors[1]}" stroke-width="2"><path fill="none" stroke-width="10" d="M43 32H15Q10 87 55 91M137 32H165Q170 87 125 91"/><path d="M35 17H145L137 65Q130 108 98 115L98 143 122 153V164H58V153L82 143V115Q50 108 43 65Z"/><rect x="30" y="164" width="120" height="19" rx="4"/></g><text x="90" y="76" text-anchor="middle" font-size="38" font-weight="900" fill="${colors[2]}">${rank}</text></svg>`;
+}
+function mmFinalHtml(a){
+ const rows=P.standPoule(T,a.p);
+ return '<section class="sect"><header><h3>Eindstand</h3></header><div class="body"><table class="t stand mm-final-table"><thead><tr><th>Speler</th><th class="num">Ptn</th><th class="num">Ges</th></tr></thead><tbody>'+a.ids.map((id,i)=>{const r=rows.find(x=>x.id===id);return '<tr><td><span class="naam">'+(i<3?'<span class="mm-cup">'+mmFinalCup(i+1)+'</span>':ball(i+1))+'<strong>'+esc(P.naamVan(T,id))+'</strong></span></td><td class="num"><b>'+r.punten+'</b></td><td class="num">'+r.gespeeld+'</td></tr>';}).join('')+'</tbody></table></div></section><button class="btn lg mm-choice" id="mm-award-open">Start prijsuitreiking</button><button class="btn sec" id="mm-undo">Herstel vorige wedstrijd</button>';
+}
+function mmAwardHtml(a){const c=T.prijsuitreiking,n=c&&c.sig===a.sig?c.rank:0,next=n?n-1:Math.min(5,a.ids.length);return '<h2>Prijsuitreiking</h2>'+(n?'<p>Nu op TV: '+n+'e plaats · '+esc(P.naamVan(T,a.ids[n-1]))+'</p>':'<p>Kies de eerste prijswinnaar</p>')+(next>0?'<button class="mm-team" id="mm-award-next"><small>'+next+'e plaats</small>'+esc(P.naamVan(T,a.ids[next-1]))+'<small>Toon op TV</small></button>':'<div class="note good">Winnaar gepresenteerd. De automatische terugblik volgt.</div>')+(n?'<button class="btn sec" id="mm-award-repeat">Herhaal huidige plaats</button><button class="btn sec" id="mm-award-stop">Opnieuw beginnen</button>':'')+'<button class="btn sec" id="mm-award-back">Terug naar eindstand</button>';}
 function mmRender(){
  $('#match-mode')?.remove();
  if(!UI.matchMode||UI.viewer||!mobielWeergave()||UI.tab!=='dag'||!UI.dag)return;
@@ -4852,7 +4874,7 @@ function mmRender(){
  const finalAward=UI.dag.key==='FIN'?awardState():null;
  const tr=mmTransition&&mmTransition.id===T.id&&mmTransition.day===UI.dag.key+':'+UI.dag.nr?mmTransition:null;
  const remain=tr?Math.max(0,Math.ceil((tr.end-Date.now())/1000)):0;
- if(finalAward){mmTransition=null;mmDraft=null;clearInterval(mmTimer);ov.innerHTML=head+mmFinalHtml(finalAward);}
+ if(finalAward){mmTransition=null;mmDraft=null;clearInterval(mmTimer);ov.innerHTML=head+(mmAwardScreen===finalAward.sig?mmAwardHtml(finalAward):mmFinalHtml(finalAward));}
  else if(pause.phase==='waiting'||pause.phase==='pause'){
   mmTransition=null;
   ov.innerHTML=head+'<div class="mm-announcement"><div class="mm-announcement-title">'+(pause.phase==='waiting'?'Tijd voor pauze':'PAUZE')+'</div><div class="mm-announcement-clock">'+(pause.phase==='pause'?pauseClock(pause.remaining):'10 minuten')+'</div></div><button class="btn lg" id="mm-pause">'+(pause.phase==='waiting'?'Start pauze':'Beëindig pauze')+'</button><button class="btn sec" id="mm-undo">Herstel vorige wedstrijd</button>';
@@ -4864,6 +4886,12 @@ function mmRender(){
  }
  else {ov.innerHTML=head+(r?'<div class="muted">'+esc(r.closest('.playoff-block')?.querySelector('h3')?.textContent||'Actieve wedstrijd')+' · '+esc($('button.pl',r).dataset.g)+'</div><p>Tik op de winnaar en tik opnieuw om te bevestigen</p>'+names.map((n,i)=>'<button class="mm-team '+(mmSelected?.i===i?'mm-selected':'')+'" data-mm="'+i+'" '+(mmBusy?'disabled':'')+'>'+esc(n)+'<small>'+(i?'Tegenstander':'Breekt')+'</small></button>').join('<b class="muted">VS</b>'):'<div class="note">Geen actieve wedstrijd beschikbaar. Controleer de speeldag of play-off in de standaardweergave.</div>')+(mmPlayoffScore(r)||'<div class="mm-next"><div class="muted small">VOLGENDE WEDSTRIJD</div><b>'+(next.length?next.map(esc).join(' – '):'Nog niet bekend')+'</b></div>')+'<button class="btn sec" id="mm-undo">Herstel vorige wedstrijd</button>';}
  document.body.appendChild(ov);
+ const bindAward=(id,fn)=>{const el=$(id,ov);if(el)el.onclick=fn;};
+ bindAward('#mm-award-open',()=>{mmAwardScreen=finalAward.sig;mmRender();});
+ bindAward('#mm-award-back',()=>{mmAwardScreen=null;mmRender();});
+ bindAward('#mm-award-next',()=>ACT['award-next']());
+ bindAward('#mm-award-repeat',()=>ACT['award-repeat']());
+ bindAward('#mm-award-stop',()=>ACT['award-stop']());
  const applySetup=(f,id)=>{
   if(mmBusy)return;const x=mmPlayoffSetup(r);if(!x||!P.ppFormaten(x.ids.length).includes(f))return;const d=x.d;
   if(x.ids.length===2&&!x.ids.includes(id))return;
@@ -4879,7 +4907,7 @@ function mmRender(){
   const back=$('#mm-back-format',ov);if(back)back.onclick=()=>{mmDraft=null;mmRender();};
  }
  const pb=$('#mm-pause',ov);if(pb)pb.onclick=()=>{if(mmBusy)return;const state=manualPauseState(p);if(state.phase==='waiting')p.manualPause={sig:state.sig,end:Date.now()+600000};else if(state.phase==='pause')p.manualPause.end=Date.now();else return;mmTransition=null;commit();};
- $('#mm-exit',ov).onclick=()=>{UI.matchMode=false;mmDraft=null;mmSelected=null;mmTransition=null;clearInterval(mmTimer);mmRender();};
+ $('#mm-exit',ov).onclick=()=>{UI.matchMode=false;mmAwardScreen=null;mmDraft=null;mmSelected=null;mmTransition=null;clearInterval(mmTimer);mmRender();};
  $$('#match-mode [data-mm]').forEach(b=>b.onclick=async()=>{
  if(mmBusy)return;const i=+b.dataset.mm;if(!mmSelected||mmSelected.i!==i){mmSelected={key:selectionKey,i};mmRender();return;}mmSelected=null;const source=$$('button.pl',r)[+b.dataset.mm], data={...source.dataset}, before=T.gewijzigd, id=T.id, day=UI.dag.key+':'+UI.dag.nr;
  const stepBefore=data.act==='ppwin'?P.zoekPoule(T,data.key,+data.nr)?.pp?.stappen[+data.stap]:null;
