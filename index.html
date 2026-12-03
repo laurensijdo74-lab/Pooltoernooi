@@ -1342,34 +1342,8 @@ label.btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; 
 .admin-second-playoff-name{display:block;min-width:0;width:100%;padding:10px 9px;font-weight:750;line-height:1.25;white-space:normal;overflow-wrap:break-word;word-break:normal;hyphens:none}
 .admin-second-playoff-vs{text-align:center;color:var(--muted);font-size:.8rem}
 @media(max-width:980px){.admin-second-playoff-head,.admin-second-playoff-row{grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr)}.admin-second-playoff-name{font-size:clamp(12px,3.5vw,16px);padding:9px 6px}.admin-second-playoff-head span{padding:6px}}
-
-/* Mobiel beheer: echte beste-nr-3-play-off met drie wedstrijden.
-   De eerdere correctie betrof alleen de vooruitblik; dit is de gespeelde/ opgeslagen kaart. */
-@media screen and (max-width:980px) {
- body:not(.public-mode) .admin-mobile-day .playoff-block .games,
- body:not(.public-mode) .admin-mobile-day .playoff-block .game,
- body:not(.public-mode) .admin-mobile-day .playoff-block .ghead {box-sizing:border-box;width:100%!important;min-width:0!important;max-width:100%!important;}
- body:not(.public-mode) .admin-mobile-day .playoff-block .game,
- body:not(.public-mode) .admin-mobile-day .playoff-block .ghead {display:grid!important;grid-template-columns:minmax(0,1fr) 26px minmax(0,1fr)!important;}
- body:not(.public-mode) .admin-mobile-day .playoff-block .game > .gnr,
- body:not(.public-mode) .admin-mobile-day .playoff-block .ghead > span:first-child {display:none!important;}
- body:not(.public-mode) .admin-mobile-day .playoff-block .game .pl {display:flex!important;min-width:0!important;width:100%!important;padding:9px 6px!important;gap:4px!important;align-items:center!important;}
- body:not(.public-mode) .admin-mobile-day .playoff-block .game .pl .nm {display:block!important;flex:1 1 auto!important;min-width:0!important;white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;hyphens:none!important;line-height:1.25!important;font-size:clamp(12px,3.4vw,16px)!important;}
- body:not(.public-mode) .admin-mobile-day .playoff-block .game .vs {min-width:0!important;text-align:center!important;}
- body:not(.public-mode) .admin-mobile-day .playoff-block .ghead span {min-width:0!important;padding:6px!important;}
-}
-.referee-row{padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.referee-row:last-child{border:0}.referee-row input{width:100%;font-size:16px}
 </style>
-<style>
-.match-mode{position:fixed;inset:0;z-index:96;background:var(--bg);color:var(--ink);padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));overflow:auto;display:flex;flex-direction:column;gap:12px;text-align:center}.match-mode .mm-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.match-mode .mm-team{width:100%;min-height:100px;padding:20px 10px;border:2px solid var(--line);border-radius:16px;background:var(--surface2);color:var(--ink);font-size:clamp(23px,6vw,36px);font-weight:800;overflow-wrap:anywhere;cursor:pointer}.match-mode .mm-team small{display:block;font-size:13px;color:var(--muted);margin-top:7px}.match-mode .mm-next{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--surface);margin-top:auto}.match-mode .mm-winner{padding:40px 8px;color:var(--good);font-size:clamp(28px,8vw,48px);font-weight:850;overflow-wrap:anywhere}.mm-launch{display:none}@media(max-width:980px){.mm-launch{display:inline-flex}}@media print{.match-mode,.mm-launch{display:none!important}}
-
-.match-mode .mm-team.mm-selected{background:#176b3b;color:#fff;border-color:#42d77d}.match-mode .mm-team.mm-selected small{color:#e0ffe9}
-.match-mode .mm-announcement{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:clamp(12px,3vh,28px);padding:12px 4px;min-width:0;overflow-wrap:anywhere}
-.match-mode .mm-announcement-title{font-size:clamp(22px,6vw,36px);font-weight:800;color:var(--accent)}
-.match-mode .mm-announcement-team{font-size:clamp(28px,8vw,48px);font-weight:850;line-height:1.15;max-width:100%}
-.match-mode .mm-announcement-vs{font-size:clamp(16px,4vw,24px);font-weight:700;color:var(--muted)}
-.match-mode .mm-announcement-clock{font-size:clamp(18px,5vw,28px);font-variant-numeric:tabular-nums;color:var(--muted)}
-</style></head>
+</head>
 <body>
 <div id="app"></div>
 <div id="print-overview" aria-hidden="true"></div>
@@ -1902,13 +1876,11 @@ function hoogstMogelijkeDerde(poule) { return derdeBereik(poule).max; }
 function pouleKansen(T, key, poule) {
   const sc = eindscoreScenario(poule), ids = sc.ids, n = ids.length;
   const pr = planRonde(T, key), rd = T.rondes[key];
-  // Bij een kandidaatwissel kan de nummer 3 van een poule tegen een andere
-  // speeldag zijn ingedeeld. Ook de kansberekening volgt die actuele indeling.
-  const pi = rd && rd.poules ? derdePaarIndexVoorPoule(T, key, poule.nr) : -1;
-  const besteDerde = !!(pr && pr.derden && pi >= 0 && pi < pr.derden);
-  const partner = besteDerde ? derdeBronPoules(T, key, pi).find(p => p.nr !== poule.nr) : null;
+  const ix = rd && rd.poules ? rd.poules.indexOf(poule) : -1;
+  const besteDerde = !!(pr && pr.derden && ix >= 0 && Math.floor(ix / 2) < Math.floor(rd.poules.length / 2));
+  const partner = besteDerde ? rd.poules[ix % 2 === 0 ? ix + 1 : ix - 1] : null;
   const partnerSc = partner ? eindscoreScenario(partner) : null;
-  const signatuur = key + ':' + pi + ':' + !!besteDerde + ':' + (partnerSc ? partnerSc.vingerafdruk : '') + ':' + sc.vingerafdruk;
+  const signatuur = key + ':' + !!besteDerde + ':' + (partnerSc ? partnerSc.vingerafdruk : '') + ':' + sc.vingerafdruk;
   if (sc.statusKey === signatuur && sc.status) return sc.status;
   const drempelDerde = partner ? laagstMogelijkeDerde(partner) : Infinity;
   const maxDerde = partner ? hoogstMogelijkeDerde(partner) : Infinity;
@@ -1967,7 +1939,7 @@ function grensGroep(rows, k) {
 const DOORGAAN = 2;
 
 /* ---------- Play-off in de poule (gelijke stand op de grens) ---------- */
-function ppStandaardFormaat(n) { return n === 2 ? 'Best of 3' : 'Halve competitie'; }
+function ppStandaardFormaat(n) { return n === 2 ? 'Best of 1' : 'Halve competitie'; }
 function ppFormaten(n) { return n === 2 ? ['Best of 1', 'Best of 3', 'Best of 5', 'Best of 7'] : (n === 3 ? ['Halve competitie', 'Mini competitie uit/thuis'] : ['Halve competitie', 'Alles opnieuw spelen']); }
 /* Wedstrijdblok zoals de eerste helft van een speeldag: de speler links (a) breekt.
    Bij twee spelers wisselt de break per wedstrijd. De knop "Loot wie breekt" verdeelt de breaks eerlijk. */
@@ -2066,17 +2038,18 @@ function synchroniseerFinale(T, poule) {
     let it = fin.plaatsen.find(x => x.sleutel === k);
     if (!it) {
       const stap = nieuwePpStap(groep, groep.length, start);
-      it = { sleutel: k, extra: diepte > 0, plek: start, eind: Math.min(start + groep.length - 1, 3), groep: groep.slice(), pp: { sleutel: groep.slice().sort().join(','), start, eind: Math.min(start + groep.length - 1, 3), plekken: groep.length, stappen: [stap], voltooid: false } };
+      it = { sleutel: k, extra: diepte > 0, plek: start, eind: Math.min(start + groep.length - 1, 5), groep: groep.slice(), pp: { sleutel: groep.slice().sort().join(','), start, eind: Math.min(start + groep.length - 1, 5), plekken: groep.length, stappen: [stap], voltooid: false } };
       fin.plaatsen.push(it);
     }
-    evalPpKeten(it.pp);
+    it.eind = it.pp.eind = Math.min(start + groep.length - 1, 5);
+     evalPpKeten(it.pp);
     if (!it.pp.voltooid) { actiefPp = it.pp; return null; }
     const w = ppWins(it.pp.stappen[0]), gesorteerd = groep.slice().sort((x, y) => w[y] - w[x]);
     const uit = []; let pos = start, i = 0;
     while (i < gesorteerd.length) {
       let j = i; while (j + 1 < gesorteerd.length && w[gesorteerd[j + 1]] === w[gesorteerd[i]]) j++;
       const blok = gesorteerd.slice(i, j + 1);
-      if (blok.length === 1 || pos > 3) uit.push.apply(uit, blok);
+      if (blok.length === 1 || pos > 5) uit.push.apply(uit, blok);
       else { const sub = los(blok, pos, diepte + 1); if (sub === null) return null; uit.push.apply(uit, sub); }
       pos += blok.length; i = j + 1;
     }
@@ -2087,7 +2060,7 @@ function synchroniseerFinale(T, poule) {
   while (i < rows.length) {
     let j = i; while (j + 1 < rows.length && rows[j + 1].punten === rows[i].punten) j++;
     const blok = rows.slice(i, j + 1).map(r => r.id);
-    if (blok.length === 1 || pos > 3) volgorde.push.apply(volgorde, blok);
+    if (blok.length === 1 || pos > 5) volgorde.push.apply(volgorde, blok);
     else { const r = los(blok, pos, 0); if (r === null) { fin.plaatsen = fin.plaatsen.filter(x => bezocht[x.sleutel]); poule.pp = actiefPp; fin.voltooid = false; fin.volgorde = null; return; } volgorde.push.apply(volgorde, r); }
     pos += blok.length; i = j + 1;
   }
@@ -2158,11 +2131,11 @@ function finaleTussenstand(T, poule) {
     const w = ppWins(it.pp.stappen[0]); groep.forEach(id => { wins[id] = w[id]; });
     const g = groep.slice().sort((x, y) => w[y] - w[x]); if (!it.pp.voltooid) return g;
     const uit = []; let pos = start, i = 0;
-    while (i < g.length) { let j = i; while (j + 1 < g.length && w[g[j + 1]] === w[g[i]]) j++; const blok = g.slice(i, j + 1); if (blok.length === 1 || pos > 3) uit.push.apply(uit, blok); else uit.push.apply(uit, los(blok, pos, diepte + 1)); pos += blok.length; i = j + 1; }
+    while (i < g.length) { let j = i; while (j + 1 < g.length && w[g[j + 1]] === w[g[i]]) j++; const blok = g.slice(i, j + 1); if (blok.length === 1 || pos > 5) uit.push.apply(uit, blok); else uit.push.apply(uit, los(blok, pos, diepte + 1)); pos += blok.length; i = j + 1; }
     return uit;
   }
   const volgorde = []; let pos = 1, i = 0;
-  while (i < rows.length) { let j = i; while (j + 1 < rows.length && rows[j + 1].punten === rows[i].punten) j++; const blok = rows.slice(i, j + 1).map(r => r.id); if (blok.length === 1 || pos > 3) volgorde.push.apply(volgorde, blok); else volgorde.push.apply(volgorde, los(blok, pos, 0)); pos += blok.length; i = j + 1; }
+  while (i < rows.length) { let j = i; while (j + 1 < rows.length && rows[j + 1].punten === rows[i].punten) j++; const blok = rows.slice(i, j + 1).map(r => r.id); if (blok.length === 1 || pos > 5) volgorde.push.apply(volgorde, blok); else volgorde.push.apply(volgorde, los(blok, pos, 0)); pos += blok.length; i = j + 1; }
   return { volgorde, wins };
 }
 function pouleAfgerond(T, poule) {
@@ -2424,14 +2397,9 @@ function derdePunten(T, poule, id) {
 function derdeBronPoules(T, key, i) {
   const r = T.rondes[key];
   if (!r || !Array.isArray(r.poules)) return [];
-  const beheer = T.derdePaarIndeling && T.derdePaarIndeling[key];
-  const publiek = T.publiekeDerdePaarIndeling && T.publiekeDerdePaarIndeling[key];
-  // Een gepubliceerde indeling is een fallback voor oudere snapshots.
-  // Het actuele beheerobject blijft altijd de eerste bron.
-  const aangepast = Array.isArray(beheer) ? beheer : (Array.isArray(publiek) ? publiek : null);
-  const nummers = aangepast && Array.isArray(aangepast[i]) && aangepast[i].length === 2
-    ? aangepast[i] : [2 * i + 1, 2 * i + 2];
-  return nummers.map(n => r.poules.find(p => p.nr === Number(n))).filter(Boolean);
+  const aangepast = T.derdePaarIndeling && T.derdePaarIndeling[key];
+  const nummers = aangepast && Array.isArray(aangepast[i]) ? aangepast[i] : [2 * i + 1, 2 * i + 2];
+  return nummers.map(n => r.poules.find(p => p.nr === n)).filter(Boolean);
 }
 function derdePaarIndexVoorPoule(T, key, nr) {
   const r = T.rondes[key];
@@ -2476,7 +2444,12 @@ function derdeStatus(T, key, i) {
     po = { a, b, formaat: 'Best of 3', eersteBreak: eb, games: bouwPpGames([a, b], 'Best of 3', eb), winnaar: null };
     T.derden[key][i] = po;
   }
-  // Bewaar een eerder handmatig gekozen formaat, ook als er nog geen uitslag is.
+  // Bestaande nog ongespeelde standaard Best of 5 veilig omzetten naar Best of 3.
+  // Nooit een begonnen, afgeronde of handmatig anders ingestelde play-off wijzigen.
+  if (po.formaat === 'Best of 5' && po.games && po.games.length === 5 && !po.games.some(g => g.w) && !po.forfait && !po.winnaar) {
+    po.formaat = 'Best of 3';
+    po.games = bouwPpGames([a, b], 'Best of 3', po.eersteBreak);
+  }
   if (po.forfait && po.winnaar) return { status: 'beslist', winnaar: po.winnaar, a, b, playoff: po };
   const w = ppWins({ groep: [a, b], games: po.games }), doel = Math.floor(po.games.length / 2) + 1;
   if (w[a] >= doel) po.winnaar = a; else if (w[b] >= doel) po.winnaar = b; else po.winnaar = null;
@@ -2566,7 +2539,7 @@ function wisselDerdeStartteam(T, key, i) {
     return { ok:false, tekst:'Startteam wijzigen kan alleen voordat een uitslag is ingevoerd.' };
   const huidige = po.games[0].a;
   po.eersteBreak = huidige === po.a ? po.b : po.a;
-  po.games = bouwPpGames([po.a, po.b], po.formaat || 'Best of 3', po.eersteBreak);
+  po.games = bouwPpGames([po.a, po.b], po.formaat || 'Best of 5', po.eersteBreak);
   return { ok:true };
 }
 /* Als een derde-plaats-play-off beslist is, vervang de plaatshouder in de volgende ronde. */
@@ -3133,7 +3106,7 @@ function pasThemaToe(loc) {
 /* ---------- opslag ---------- */
 const LS_KEY = 'pooltoernooi.v1.actief', LS_HP = 'pooltoernooi.v1.herstelpunten';
 let saveTimer = null, fileTimer = null, laatsteHerstelpunt = 0;
-let onlineSaveTimer = null, onlineUnsub = null, onlineApplying = false, onlineSaving = false;
+let onlineSaveTimer = null, onlineUnsub = null, onlineApplying = false;
 let publiekeVerversingTimer = null, publiekeVerversingBezig = false, publiekeFirestoreUnsub = null;
 function laadOpgeslagen() {
   try {
@@ -3184,10 +3157,11 @@ function startOnlineSynchronisatie() {
     const remoteTime = Date.parse(remote.gewijzigd || '') || 0;
     const localTime = Date.parse(T.gewijzigd || '') || 0;
     // Never discard local edits that are still waiting to be uploaded.
-    if (onlineSaveTimer || onlineSaving) return;
+    if (onlineSaveTimer) return;
     // Equal timestamps can occur with imported snapshots. Avoid a pointless rerender.
     if (remoteTime < localTime) return;
-    if (remoteTime === localTime && JSON.stringify(remote) === JSON.stringify(T)) return;
+    if (remoteTime === localTime && JSON.stringify(remote.rondes) === JSON.stringify(T.rondes) &&
+        JSON.stringify(remote.derden) === JSON.stringify(T.derden)) return;
     onlineApplying = true;
     try {
       const tab = UI.tab, dag = UI.dag && { key: UI.dag.key, nr: UI.dag.nr };
@@ -3207,29 +3181,14 @@ function startOnlineSynchronisatie() {
 
 async function synchroniseerOnlineNu() {
   const o = window.POOL_ONLINE;
-  if (!onlineActief() || onlineSaving) return false;
-  onlineSaving = true;
+  if (!onlineActief()) return false;
   try {
-    // Publicatie is een projectie van de actuele beheerindeling, niet van
-    // oude standaardparen. Ook bij 'Nu online bewaren' zonder andere mutatie.
-    if (T.derdePaarIndeling && typeof T.derdePaarIndeling === 'object') {
-      T.publiekeDerdePaarIndeling = T.publiekeDerdePaarIndeling || {};
-      for (const [key, pairs] of Object.entries(T.derdePaarIndeling)) {
-        if (Array.isArray(pairs)) {
-          T.publiekeDerdePaarIndeling[key] = pairs.map(pair => Array.isArray(pair) ? pair.slice() : pair);
-        }
-      }
-    }
     await o.saveTournament(T, { status: 'actief', toegang: T.online.toegang || 'besloten' });
     T.laatsteOnline = new Date().toISOString();
     bewaarNu();
     startOnlineSynchronisatie();
     return true;
-  } catch (e) {
-    console.error('POOL: online bewaren mislukt', e);
-    toast('Online synchroniseren mislukt. De wijziging staat nog lokaal; controleer de verbinding en gebruik Nu online bewaren.', true);
-    return false;
-  } finally { onlineSaving = false; }
+  } catch (e) { return false; }
 }
 
 function planOnlineSynchronisatie() {
@@ -3631,10 +3590,6 @@ function volgendeStap() {
 }
 function ballenRij(poule) { return poule.spelers.map((id, i) => '<span class="row gap-s" style="gap:6px">' + ball(P.isPh(id) ? 0 : i + 1, P.isPh(id) ? 'ph' : '') + '<span>' + esc(spelerNaam(id)) + '</span></span>').join(''); }
 
-function mmDirectKnop(key,nr) {
-  if(UI.viewer || !P.rondeGeloot(T,key)) return '';
-  return '<button class="btn mm-launch noprint" data-act="match-mode-day" data-key="'+esc(key)+'" data-nr="'+nr+'">Wedstrijdmodus</button>';
-}
 function viewOverzicht() {
   const stap = volgendeStap(), dagen = alleDagen(), totaal = dagen.length;
   const klaar = dagen.filter(d => dagStatus(d.ronde,d.poule).code === 'klaar').length;
@@ -3659,7 +3614,7 @@ function viewOverzicht() {
     '<div class="admin-stages">'+rondeKaarten+'</div></div></section>'+
     (huidig ? '<section class="sect"><header><h3>Huidige speeldag</h3><span class="chip '+status.cls+'">'+esc(status.tekst)+'</span></header><div class="body stack"><h2>'+esc(P.datumLang(huidig.datum))+'</h2><div class="muted">'+esc(rondePoule(huidig.ronde,huidig.poule))+' · '+esc(locNaam(dagLocatie(huidig.ronde,huidig.poule)))+'</div>'+
     (rd?'<div class="row small">'+rd.schema.filter(g=>g.w).length+' van '+rd.schema.length+' wedstrijden gespeeld</div><div class="admin-progress"><i style="width:'+(rd.schema.length?Math.round(100*rd.schema.filter(g=>g.w).length/rd.schema.length):0)+'%"></i></div>':'')+
-    playoffAgendaHtml(huidig)+'<div class="row">'+actie+mmDirectKnop(huidig.ronde,huidig.poule)+'<button class="btn sec" data-act="tab" data-tab="dag">Alle speeldagen</button></div></div></section>' : '<section class="sect"><div class="body stack"><h3>Volgende stap</h3>'+actie+'</div></section>')+
+    playoffAgendaHtml(huidig)+'<div class="row">'+actie+'<button class="btn sec" data-act="tab" data-tab="dag">Alle speeldagen</button></div></div></section>' : '<section class="sect"><div class="body stack"><h3>Volgende stap</h3>'+actie+'</div></section>')+
     '<section class="sect"><header><h3>Komende speeldagen</h3><button class="btn sec sm" data-act="tab" data-tab="planning">Planning</button></header><div class="body daglist">'+(open.slice(0,5).map(d=>{const st=dagStatus(d.ronde,d.poule);return '<button class="dagrow" data-act="open-dag" data-key="'+esc(d.ronde)+'" data-nr="'+d.poule+'"><div class="dd">'+P.isoNaarDatum(d.datum).getDate()+'<small>'+esc(P.MAANDEN[P.isoNaarDatum(d.datum).getMonth()].slice(0,3))+'</small></div><div><b>'+esc(rondePoule(d.ronde,d.poule))+'</b><div class="muted small">'+esc(P.hoofd(P.dagNaam(d.datum)))+'</div></div><span class="chip '+st.cls+'">'+esc(st.kort)+'</span></button>';}).join('')||'<p class="muted">Geen komende speeldagen.</p>')+'</div></section></div>';
 }
 
@@ -3940,16 +3895,6 @@ function walkoverHerstelHtml() {
   });
   if (!items.length) return '';
   return '<div class="sect"><header><h3>Geregistreerde walk-overs</h3><span class="chip warn">Herstelbaar</span></header><div class="body stack"><p class="small">Een verkeerde verhindering? Maak de walk-over hier ongedaan. De playoff wordt opnieuw geopend.</p><div class="rows">' + items.map(x => '<div class="row between" style="padding:7px 0;border-bottom:1px solid var(--line)"><span>' + esc(x.tekst) + (x.datum ? ' <span class="tiny muted">· ' + esc(P.datumKort(x.datum.datum)) + '</span>' : '') + '</span><button class="btn sec sm" data-act="' + (x.soort === 'pp' ? 'pp-walkover-reset' : 'd-walkover-reset') + '" data-key="' + x.key + '"' + (x.soort === 'pp' ? ' data-nr="' + x.nr + '" data-stap="' + x.stap + '"' : ' data-i="' + x.i + '"') + '>Ongedaan maken</button></div>').join('') + '</div></div></div>';
-}
-function refereeName(key,nr){
-  const map=T.instellingen?.scheidsrechters||{}, k=key+':'+nr;
-  return String(Object.prototype.hasOwnProperty.call(map,k)?map[k]:(P.planDag(T,key,nr)?.scheidsrechter||'')).trim();
-}
-function refereeRoundHtml(key,edit=false){
-  if(!key)return '';
-  const days=P.planDagen(T,key).slice().sort((a,b)=>a.datum.localeCompare(b.datum)||a.poule-b.poule);
-  const rows=days.filter(d=>edit||refereeName(key,d.poule)).map(d=>'<div class="referee-row"><label class="f"><span>'+esc(P.datumLang(d.datum))+' · Poule '+d.poule+'</span>'+ (edit?'<input type="text" maxlength="250" data-chg="referee-name" data-key="'+esc(key)+'" data-nr="'+d.poule+'" value="'+esc(refereeName(key,d.poule))+'" placeholder="Naam of namen">':'<strong>'+esc(refereeName(key,d.poule))+'</strong>')+'</label></div>').join('');
-  return rows?'<div class="sect referee-round" style="margin-top:16px"><header><h3>Scheidsrechters – '+esc(P.planRonde(T,key).naam)+'</h3></header><div class="body stack">'+(edit?'<p class="muted small">Vul per speeldag een of meerdere namen in. Wijzigingen worden automatisch opgeslagen en online gesynchroniseerd indien ingeschakeld.</p>':'')+rows+'</div></div>':'';
 }
 function viewLoting() {
   if (!T.plan.rondes.length) return '<div class="sect"><div class="body"><div class="note warn">Voeg eerst minstens 4 spelers toe op het tabblad Spelers.</div></div></div>';
@@ -4330,7 +4275,7 @@ function ppKetenHtml(key, p, pp, o) {
     const stand = s.groep.slice().sort((a, b) => wins[b] - wins[a]).map(id => '<span class="row gap-s">' + esc(spelerNaam(id)) + ' <b>' + wins[id] + '</b></span>').join('<span class="muted">·</span>');
     const walkover = s.forfait ? '<div class="note good small"><b>Walk-over wegens verhindering:</b> ' + esc(spelerNaam(s.forfait.winnaar)) + ' gaat door; ' + esc(spelerNaam(s.forfait.afwezig)) + ' was verhinderd.</div>' : '';
     return '<div class="sect playoff-block public-match-card" id="' + ((si === pp.stappen.length - 1 && !o.afgesloten) ? 'ppblok' : 'ppblok' + (o.plek || '') + '_' + si) + '"><header><h3>' + (si === 0 ? (o.plek ? (o.extra ? 'Extra play-off om ' : 'Play-off om ') + plaatsTxt : (voorDerde ? derdeTitel : 'Play-off om de doorgaande plek' + (s.plekken > 1 ? 'en' : ''))) : 'Extra play-off' + (o.plek ? ' om ' + plaatsTxt : '')) + '</h3><span class="chip ' + (klaar ? 'ok' : 'warn') + '">' + (klaar ? 'Beslist' : (o.plek ? plaatsTxt + ' te bepalen' : plural(s.plekken, 'plek', 'plekken') + ' te winnen')) + '</span>' +
-      (UI.viewer ? '' : (!klaar && pp.k===3 && si===0 ? '<button class="btn sec sm noprint" data-act="pp-later" data-key="'+key+'" data-nr="'+p.nr+'">'+(p.ppLater?'↩ Play-off weer vandaag':'📅 Play-off later spelen')+'</button>' : '') + '<button class="btn sec sm noprint" data-act="' + (s.forfait ? 'pp-walkover-reset' : 'pp-reset') + '" data-key="' + key + '" data-nr="' + p.nr + '" data-stap="' + si + '"' + (vast && !s.forfait ? ' disabled' : '') + '>' + (s.forfait ? 'Walk-over ongedaan maken' : 'Opnieuw opzetten') + '</button><button class="btn danger sm noprint" data-act="pp-ongedaan" data-key="' + key + '" data-nr="' + p.nr + '">Play-off ongedaan maken</button>') + '</header><div class="body stack">' + walkover +
+      (UI.viewer ? '' : (!klaar && pp.k===3 && si===0 ? '<button class="btn sec sm noprint" data-act="pp-later" data-key="'+key+'" data-nr="'+p.nr+'">'+(p.ppLater?'↩ Play-off weer vandaag':'📅 Play-off later spelen')+'</button>' : '') + '<button class="btn sec sm noprint" data-act="' + (s.forfait ? 'pp-walkover-reset' : 'pp-reset') + '" data-key="' + key + '" data-nr="' + p.nr + '" data-stap="' + si + '"' + (vast && !s.forfait ? ' disabled' : '') + '>' + (s.forfait ? 'Walk-over ongedaan maken' : 'Opnieuw opzetten') + '</button><button class="btn danger sm noprint" data-act="pp-ongedaan" data-fin-index="' + (p.fin?p.fin.plaatsen.findIndex(x=>x.pp===pp):-1) + '" data-key="' + key + '" data-nr="' + p.nr + '">Play-off ongedaan maken</button>') + '</header><div class="body stack">' + walkover +
       '<div class="row" style="align-items:flex-end;gap:18px">' + fSel + bSel + '</div>' + (UI.viewer ? '' : '<div class="row small" style="gap:10px"><span class="muted">De speler links breekt.</span><button class="btn sec sm noprint" data-act="pp-loot-breaks" data-key="' + key + '" data-nr="' + p.nr + '" data-stap="' + si + '"' + (vast || gestart ? ' disabled' : '') + ' title="Verdeelt wie er breekt eerlijk over het hele blok">🎲 Loot wie breekt</button>' + (n === 2 ? '<button class="btn sec sm noprint" data-act="pp-walkover" data-key="' + key + '" data-nr="' + p.nr + '" data-stap="' + si + '"' + (vast || klaar ? ' disabled' : '') + '>Winst wegens verhindering</button>' : '') + '<span class="muted">Breaks: ' + Object.keys(P.telBreaks(s.games)).map(id => esc(spelerNaam(id)) + ' ' + P.telBreaks(s.games)[id]).join(' · ') + '</span></div>') + '<div class="games public-match-list">' + gameKopHtml() + rijen + '</div><div class="row small" style="gap:10px">' + stand + '</div></div></div>';
   }).join('');
 }
@@ -4440,7 +4385,7 @@ function derdeBlokOpgeslagenHtml(key,i,po) {
   const wins=P.ppWins({groep:[po.a,po.b],games:po.games});
   const doel=Math.floor(po.games.length/2)+1;
   const rijen=po.games.map(g=>gameRijHtml(g,()=>0,{act:'dwin',attrs:'data-key="'+key+'" data-i="'+i+'"',actief:!g.w && !vast && po.games.find(x=>!x.w)===g,locked:vast})).join('');
-  const fSel=UI.viewer?'<b>'+esc(po.formaat||'Best of 3')+'</b>':'<label class="f"><span>Format</span><select data-chg="d-formaat" data-key="'+key+'" data-i="'+i+'"'+(gestart||vast?' disabled':'')+'>'+P.ppFormaten(2).map(f=>'<option'+(f===(po.formaat||'Best of 3')?' selected':'')+'>'+esc(f)+'</option>').join('')+'</select></label>';
+  const fSel=UI.viewer?'<b>'+esc(po.formaat||'Best of 5')+'</b>':'<label class="f"><span>Format</span><select data-chg="d-formaat" data-key="'+key+'" data-i="'+i+'"'+(gestart||vast?' disabled':'')+'>'+P.ppFormaten(2).map(f=>'<option'+(f===(po.formaat||'Best of 5')?' selected':'')+'>'+esc(f)+'</option>').join('')+'</select></label>';
   const controls=UI.viewer||gestart||vast?'':'<div class="row admin-playoff-controls">'+fSel+'<button class="btn sec sm noprint" data-act="d-swap-start" data-key="'+key+'" data-i="'+i+'">⇄ Startteam wisselen</button></div>';
   return '<div class="sect playoff-block public-match-card"><header><h3>Play-off beste nummer 3</h3><span class="chip warn">Nog te spelen</span></header><div class="body stack">'+controls+'<div class="admin-playoff-stand"><table><thead><tr><th>Speler</th><th>Ptn</th><th>Status</th></tr></thead><tbody><tr><td><span class="admin-playoff-team">'+ball(1)+'<span>'+esc(spelerNaam(po.a))+'</span></span></td><td class="admin-playoff-wins">'+(wins[po.a]||0)+'</td><td class="admin-playoff-status">'+(po.winnaar===po.a?'Winnaar':po.winnaar?'–':'In strijd')+'</td></tr><tr><td><span class="admin-playoff-team">'+ball(2)+'<span>'+esc(spelerNaam(po.b))+'</span></span></td><td class="admin-playoff-wins">'+(wins[po.b]||0)+'</td><td class="admin-playoff-status">'+(po.winnaar===po.b?'Winnaar':po.winnaar?'–':'In strijd')+'</td></tr></tbody></table></div>'+'<div class="games">'+gameKopHtml()+rijen+'</div><div class="row small"><b>'+esc(spelerNaam(po.a))+' '+(wins[po.a]||0)+'</b><span>–</span><b>'+esc(spelerNaam(po.b))+' '+(wins[po.b]||0)+'</b></div></div></div>';
 }
@@ -4533,7 +4478,7 @@ function dagDetailHtml(key, nr) {
   const viewerRefresh = UI.viewer ? '<button class="btn accent viewer-refresh" data-act="viewer-refresh" aria-label="Vernieuwen" title="Haal de actuele stand op">↻</button>' : '';
   const beheerKnoppen = '<button class="btn sec sm" data-act="scorebord">Scorebord</button><button class="btn sec sm" data-act="scorebord-venster" title="Opent het scorebord in een eigen venster, bijvoorbeeld voor een tweede scherm of tv">Scorebord in eigen venster</button><button class="btn sec sm" data-act="print">Afdrukken</button>';
   const ondertitel = UI.viewer ? P.datumLang(d.datum) : P.datumLang(d.datum) + ' · ' + locNaam(dagLocatie(key, nr));
-  const navigatie = (!UI.viewer ? '<button class="btn mm-launch" data-act="match-mode">Wedstrijdmodus</button>' : '') + '<button class="btn sec sm" data-act="dag-nav" data-d="-1"' + (vorige ? '' : ' disabled') + '>← Vorige</button><button class="btn sec sm" data-act="dag-nav" data-d="1"' + (volgendeOpenbaar ? '' : ' disabled') + '>Volgende →</button>' + (UI.viewer ? viewerRefresh : '<span class="admin-desktop-only">' + beheerKnoppen + '</span>');
+  const navigatie = '<button class="btn sec sm" data-act="dag-nav" data-d="-1"' + (vorige ? '' : ' disabled') + '>← Vorige</button><button class="btn sec sm" data-act="dag-nav" data-d="1"' + (volgendeOpenbaar ? '' : ' disabled') + '>Volgende →</button>' + (UI.viewer ? viewerRefresh : '<span class="admin-desktop-only">' + beheerKnoppen + '</span>');
   const titelBlok = UI.viewer ? '<div class="stack"><div class="public-dag-datum">' + esc(P.datumLang(d.datum)) + '</div><div class="public-dag-ronde">' + esc(rondeNaam(key)) + ' · ' + esc(s.tekst) + '</div></div>' : '<div class="stack"><div class="row"><h2>' + esc(rondePoule(key, nr)) + '</h2><span class="chip ' + s.cls + '">' + esc(s.tekst) + '</span></div><div class="muted">' + esc(ondertitel) + '</div></div>';
   const kop = '<div class="sect admin-day-top ' + (UI.viewer ? 'public-dag-kop' : '') + '"><div class="body"><div class="row between">' + titelBlok +
     '<div class="row noprint' + (UI.viewer ? ' public-dag-controls' : '') + '">' + navigatie + '</div></div></div></div>';
@@ -4661,7 +4606,7 @@ function viewStanden() {
     const openKnop = '<button class="btn sec sm noprint" data-act="open-dag" data-key="' + key + '" data-nr="' + p.nr + '">Open</button>';
     return UI.viewer
       ? '<div class="sect viewer-standings-card"><header><h3 class="stand-dag-titel">' + esc(P.datumLang(d.datum)) + '</h3><div class="viewer-standings-actions">' + statusHtml + openKnop + '</div></header><div class="body">' + standHtml(key, p, true) + '</div></div>'
-      : '<div class="sect admin-stand-card"><header><h3 class="stand-dag-titel">' + esc(P.datumLang(d.datum)) + '</h3>' + statusHtml + openKnop + mmDirectKnop(key,p.nr) + '</header>' + (mobielWeergave() ? '<div class="admin-inline-playoffs">' + vorigePlayoffsHtml(key, p) + '</div>' : '') + '<div class="body">' + standHtml(key, p, true) + '</div></div>'; }).join('');
+      : '<div class="sect admin-stand-card"><header><h3 class="stand-dag-titel">' + esc(P.datumLang(d.datum)) + '</h3>' + statusHtml + openKnop + '</header>' + (mobielWeergave() ? '<div class="admin-inline-playoffs">' + vorigePlayoffsHtml(key, p) + '</div>' : '') + '<div class="body">' + standHtml(key, p, true) + '</div></div>'; }).join('');
   let extra = '';
   const kw = P.kwalificatie(T, key);
   if (!P.volgendeKey(T, key)) {
@@ -4781,7 +4726,6 @@ function onlineHtml() {
       '<label class="f"><span>Toegang van dit toernooi</span><select data-chg="online-toegang"><option value="besloten"' + (toegang === 'besloten' ? ' selected' : '') + '>Besloten – alleen bevoegde gebruikers</option><option value="openbaar"' + (toegang === 'openbaar' ? ' selected' : '') + '>Openbaar – iedereen mag bekijken</option></select></label>' +
       '<label class="row small"><input type="checkbox" data-chg="online-synchroniseren"' + (sync ? ' checked' : '') + '> Automatisch online synchroniseren</label>' +
       '<div class="row"><button class="btn" data-act="online-upload">Nu online bewaren</button><button class="btn sec" data-act="online-laden">Online laden</button><button class="btn sec" data-act="online-logout">Afmelden</button></div>' +
-      '<div class="note small"><b>Verschillende play-offtegenstanders op je apparaten?</b><p>Herstel alleen de wisselindeling uit een juiste JSON-back-up, zonder andere online uitslagen, spelers of toernooi-instellingen te vervangen.</p><button class="btn sec sm" data-act="online-herstel-derden">Herstel play-offwissel uit JSON</button></div>' +
       '<p class="small muted">Laatste online versie: ' + esc(tijdTekst(T.laatsteOnline)) + '.</p>' + publicBlock + (s.error ? '<div class="note bad small">' + esc(s.error) + '</div>' : '') + '</div></div>';
   }
   return '<div class="sect"><header><h3>Online versie</h3><span class="chip ' + (s.status === 'fout' ? 'bad' : '') + '">' + esc(s.status === 'initialiseren' ? 'Initialiseren…' : 'Niet aangemeld') + '</span></header><div class="body stack"><p class="small">Meld aan om dit toernooi centraal te bewaren en vanaf een andere computer te openen.</p><label class="f"><span>E-mailadres</span><input id="onlineEmail" type="email" autocomplete="username" placeholder="naam@voorbeeld.nl"></label><label class="f"><span>Wachtwoord</span><input id="onlinePassword" type="password" autocomplete="current-password"></label><button class="btn" data-act="online-login">Aanmelden</button>' + (s.error ? '<div class="note bad small">' + esc(s.error) + '</div>' : '') + '</div></div>';
@@ -4806,16 +4750,18 @@ function viewRegels() {
 /* ================================================================
    APP deel 4: render, acties, sneltoetsen, opstarten
    ================================================================ */
+function awardState(){const p=T.rondes?.FIN?.poules?.[0];if(!p||!P.pouleAfgerond(T,p))return null;const ids=P.eindvolgorde(T,p);const sig=JSON.stringify([T.id,ids,p.schema.map(g=>[g.w,g.t]),p.fin.plaatsen.map(x=>x.pp.stappen.map(st=>[st.games.map(g=>[g.w,g.t]),st.forfait||null]))]);return {p,ids,sig};}
+function awardControls(){if(UI.viewer)return '';const a=awardState();if(!a)return '';const c=T.prijsuitreiking;const n=c&&c.sig===a.sig?c.rank:0;const next=n===0?Math.min(5,a.ids.length):n-1;return '<section class="sect noprint"><header><h3>Prijsuitreiking</h3></header><div class="body stack"><p>'+ (n?'Nu in beeld: '+n+'e plaats':'Eindstand definitief')+'</p>'+ (next>0?'<button class="btn lg" data-act="award-next">'+(n===0?'Start prijsuitreiking – ':'Volgende – ')+(next===1?'Winnaar':next+'e plaats')+'</button>':'<p>Winnaar in beeld; daarna automatische terugblik.</p>')+(n?'<button class="btn sec" data-act="award-repeat">Herhaal huidige plaats</button> <button class="btn sec" data-act="award-stop">Stop / opnieuw beginnen</button>':'')+'</div></section>';}
 function view() {
   switch (UI.tab) {
     case 'spelers': return viewSpelers();
-    case 'loting': return viewLoting() + (!UI.viewer ? refereeRoundHtml(lotingKey(),true) : '');
-    case 'dag': return viewDag();
+    case 'loting': return viewLoting();
+    case 'dag': return (UI.dag?.key==='FIN'?awardControls():'') + viewDag();
     case 'standen': return viewStanden();
     case 'planning': return viewPlanning();
     case 'instellingen': return viewInstellingen();
     case 'regels': return viewRegels();
-    default: return viewOverzicht();
+    default: return awardControls()+viewOverzicht();
   }
 }
 
@@ -4832,43 +4778,6 @@ function fitViewerStandNames(){
  });
 }
 
-
-let mmBusy=false, mmTransition=null, mmTimer=null, mmSelected=null;
-function mmRows(){
- const rows=$$('#main .game');
- const valid=r=>{const b=$$('button.pl',r);return b.length===2&&b.every(x=>!x.disabled&&x.dataset.w&&!P.isPh(x.dataset.w))&&!r.classList.contains('skip')&&!r.querySelector('.win');};
- const active=rows.find(r=>r.classList.contains('actief')&&valid(r));
- if(!active)return [];
- const list=rows.slice(rows.indexOf(active)+1).filter(valid);
- return [active,...list];
-}
-function mmNames(r){return r?$$('button.pl',r).map(b=>b.querySelector('.nm').textContent):[];}
-function mmRender(){
- $('#match-mode')?.remove();
- if(!UI.matchMode||UI.viewer||!mobielWeergave()||UI.tab!=='dag'||!UI.dag)return;
- const rows=mmRows(), r=rows[0], names=mmNames(r), next=mmNames(rows[1]);
- const ov=document.createElement('section');ov.id='match-mode';ov.className='match-mode noprint';
- const head='<div class="mm-head"><b>Wedstrijdmodus</b><button class="btn sec sm" id="mm-exit">Standaard</button></div><h2>'+esc(rondePoule(UI.dag.key,UI.dag.nr))+'</h2>';
- const matchKey=r?JSON.stringify([T.id,UI.dag.key,UI.dag.nr,$$('button.pl',r).map(b=>({...b.dataset}))]):null;
- if(mmSelected&&mmSelected.key!==matchKey)mmSelected=null;
- const tr=mmTransition&&mmTransition.id===T.id&&mmTransition.day===UI.dag.key+':'+UI.dag.nr?mmTransition:null;
- const remain=tr?Math.max(0,Math.ceil((tr.end-Date.now())/1000)):0;
- if(tr&&remain){
-  const winnerPhase=false;
-  ov.innerHTML=head+(winnerPhase?'<div class="mm-winner">Winnaar<br>'+esc(tr.name)+'</div>':names.length?'<div class="mm-announcement"><div class="mm-announcement-title">Volgende wedstrijd</div><div class="mm-announcement-team">'+esc(names[0])+'</div><div class="mm-announcement-vs">VS</div><div class="mm-announcement-team">'+esc(names[1])+'</div><div class="mm-announcement-clock">Over '+remain+' seconden</div></div>':'<div class="mm-announcement"><div class="mm-announcement-title">Geen volgende wedstrijd beschikbaar</div></div>');
- }
- else {ov.innerHTML=head+(r?'<div class="muted">'+esc(r.closest('.playoff-block')?.querySelector('h3')?.textContent||'Actieve wedstrijd')+' · '+esc($('button.pl',r).dataset.g)+'</div><p>'+ (mmSelected?'Tik nogmaals op het groene veld om te bevestigen':'Tik op de winnaar')+'</p>'+names.map((n,i)=>'<button class="mm-team'+(mmSelected?.index===i?' mm-selected':'')+'" aria-pressed="'+(mmSelected?.index===i)+'" data-mm="'+i+'" '+(mmBusy?'disabled':'')+'>'+esc(n)+'<small>'+(mmSelected?.index===i?'Tik opnieuw om te bevestigen':i?'Tegenstander':'Breekt')+'</small></button>').join('<b class="muted">VS</b>'):'<div class="note">Geen actieve wedstrijd beschikbaar. Controleer de speeldag of play-off in de standaardweergave.</div>')+'<div class="mm-next"><div class="muted small">VOLGENDE WEDSTRIJD</div><b>'+(next.length?next.map(esc).join(' – '):'Nog niet bekend')+'</b></div><button class="btn sec" id="mm-undo">Herstel vorige wedstrijd</button>';}
- document.body.appendChild(ov);
- $('#mm-exit',ov).onclick=()=>{UI.matchMode=false;mmSelected=null;mmTransition=null;clearInterval(mmTimer);mmRender();};
- $$('#match-mode [data-mm]').forEach(b=>b.onclick=async()=>{
- if(mmBusy)return;const index=+b.dataset.mm;
- if(!mmSelected||mmSelected.key!==matchKey||mmSelected.index!==index){mmSelected={key:matchKey,index};mmRender();return;}
- mmSelected=null;const source=$$('button.pl',r)[+b.dataset.mm], data={...source.dataset}, before=T.gewijzigd, id=T.id, day=UI.dag.key+':'+UI.dag.nr;
- mmBusy=true;mmRender();try{await ACT[data.act]({dataset:data});if(T.id===id&&T.gewijzigd!==before&&UI.matchMode){mmTransition={id,day,name:P.naamVan(T,data.w),end:Date.now()+11000};clearInterval(mmTimer);mmTimer=setInterval(()=>{if(!mmTransition||Date.now()>=mmTransition.end){mmTransition=null;clearInterval(mmTimer);}mmRender();},250);}}finally{mmBusy=false;mmRender();}
- });
- const undo=$('#mm-undo',ov);if(undo)undo.onclick=async()=>{if(mmBusy)return;mmSelected=null;mmBusy=true;try{await herstelVorige(UI.dag.key,UI.dag.nr);}finally{mmBusy=false;mmRender();}};
-}
-
 function render() {
   actualiseerFasen();
   const app = $('#app'); if (!app) return;
@@ -4877,7 +4786,6 @@ function render() {
   document.body.classList.toggle('public-mode', !!UI.viewer);
   app.innerHTML = heroHtml() + navHtml() + (UI.tab==='instellingen'&&!UI.viewer?'<div class="wrap" style="padding-top:12px"><button class="btn sec sm" data-act="admin-back">← Terug naar beheer</button></div>':'') + '<main class="wrap" id="main">' + view() + '</main>' + (UI.scorebord ? scorebordHtml() : '') + (!UI.viewer ? '<nav class="admin-bottom-nav noprint" aria-label="Mobiele appnavigatie"><button data-act="tab" data-tab="overzicht"'+(UI.tab==='overzicht'?' aria-current="page"':'')+'><span class="app-nav-ico">⌂</span>Overzicht</button><button data-act="tab" data-tab="dag"'+(UI.tab==='dag'?' aria-current="page"':'')+'><span class="app-nav-ico">▦</span>Speeldagen</button><button data-act="tab" data-tab="spelers"'+(UI.tab==='spelers'?' aria-current="page"':'')+'><span class="app-nav-ico">♟</span>Spelers</button><button data-act="admin-menu"><span class="app-nav-ico">☰</span>Meer</button></nav>' : '');
   window.scrollTo(0, UI.resetScroll ? 0 : y); UI.resetScroll = false;
-  mmRender();
   updateViewerCountdown();
   /* Standnamen mogen op meerdere regels, niet kleiner worden gemaakt. */
   ververscScorebordVenster();
@@ -5125,7 +5033,7 @@ async function kiesSpeler(id) {
 /* ---------- acties ---------- */
 
 /* Beheercentrum en wizard. Toernooien worden per id apart bewaard. */
-const ADMIN_FAQ = [{"title": "Nieuw toernooi en beheer", "items": [["Hoe maak ik een nieuw toernooi?", "Open ☰ → Nieuw toernooi. Doorloop de zes stappen: basisgegevens, deelnemers, speelopzet, planning, uiterlijk en controleren. Klik op Toernooi aanmaken. Daarna vul je eventueel ontbrekende namen aan en voer je de loting uit."], ["Hoe start ik het toernooi?", "Na het aanmaken is er geen aparte startknop nodig. Vul minstens vier deelnemers in, open Loting en kies een lotingsmethode. Daarna kun je via Speeldagen de uitslagen registreren."], ["Kan ik een tweede toernooi voorbereiden?", "Ja. Gebruik ☰ → Nieuw toernooi. Het vorige toernooi wordt afzonderlijk bewaard. Met ☰ → Alle toernooien wissel je tussen toernooien of maak je een kopie."], ["Hoe wissel ik tussen toernooien?", "Open ☰ → Alle toernooien en kies Openen bij het gewenste toernooi. Controleer bovenaan de toernooinaam voordat je uitslagen invoert."], ["Hoe dupliceer ik een toernooi?", "Open ☰ → Alle toernooien en klik Dupliceren. De kopie krijgt een eigen toernooi-ID en staat aanvankelijk op besloten."], ["Kan ik een andere starttijd instellen?", "In de wizard kun je een gewenste starttijd vastleggen. Let op: de publieke aftelklok gebruikt in deze versie nog 14:00 voor reguliere wedstrijden en 13:00 voor play-offs."]]}, {"title": "Deelnemers en reserves", "items": [["Hoe voeg ik spelers of koppels toe?", "Ga naar Spelers, typ een naam en kies Toevoegen. Voor koppels voer je de volledige teamnaam als één deelnemer in."], ["Hoe voer ik veel namen tegelijk in?", "Ga naar Spelers → Namen plakken. Gebruik één naam per regel. Optioneel kun je na een puntkomma of tab een voorkeursdag en verhinderdatum invullen."], ["Hoe maak ik iemand reserve?", "Vink vóór de eerste loting Reserve aan bij de deelnemer. Na de eerste loting worden nieuw toegevoegde deelnemers automatisch reserve."], ["Hoe breng ik een reserve in?", "Open Loting, kies de gelote ronde en klik Speler vervangen. Klik vervolgens op de uitvallende deelnemer in de poulekaart. Kies de reserve in de keuzelijst en bevestig Vervangen. Dit kan alleen zolang in die poule nog geen uitslag is ingevoerd."], ["Hoe wissel ik spelers uit twee poules?", "Ga naar Loting en kies de juiste ronde. Klik Wissel spelers, selecteer een deelnemer in de eerste poule en daarna een deelnemer in de tweede poule. Je kunt ook twee posities binnen dezelfde poule omwisselen. In de halve finale mag alleen de plaatshouder van een echte play-off om beste nummer 3 worden gewisseld. Een uitgestelde play-off om derde te worden binnen een oorspronkelijke poule is niet wisselbaar. De wedstrijdschema’s worden opnieuw opgebouwd; er mogen nog geen uitslagen in de betrokken poules staan."], ["Hoe laat ik een uitgeschakelde speler uit ronde 1 opnieuw instromen in ronde 2?", "Open Loting → Speler vervangen en selecteer de uitvaller. De app toont een voorstel uit hetzelfde oorspronkelijke weekend en alternatieven, waaronder beschikbare nummers 3 of deelnemers uit de oorspronkelijke poule. Vervangen kan niet als de betreffende poule al scores heeft."], ["Kan ik een naam na de loting corrigeren?", "Ja. Pas de naam aan op het tabblad Spelers. De bestaande deelnemer-ID blijft behouden."], ["Waarom kan ik een speler niet wisselen?", "Wisselen wordt geblokkeerd zodra een betrokken poule een score heeft. In de halve finale kun je een plaatshouder van de play-off om beste nummer 3 binnen of tussen poules wisselen. Een plaatshouder voor een later te spelen play-off om derde te worden binnen een oorspronkelijke poule blijft geblokkeerd. De koppeling met de beste-derde-play-off blijft behouden. Een plaatshouder vervangen door een reserve kan niet."]]}, {"title": "Loting en indeling", "items": [["Hoe doe ik een automatische loting?", "Open Loting, selecteer de ronde en klik Start de loting. De app houdt zo veel mogelijk rekening met dagvoorkeuren en verhinderdatums."], ["Hoe loot ik handmatig?", "Kies Loting → Handmatig loten. Selecteer per positie een speler. Met Rest willekeurig aanvullen kun je open plekken automatisch vullen. Klik daarna Bevestig loting."], ["Hoe deel ik in lijstvolgorde in?", "Kies Loting → Indelen in lijstvolgorde. Poule 1 krijgt de eerste namen uit de deelnemerslijst, poule 2 de volgende, enzovoort. Ook bij Namen plakken kun je deze optie kiezen."], ["Kan ik opnieuw loten?", "Ja, zolang er in de ronde nog geen uitslagen zijn. Kies Loting → Opnieuw loten en bevestig. Let op: ook al gelote latere rondes worden dan teruggezet."], ["Wat als dagvoorkeuren niet haalbaar zijn?", "De app meldt welke dag te veel voorkeuren heeft. Je kunt voorkeuren aanpassen of via Toch loten doorgaan; niet alle voorkeuren worden dan gevolgd."], ["Kan ik een volgende ronde loten voordat alle play-offs klaar zijn?", "Ja, zodra alle reguliere poulewedstrijden van de vorige ronde zijn ingevuld. Openstaande play-offplaatsen worden als tijdelijke A / B-plaats ingeloot. De winnaar neemt die plek later automatisch over."], ["Hoe druk ik de loting af?", "Open de gelote ronde op Loting en klik Afdrukken. Je kunt in de browser afdrukken of opslaan als PDF."], ["Hoe wijzig ik de grote tekst op de flyer?", "Open Instellingen → Toernooi en wijzig Tekst op flyers (grote titel). Bijvoorbeeld SINGLE TOERNOOI of DOUBLE TOERNOOI. De tekst geldt voor alle flyers van het gekozen toernooi."]]}, {"title": "Speeldagen en uitslagen", "items": [["Hoe voer ik een uitslag in?", "Open Speeldagen en kies de poule. Tik op de naam van de winnaar. De stand wordt direct bijgewerkt. De speler links breekt."], ["Hoe wis ik een foutieve uitslag?", "Tik bij een nog open speeldag opnieuw op de geselecteerde winnaar om die uitslag te wissen. Of gebruik Herstel vorige wedstrijd. Op een toetsenbord werken ook 1 / pijl links, 2 / pijl rechts en Backspace."], ["Waarom kan ik een afgeronde dag niet wijzigen?", "Een afgeronde speeldag wordt automatisch vergrendeld. Klik Ontgrendelen om een correctie mogelijk te maken. Vergrendel daarna opnieuw."], ["Waarom kan ik een latere speeldag niet invoeren?", "Standaard moeten eerdere speeldagen eerst afgerond zijn. Bij Instellingen → Toernooi kun je Speeldagen op volgorde afwerken uitschakelen, bijvoorbeeld als een dag uitvalt."], ["Kan ik een speeldag verplaatsen?", "Ga naar Planning en wijzig de datum van de betreffende speeldag. Zodra in die poule uitslagen zijn ingevoerd, is het datumveld vergrendeld."], ["Hoe wijzig ik de pauze?", "Ga naar Instellingen → Toernooi → Pauze in de speeldag. Kies halverwege, geen pauze of na een bepaald wedstrijdnummer."], ["Hoe toon ik een scorebord op tv?", "Open een speeldag en klik Scorebord in eigen venster. Dat venster kan op een tweede scherm of tv worden getoond."], ["Hoe maak ik een verslag van een speeldag?", "Na de reguliere wedstrijden verschijnt het automatisch samengestelde verslag onder de speeldag. Kies Andere invalshoek voor een andere variant, pas tekst aan en klik Kopieer verslag."]]}, {"title": "Standen, play-offs en doorgaan", "items": [["Hoe worden punten geteld?", "Een gewonnen wedstrijd levert één punt op. Er is geen remise. Iedereen speelt in de reguliere poule twee keer tegen iedere tegenstander; de break wisselt bij de return."], ["Wie gaat door naar de volgende ronde?", "Normaal de beste twee van elke poule. Afhankelijk van de ingestelde opzet gaat ook de beste nummer 3 per weekend door."], ["Wat gebeurt er bij een gelijke stand?", "Als een gelijke stand de doorgangsgrens raakt, maakt de app een play-off aan. Bij twee spelers is Best of 3 standaard; je kunt Best of 1, 3, 5 of 7 kiezen; bij meer spelers een competitievariant. Bij opnieuw gelijk volgt zo nodig een extra play-off."], ["Hoe wordt de beste nummer 3 bepaald?", "De nummers 3 van twee poules in hetzelfde weekend worden op winstpercentage vergeleken. Bij gelijk volgt een onderlinge play-off, standaard Best of 3."], ["Hoe bepaal ik wie breekt in een play-off?", "Gebruik de knop 🎲 Loot wie breekt in het play-offblok voordat uitslagen zijn ingevoerd. De app verdeelt de breaks zo eerlijk mogelijk."], ["Wat als een speler niet kan deelnemen aan een play-off?", "Gebruik Winst wegens verhindering in de play-off. Daarmee krijgt de tegenstander een walk-over. Een foutieve walk-over kun je op Loting bij Geregistreerde walk-overs ongedaan maken."], ["Hoe wijzig ik een play-offvorm?", "Selecteer in het play-offblok bij Formaat de gewenste variant, vóórdat er uitslagen zijn ingevoerd. Als er al scores staan, moet de play-off eerst opnieuw worden opgezet."], ["Hoe wordt de kampioen bepaald?", "In de finale bepaalt de eindvolgorde de kampioen en de plaatsen 2 en 3. Gelijke standen die deze plaatsen raken, worden via play-offs beslist."]]}, {"title": "Break & Run en statistieken", "items": [["Hoe zet ik Break & Run aan?", "Ga naar Instellingen → Toernooi en vink Break & Run bijhouden aan."], ["Hoe registreer ik een Break & Run?", "Open de speeldag en klap 🎱 Break & Run registreren uit. Selecteer de wedstrijd en gebruik + of − bij de juiste deelnemer. De ranking wordt toernooibreed bijgehouden."], ["Hoe corrigeer ik een Break & Run?", "Selecteer dezelfde wedstrijd in het uitklapblok en gebruik de minknop om de registratie te verminderen of te verwijderen."], ["Waar zien toeschouwers de Break & Runs?", "Als de optie is ingeschakeld, verschijnt een samenvatting als voetnoot bij de speeldag. In het beheerdersblok staat de individuele ranking."]]}, {"title": "Toeschouwers en online", "items": [["Hoe maak ik het toernooi openbaar?", "Ga naar ☰ → Instellingen → Opslag en back-up → Online versie. Meld je aan en kies bij Toegang van dit toernooi Openbaar – iedereen mag bekijken."], ["Hoe deel ik de toeschouwerslink?", "Iedere editie heeft een eigen POOL LIVE-link met de unieke toernooi-ID. Je vindt de standaardlink en eventueel een eigen TinyURL via Instellingen → Toernooi. Bij Online versie kun je voor openbare toernooien de kijklink kopiëren en delen."], ["Moeten toeschouwers inloggen?", "Nee. Een openbaar toernooi is via de publieke kijklink zonder beheerdersaccount te bekijken."], ["Hoe ververs ik de stand voor toeschouwers?", "De publieke versie synchroniseert online en heeft daarnaast een knop ↻ Vernieuwen. Controleer bij problemen of het juiste toernooi openbaar staat en online is opgeslagen."], ["Kunnen twee beheerders tegelijk werken?", "Met online synchronisatie kunnen bevoegde beheerders hetzelfde toernooi openen. Voorkom dat twee beheerders tegelijkertijd dezelfde uitslag aanpassen."]]}, {"title": "Opslag, herstel en problemen", "items": [["Waar wordt de voortgang bewaard?", "De app bewaart automatisch in de huidige browser en kan online synchroniseren. Maak daarnaast geregeld een back-up via Bewaar als bestand."], ["Hoe maak ik een back-up?", "Ga naar Overzicht → Voortgang veilig stellen → Bewaar als bestand, of naar Instellingen → Opslag en back-up."], ["Hoe herstel ik een eerdere versie?", "Ga naar Instellingen → Opslag en back-up → Herstelpunten. Kies het gewenste herstelpunt en klik Terugzetten. Controleer vooraf wat je daarmee overschrijft."], ["Kan ik automatisch in een lokaal bestand bewaren?", "Ja, op ondersteunde versies van Chrome en Edge via Instellingen → Opslag en back-up → Koppel een bestand. Na heropenen kan opnieuw toestemming nodig zijn."], ["Hoe laad ik een opgeslagen bestand?", "Gebruik Open bestand… bij Overzicht of Opslag en back-up en selecteer het eerder opgeslagen JSON-bestand."], ["Wat als de verkeerde loting is uitgevoerd?", "Als er nog geen uitslagen zijn, gebruik Opnieuw loten. Zijn er al uitslagen, controleer dan eerst de beschikbare herstelpunten; voorkom verlies van gespeelde resultaten."], ["Waarom verschijnt een uitslag niet online?", "Controleer de online aanmelding, Automatisch online synchroniseren en de actieve toernooinaam. Gebruik zo nodig Nu online bewaren en ververs de publieke pagina."], ["Hoe test ik het toernooi zonder echte uitslagen?", "Schakel bij Instellingen → Toernooi de Testmodus in. Bij speeldagen verschijnen testhulpen voor willekeurige uitslagen en gelijke standen. Gebruik dit niet tijdens een echt toernooi."], ["Waar vind ik recente wijzigingen in de app?", "Open ☰ → Changelog."]]}];
+const ADMIN_FAQ = [{"title": "Nieuw toernooi en beheer", "items": [["Hoe maak ik een nieuw toernooi?", "Open ☰ → Nieuw toernooi. Doorloop de zes stappen: basisgegevens, deelnemers, speelopzet, planning, uiterlijk en controleren. Klik op Toernooi aanmaken. Daarna vul je eventueel ontbrekende namen aan en voer je de loting uit."], ["Hoe start ik het toernooi?", "Na het aanmaken is er geen aparte startknop nodig. Vul minstens vier deelnemers in, open Loting en kies een lotingsmethode. Daarna kun je via Speeldagen de uitslagen registreren."], ["Kan ik een tweede toernooi voorbereiden?", "Ja. Gebruik ☰ → Nieuw toernooi. Het vorige toernooi wordt afzonderlijk bewaard. Met ☰ → Alle toernooien wissel je tussen toernooien of maak je een kopie."], ["Hoe wissel ik tussen toernooien?", "Open ☰ → Alle toernooien en kies Openen bij het gewenste toernooi. Controleer bovenaan de toernooinaam voordat je uitslagen invoert."], ["Hoe dupliceer ik een toernooi?", "Open ☰ → Alle toernooien en klik Dupliceren. De kopie krijgt een eigen toernooi-ID en staat aanvankelijk op besloten."], ["Kan ik een andere starttijd instellen?", "In de wizard kun je een gewenste starttijd vastleggen. Let op: de publieke aftelklok gebruikt in deze versie nog 14:00 voor reguliere wedstrijden en 13:00 voor play-offs."]]}, {"title": "Deelnemers en reserves", "items": [["Hoe voeg ik spelers of koppels toe?", "Ga naar Spelers, typ een naam en kies Toevoegen. Voor koppels voer je de volledige teamnaam als één deelnemer in."], ["Hoe voer ik veel namen tegelijk in?", "Ga naar Spelers → Namen plakken. Gebruik één naam per regel. Optioneel kun je na een puntkomma of tab een voorkeursdag en verhinderdatum invullen."], ["Hoe maak ik iemand reserve?", "Vink vóór de eerste loting Reserve aan bij de deelnemer. Na de eerste loting worden nieuw toegevoegde deelnemers automatisch reserve."], ["Hoe breng ik een reserve in?", "Open Loting, kies de gelote ronde en klik Speler vervangen. Klik vervolgens op de uitvallende deelnemer in de poulekaart. Kies de reserve in de keuzelijst en bevestig Vervangen. Dit kan alleen zolang in die poule nog geen uitslag is ingevoerd."], ["Hoe wissel ik spelers uit twee poules?", "Ga naar Loting en kies de juiste ronde. Klik Wissel spelers, selecteer een deelnemer in de eerste poule en daarna een deelnemer in de tweede poule. Je kunt ook twee posities binnen dezelfde poule omwisselen. In de halve finale mag alleen de plaatshouder van een echte play-off om beste nummer 3 worden gewisseld. Een uitgestelde play-off om derde te worden binnen een oorspronkelijke poule is niet wisselbaar. De wedstrijdschema’s worden opnieuw opgebouwd; er mogen nog geen uitslagen in de betrokken poules staan."], ["Hoe laat ik een uitgeschakelde speler uit ronde 1 opnieuw instromen in ronde 2?", "Open Loting → Speler vervangen en selecteer de uitvaller. De app toont een voorstel uit hetzelfde oorspronkelijke weekend en alternatieven, waaronder beschikbare nummers 3 of deelnemers uit de oorspronkelijke poule. Vervangen kan niet als de betreffende poule al scores heeft."], ["Kan ik een naam na de loting corrigeren?", "Ja. Pas de naam aan op het tabblad Spelers. De bestaande deelnemer-ID blijft behouden."], ["Waarom kan ik een speler niet wisselen?", "Wisselen wordt geblokkeerd zodra een betrokken poule een score heeft. In de halve finale kun je een plaatshouder van de play-off om beste nummer 3 binnen of tussen poules wisselen. Een plaatshouder voor een later te spelen play-off om derde te worden binnen een oorspronkelijke poule blijft geblokkeerd. De koppeling met de beste-derde-play-off blijft behouden. Een plaatshouder vervangen door een reserve kan niet."]]}, {"title": "Loting en indeling", "items": [["Hoe doe ik een automatische loting?", "Open Loting, selecteer de ronde en klik Start de loting. De app houdt zo veel mogelijk rekening met dagvoorkeuren en verhinderdatums."], ["Hoe loot ik handmatig?", "Kies Loting → Handmatig loten. Selecteer per positie een speler. Met Rest willekeurig aanvullen kun je open plekken automatisch vullen. Klik daarna Bevestig loting."], ["Hoe deel ik in lijstvolgorde in?", "Kies Loting → Indelen in lijstvolgorde. Poule 1 krijgt de eerste namen uit de deelnemerslijst, poule 2 de volgende, enzovoort. Ook bij Namen plakken kun je deze optie kiezen."], ["Kan ik opnieuw loten?", "Ja, zolang er in de ronde nog geen uitslagen zijn. Kies Loting → Opnieuw loten en bevestig. Let op: ook al gelote latere rondes worden dan teruggezet."], ["Wat als dagvoorkeuren niet haalbaar zijn?", "De app meldt welke dag te veel voorkeuren heeft. Je kunt voorkeuren aanpassen of via Toch loten doorgaan; niet alle voorkeuren worden dan gevolgd."], ["Kan ik een volgende ronde loten voordat alle play-offs klaar zijn?", "Ja, zodra alle reguliere poulewedstrijden van de vorige ronde zijn ingevuld. Openstaande play-offplaatsen worden als tijdelijke A / B-plaats ingeloot. De winnaar neemt die plek later automatisch over."], ["Hoe druk ik de loting af?", "Open de gelote ronde op Loting en klik Afdrukken. Je kunt in de browser afdrukken of opslaan als PDF."], ["Hoe wijzig ik de grote tekst op de flyer?", "Open Instellingen → Toernooi en wijzig Tekst op flyers (grote titel). Bijvoorbeeld SINGLE TOERNOOI of DOUBLE TOERNOOI. De tekst geldt voor alle flyers van het gekozen toernooi."]]}, {"title": "Speeldagen en uitslagen", "items": [["Hoe voer ik een uitslag in?", "Open Speeldagen en kies de poule. Tik op de naam van de winnaar. De stand wordt direct bijgewerkt. De speler links breekt."], ["Hoe wis ik een foutieve uitslag?", "Tik bij een nog open speeldag opnieuw op de geselecteerde winnaar om die uitslag te wissen. Of gebruik Herstel vorige wedstrijd. Op een toetsenbord werken ook 1 / pijl links, 2 / pijl rechts en Backspace."], ["Waarom kan ik een afgeronde dag niet wijzigen?", "Een afgeronde speeldag wordt automatisch vergrendeld. Klik Ontgrendelen om een correctie mogelijk te maken. Vergrendel daarna opnieuw."], ["Waarom kan ik een latere speeldag niet invoeren?", "Standaard moeten eerdere speeldagen eerst afgerond zijn. Bij Instellingen → Toernooi kun je Speeldagen op volgorde afwerken uitschakelen, bijvoorbeeld als een dag uitvalt."], ["Kan ik een speeldag verplaatsen?", "Ga naar Planning en wijzig de datum van de betreffende speeldag. Zodra in die poule uitslagen zijn ingevoerd, is het datumveld vergrendeld."], ["Hoe wijzig ik de pauze?", "Ga naar Instellingen → Toernooi → Pauze in de speeldag. Kies halverwege, geen pauze of na een bepaald wedstrijdnummer."], ["Hoe toon ik een scorebord op tv?", "Open een speeldag en klik Scorebord in eigen venster. Dat venster kan op een tweede scherm of tv worden getoond."], ["Hoe maak ik een verslag van een speeldag?", "Na de reguliere wedstrijden verschijnt het automatisch samengestelde verslag onder de speeldag. Kies Andere invalshoek voor een andere variant, pas tekst aan en klik Kopieer verslag."]]}, {"title": "Standen, play-offs en doorgaan", "items": [["Hoe worden punten geteld?", "Een gewonnen wedstrijd levert één punt op. Er is geen remise. Iedereen speelt in de reguliere poule twee keer tegen iedere tegenstander; de break wisselt bij de return."], ["Wie gaat door naar de volgende ronde?", "Normaal de beste twee van elke poule. Afhankelijk van de ingestelde opzet gaat ook de beste nummer 3 per weekend door."], ["Wat gebeurt er bij een gelijke stand?", "Als een gelijke stand de doorgangsgrens raakt, maakt de app een play-off aan. Bij twee spelers kun je Best of 1, 3 of 5 kiezen; bij meer spelers een competitievariant. Bij opnieuw gelijk volgt zo nodig een extra play-off."], ["Hoe wordt de beste nummer 3 bepaald?", "De nummers 3 van twee poules in hetzelfde weekend worden op winstpercentage vergeleken. Bij gelijk volgt een onderlinge play-off, standaard Best of 3."], ["Hoe bepaal ik wie breekt in een play-off?", "Gebruik de knop 🎲 Loot wie breekt in het play-offblok voordat uitslagen zijn ingevoerd. De app verdeelt de breaks zo eerlijk mogelijk."], ["Wat als een speler niet kan deelnemen aan een play-off?", "Gebruik Winst wegens verhindering in de play-off. Daarmee krijgt de tegenstander een walk-over. Een foutieve walk-over kun je op Loting bij Geregistreerde walk-overs ongedaan maken."], ["Hoe wijzig ik een play-offvorm?", "Selecteer in het play-offblok bij Formaat de gewenste variant, vóórdat er uitslagen zijn ingevoerd. Als er al scores staan, moet de play-off eerst opnieuw worden opgezet."], ["Hoe wordt de kampioen bepaald?", "In de finale bepaalt de eindvolgorde de kampioen en de plaatsen 2 en 3. Gelijke standen die deze plaatsen raken, worden via play-offs beslist."]]}, {"title": "Break & Run en statistieken", "items": [["Hoe zet ik Break & Run aan?", "Ga naar Instellingen → Toernooi en vink Break & Run bijhouden aan."], ["Hoe registreer ik een Break & Run?", "Open de speeldag en klap 🎱 Break & Run registreren uit. Selecteer de wedstrijd en gebruik + of − bij de juiste deelnemer. De ranking wordt toernooibreed bijgehouden."], ["Hoe corrigeer ik een Break & Run?", "Selecteer dezelfde wedstrijd in het uitklapblok en gebruik de minknop om de registratie te verminderen of te verwijderen."], ["Waar zien toeschouwers de Break & Runs?", "Als de optie is ingeschakeld, verschijnt een samenvatting als voetnoot bij de speeldag. In het beheerdersblok staat de individuele ranking."]]}, {"title": "Toeschouwers en online", "items": [["Hoe maak ik het toernooi openbaar?", "Ga naar ☰ → Instellingen → Opslag en back-up → Online versie. Meld je aan en kies bij Toegang van dit toernooi Openbaar – iedereen mag bekijken."], ["Hoe deel ik de toeschouwerslink?", "Iedere editie heeft een eigen POOL LIVE-link met de unieke toernooi-ID. Je vindt de standaardlink en eventueel een eigen TinyURL via Instellingen → Toernooi. Bij Online versie kun je voor openbare toernooien de kijklink kopiëren en delen."], ["Moeten toeschouwers inloggen?", "Nee. Een openbaar toernooi is via de publieke kijklink zonder beheerdersaccount te bekijken."], ["Hoe ververs ik de stand voor toeschouwers?", "De publieke versie synchroniseert online en heeft daarnaast een knop ↻ Vernieuwen. Controleer bij problemen of het juiste toernooi openbaar staat en online is opgeslagen."], ["Kunnen twee beheerders tegelijk werken?", "Met online synchronisatie kunnen bevoegde beheerders hetzelfde toernooi openen. Voorkom dat twee beheerders tegelijkertijd dezelfde uitslag aanpassen."]]}, {"title": "Opslag, herstel en problemen", "items": [["Waar wordt de voortgang bewaard?", "De app bewaart automatisch in de huidige browser en kan online synchroniseren. Maak daarnaast geregeld een back-up via Bewaar als bestand."], ["Hoe maak ik een back-up?", "Ga naar Overzicht → Voortgang veilig stellen → Bewaar als bestand, of naar Instellingen → Opslag en back-up."], ["Hoe herstel ik een eerdere versie?", "Ga naar Instellingen → Opslag en back-up → Herstelpunten. Kies het gewenste herstelpunt en klik Terugzetten. Controleer vooraf wat je daarmee overschrijft."], ["Kan ik automatisch in een lokaal bestand bewaren?", "Ja, op ondersteunde versies van Chrome en Edge via Instellingen → Opslag en back-up → Koppel een bestand. Na heropenen kan opnieuw toestemming nodig zijn."], ["Hoe laad ik een opgeslagen bestand?", "Gebruik Open bestand… bij Overzicht of Opslag en back-up en selecteer het eerder opgeslagen JSON-bestand."], ["Wat als de verkeerde loting is uitgevoerd?", "Als er nog geen uitslagen zijn, gebruik Opnieuw loten. Zijn er al uitslagen, controleer dan eerst de beschikbare herstelpunten; voorkom verlies van gespeelde resultaten."], ["Waarom verschijnt een uitslag niet online?", "Controleer de online aanmelding, Automatisch online synchroniseren en de actieve toernooinaam. Gebruik zo nodig Nu online bewaren en ververs de publieke pagina."], ["Hoe test ik het toernooi zonder echte uitslagen?", "Schakel bij Instellingen → Toernooi de Testmodus in. Bij speeldagen verschijnen testhulpen voor willekeurige uitslagen en gelijke standen. Gebruik dit niet tijdens een echt toernooi."], ["Waar vind ik recente wijzigingen in de app?", "Open ☰ → Changelog."]]}];
 function adminFaq(){
  adminCloseMenu();
  const overlay=document.createElement('div');overlay.className='overlay admin-faq-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Hulp en FAQ');
@@ -5145,7 +5053,7 @@ function adminFaq(){
  }input.addEventListener('input',draw);overlay.querySelector('#faq-close').onclick=()=>overlay.remove();overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove()});const onKey=e=>{if(e.key==='Escape'){overlay.remove();document.removeEventListener('keydown',onKey)}};document.addEventListener('keydown',onKey);overlay.querySelector('#faq-close').addEventListener('click',()=>document.removeEventListener('keydown',onKey));draw();input.focus();
 }
 const ADMIN_CATALOG_KEY='pooltoernooi.admin.catalog.v1';
-const ADMIN_CHANGELOG=[['2026-11-26','POOL LIVE: beste-nr.-3-wissel uit een JSON-back-up gericht online herstellen zonder overige toernooigegevens te overschrijven. Bij nieuwere Firebase-versie wordt ouder lokaal bewaren geblokkeerd.'],['2026-11-25','Beste-nr.-3-play-offs afzonderlijk herindelen: kandidaten van zaterdag en zondag mogen van tegenstander wisselen, zonder de uitgestelde interne poule-play-off te verplaatsen.'],['2026-11-25','Alleen plaatshouders voor de play-off beste nr. 3 zijn in de halve finale wisselbaar (ook zaterdag/zondag); uitgestelde poule-play-offs om oorspronkelijke plaats 3 blijven geblokkeerd. Maximaal een open play-offplek per speeldag.'],['2026-11-25','Wisselen bij loting: ook posities binnen een poule verwisselen; in de halve finale mogen open play-offplaatshouders meewisselen zonder de bronkoppeling te verliezen. Alleen zolang nog geen uitslagen zijn ingevoerd.'],['2026-11-24','Toernooien veilig verwijderen: hoofdbeheerder kan ook online toernooien wissen na intypen van de exacte naam; Firestore en lokaal worden opgeschoond.'],['2026-11-24','POOL LIVE-kijklinks per editie: unieke directe URL, optionele eigen korte link bij Toernooi-instellingen en correcte links bij Alle toernooien en Online versie.'],['2026-11-24','Vrij instelbare flyerhoofdtekst per toernooi via Instellingen → Toernooi; bij spelers standaard single, bij koppels double.'],['2026-11-08','Karroesel-thema opnieuw toegevoegd aan de themakeuze, inclusief beheer en toeschouwersweergave.'],['2026-11-08','Uitgebreide doorzoekbare Hulp & FAQ voor beheerders toegevoegd.'],['2026-11-07','Beheermenu, toernooiwizard, themawissel en toernooioverzicht toegevoegd.'],['2026-11-07','Mobiele wedstrijdnamen en desktopindeling verbeterd.'],['2026-11-07','LIVE-indicator en mobiele standen verbeterd.'],['2026-11-03','Break & Run registratie en toernooiranglijst toegevoegd.']];
+const ADMIN_CHANGELOG=[['2026-11-25','Beste-nr.-3-play-offs afzonderlijk herindelen: kandidaten van zaterdag en zondag mogen van tegenstander wisselen, zonder de uitgestelde interne poule-play-off te verplaatsen.'],['2026-11-25','Alleen plaatshouders voor de play-off beste nr. 3 zijn in de halve finale wisselbaar (ook zaterdag/zondag); uitgestelde poule-play-offs om oorspronkelijke plaats 3 blijven geblokkeerd. Maximaal een open play-offplek per speeldag.'],['2026-11-25','Wisselen bij loting: ook posities binnen een poule verwisselen; in de halve finale mogen open play-offplaatshouders meewisselen zonder de bronkoppeling te verliezen. Alleen zolang nog geen uitslagen zijn ingevoerd.'],['2026-11-24','Toernooien veilig verwijderen: hoofdbeheerder kan ook online toernooien wissen na intypen van de exacte naam; Firestore en lokaal worden opgeschoond.'],['2026-11-24','POOL LIVE-kijklinks per editie: unieke directe URL, optionele eigen korte link bij Toernooi-instellingen en correcte links bij Alle toernooien en Online versie.'],['2026-11-24','Vrij instelbare flyerhoofdtekst per toernooi via Instellingen → Toernooi; bij spelers standaard single, bij koppels double.'],['2026-11-08','Karroesel-thema opnieuw toegevoegd aan de themakeuze, inclusief beheer en toeschouwersweergave.'],['2026-11-08','Uitgebreide doorzoekbare Hulp & FAQ voor beheerders toegevoegd.'],['2026-11-07','Beheermenu, toernooiwizard, themawissel en toernooioverzicht toegevoegd.'],['2026-11-07','Mobiele wedstrijdnamen en desktopindeling verbeterd.'],['2026-11-07','LIVE-indicator en mobiele standen verbeterd.'],['2026-11-03','Break & Run registratie en toernooiranglijst toegevoegd.']];
 function adminCatalog(){try{return JSON.parse(localStorage.getItem(ADMIN_CATALOG_KEY)||'{}')}catch(e){return {}}}
 function adminRemember(){if(!T||!T.id||UI.viewer)return;const all=adminCatalog();all[T.id]={id:T.id,naam:T.naam,datum:T.instellingen.startdatum,gewijzigd:T.gewijzigd,locatie:locatieVoorWeergave().naam};try{localStorage.setItem(ADMIN_CATALOG_KEY,JSON.stringify(all));localStorage.setItem('pooltoernooi.admin.data.'+T.id,JSON.stringify(T))}catch(e){}}
 function adminCloseMenu(){UI.adminMenu=false}
@@ -5193,13 +5101,13 @@ function adminTournamentLinks(x){
 }
 function adminAll(){
  adminCloseMenu();adminRemember();
- const local=onlineBeheerVerplicht && window.POOL_ONLINE?.state?.profile?.globalRole!=='superadmin'?{}:adminCatalog(),online=(window.POOL_ONLINE?.state?.tournaments||[]),all={...local};
+ const local=adminCatalog(),online=(window.POOL_ONLINE?.state?.tournaments||[]),all={...local};
  online.forEach(x=>{all[x.id]={...(all[x.id]||{}),...x,online:true}});
  const rows=Object.values(all).sort((a,b)=>String(a.datum||a.startdatum||'9999').localeCompare(String(b.datum||b.startdatum||'9999'))||String(a.naam||'').localeCompare(String(b.naam||''),'nl'));
  const groepen=new Map();
  rows.forEach(x=>{const naam=x.locatie||x.locatieNaam||adminTournamentData(x.id)?.locaties?.[0]?.naam||'Locatie onbekend';if(!groepen.has(naam))groepen.set(naam,[]);groepen.get(naam).push(x)});
  const html=[...groepen.entries()].sort((a,b)=>a[0].localeCompare(b[0],'nl')).map(([loc,items])=>'<section class="admin-tourney-group"><h4>📍 '+esc(loc)+' <span class="muted small">('+items.length+')</span></h4>'+items.map(x=>{
- const data=adminTournamentData(x.id),status=x.online&&typeof x.concept==='boolean'?(x.concept?'concept':'actief'):(data?adminTournamentStatus(data):x.concept===true?'concept':x.concept===false?'actief':'onbekend');
+ const data=adminTournamentData(x.id),status=data?adminTournamentStatus(data):x.concept===true?'concept':x.concept===false?'actief':'onbekend';
  const isHoofdbeheerder=window.POOL_ONLINE?.state?.profile?.globalRole==='superadmin';
  // De online delete controleert de rol en het live Firebase-document opnieuw.
  const magWeg=!!x.id&&x.id!==T.id&&(x.online?isHoofdbeheerder:!!data&&status==='concept');
@@ -5270,162 +5178,10 @@ async function adminDelete(id){
  toast(lokaalOpgeruimd?'Toernooi definitief verwijderd.':'Toernooi online verwijderd, maar lokale gegevens konden niet helemaal worden opgeschoond. Controleer de browseropslag.',!lokaalOpgeruimd);
  adminAll();
 }
-async function adminLoad(id, duplicate) {
-  id = String(id || '').trim();
-  if (!id) return;
-  let local = null, remote = null;
-  try { local = JSON.parse(localStorage.getItem('pooltoernooi.admin.data.' + id) || 'null'); } catch (e) {}
-  const online = window.POOL_ONLINE;
-  const verbonden = !!(online?.state?.user && online?.loadTournament);
-  if (verbonden) {
-    try {
-      remote = await online.loadTournament(id);
-    } catch (e) {
-      // An online access problem must not cause an outdated locally cached
-      // tournament to be uploaded under the same ID later.
-      toast('Online toernooi niet bereikbaar: ' + String(e?.message || e) + '. Probeer opnieuw.', true);
-      return;
-    }
-  }
-  const item = remote || local;
-  if (!item) {
-    toast('Toernooi niet beschikbaar. Meld je aan voor online toernooien.', true);
-    return;
-  }
-  if (!duplicate && !(await bevestig('Open ' + esc(item.naam) + '? De huidige stand wordt apart bewaard.',
-    {titel:'Toernooi wisselen', ja:'Openen'}))) return;
-  adminRemember();
-  stopOnlineSynchronisatie();
-  if (duplicate) {
-    const kopie = JSON.parse(JSON.stringify(item));
-    kopie.id = P.uid('t');
-    kopie.naam += ' (kopie)';
-    kopie.instellingen = kopie.instellingen || {};
-    kopie.instellingen.kijklinkEigen = '';
-    kopie.online = {toegang:'besloten', synchroniseren:true, gepubliceerd:false};
-    kopie.gewijzigd = new Date().toISOString();
-    T = kopie;
-  } else {
-    T = item;
-  }
-  migreerNaLaden();
-  UI.tab = 'overzicht'; UI.dag = null; UI.lotingKey = null; UI.stand = null;
-  if (duplicate) {
-    commit();
-  } else {
-    // Geen commit(): dat verhoogde onterecht de tijdstempel en publiceerde
-    // bij alleen openen soms een verouderde lokale versie naar Firebase.
-    bewaarNu(); adminRemember(); render();
-  }
-  startOnlineSynchronisatie();
-  toast(duplicate ? 'Kopie gemaakt' : 'Toernooi geopend' + (remote ? ' (online versie)' : ' (lokaal)'));
-}
+async function adminLoad(id,duplicate){let item=null;try{item=JSON.parse(localStorage.getItem('pooltoernooi.admin.data.'+id)||'null')}catch(e){}if(!item&&window.POOL_ONLINE?.loadTournament){try{item=await window.POOL_ONLINE.loadTournament(id)}catch(e){}}if(!item){toast('Toernooi niet beschikbaar. Meld je aan voor online toernooien.',true);return}if(!duplicate&&!(await bevestig('Open '+esc(item.naam)+'? De huidige stand wordt apart bewaard.',{titel:'Toernooi wisselen',ja:'Openen'})))return;adminRemember();stopOnlineSynchronisatie();if(duplicate){item=JSON.parse(JSON.stringify(item));item.id=P.uid('t');delete item.prijsuitreiking;item.naam+=' (kopie)';item.instellingen=item.instellingen||{};item.instellingen.kijklinkEigen='';item.online={toegang:'besloten',synchroniseren:true,gepubliceerd:false};item.gewijzigd=new Date().toISOString()}T=item;migreerNaLaden();UI.tab='overzicht';UI.dag=null;UI.lotingKey=null;commit();adminRemember();startOnlineSynchronisatie();toast(duplicate?'Kopie gemaakt':'Toernooi geopend');}
 function adminTheme(){adminCloseMenu();const loc=locatieVoorWeergave();dialoog({titel:'Thema huidig toernooi',html:'<p>Wijzig het uiterlijk zonder loting of uitslagen te veranderen.</p><label class="f">Thema<select id="admin-theme">'+Object.keys(THEMAS).map(k=>'<option value="'+k+'"'+(loc.thema===k?' selected':'')+'>'+esc(THEMAS[k].naam)+'</option>').join('')+'</select></label>',knoppen:[{label:'Annuleren',val:null,cls:'sec'},{label:'Thema toepassen',val:'apply'}],lees:ov=>$('#admin-theme',ov).value}).then(v=>{if(!v)return;loc.thema=v;commit();toast('Thema aangepast');});}
 function adminChangelog(){adminCloseMenu();melding('Changelog',ADMIN_CHANGELOG.map(([d,t])=>'<p><b>'+esc(d)+'</b> · '+esc(t)+'</p>').join('')+'<p class="small muted">Alleen wijzigingen die betrouwbaar zijn vastgelegd worden getoond.</p>');}
-/* Een lokale JSON-back-up is een betrouwbare bron voor een eerder vastgelegde
-   wissel, maar nooit voor het overschrijven van de hele actuele cloudstand.
-   Valideer uitsluitend de indeling van de beste nummers 3. */
-function valideerDerdePaarBackup(backup, huidigId) {
-  if (!backup || !backup.id || backup.id !== huidigId) throw new Error('Deze back-up hoort niet bij het geopende toernooi.');
-  const bron = backup.derdePaarIndeling || {};
-  const resultaat = {};
-  for (const [key, pairs] of Object.entries(bron)) {
-    const poules = backup.rondes && backup.rondes[key] && backup.rondes[key].poules;
-    const plan = backup.plan && backup.plan.rondes && backup.plan.rondes.find(r => r.key === key);
-    if (!Array.isArray(poules) || !plan || !plan.derden || !Array.isArray(pairs)) continue;
-    const n = poules.length;
-    if (!n || n % 2 || pairs.length !== n/2) throw new Error('Ongeldige indeling voor ' + key + '.');
-    const geldig = new Set(poules.map(p => Number(p.nr)));
-    const gezien = new Set();
-    for (const pair of pairs) {
-      if (!Array.isArray(pair) || pair.length !== 2) throw new Error('Ongeldig beste-derde-paar in ' + key + '.');
-      for (const nummer of pair) {
-        const nr = Number(nummer);
-        if (!Number.isInteger(nr) || !geldig.has(nr) || gezien.has(nr)) throw new Error('Dubbele of onbekende bronpoule in ' + key + '.');
-        gezien.add(nr);
-      }
-    }
-    if (gezien.size !== n) throw new Error('Niet alle bronpoules komen voor in ' + key + '.');
-    resultaat[key] = pairs.map(pair => pair.map(Number));
-  }
-  if (!Object.keys(resultaat).length) throw new Error('Deze back-up bevat geen handmatige indeling van beste-nr.-3-play-offs.');
-  return resultaat;
-}
-function beschrijfDerdePaarBackup(backup, indeling) {
-  let regels = [];
-  Object.entries(indeling).forEach(([key, pairs]) => {
-    const na = P.volgendeKey(backup,key);
-    const volgende = na && backup.rondes[na];
-    pairs.forEach((nums,i) => {
-      const token = 'phx:'+key+':d'+i;
-      const doel = volgende && volgende.poules && volgende.poules.find(p => p.spelers.includes(token));
-      const dag = doel && P.planDag(backup,na,doel.nr);
-      const datum = dag ? P.datumKort(dag.datum) : 'Play-off '+(i+1);
-      const poules = nums.map(n => backup.rondes[key].poules.find(p => Number(p.nr)===n));
-      const deelnemers = poules.map(p => {
-        if (!p) return 'Poule '+i;
-        if (p.pp && !p.pp.voltooid && p.pp.k===3 && p.pp.stappen && p.pp.stappen[0])
-          return p.pp.stappen[0].groep.map(x=>P.naamVan(backup,x)).join(' / ');
-        return P.naamVan(backup,P.derdeVan(backup,p)) || ('Nr. 3 poule '+p.nr);
-      });
-      regels.push('<tr><td>'+esc(datum)+'</td><td>'+esc(deelnemers.join(' tegen '))+'</td></tr>');
-    });
-  });
-  return '<table class="t"><thead><tr><th>Speeldag</th><th>Play-offkandidaten</th></tr></thead><tbody>'+regels.join('')+'</tbody></table>';
-}
-async function herstelDerdePaarUitBestand(file) {
-  const online = window.POOL_ONLINE;
-  if (!online || !online.state?.user || !online.patchThirdPairings) throw new Error('Log eerst in bij Online versie.');
-  if (onlineSaveTimer || onlineSaving) throw new Error('Er is nog een online opslag bezig. Probeer het daarna opnieuw.');
-  const r = leesImport(await file.text());
-  if (r.fout) throw new Error(r.fout);
-  const backup = r.T;
-  const indeling = valideerDerdePaarBackup(backup, T.id);
-  const remote = await online.loadTournament(T.id);
-  if (!remote) throw new Error('Dit toernooi bestaat niet (meer) in Firebase.');
-  const gewijzigd = Object.entries(indeling).filter(([key,pairs]) =>
-    JSON.stringify((remote.derdePaarIndeling||{})[key] || null) !== JSON.stringify(pairs) ||
-    JSON.stringify((remote.publiekeDerdePaarIndeling||{})[key] || null) !== JSON.stringify(pairs));
-  if (!gewijzigd.length) {
-    toast('De online wisselindeling is al gelijk aan de back-up.');
-    return;
-  }
-  const kiezen = await bevestig(
-    '<b>Deze indeling uit de back-up publiceren:</b>'+beschrijfDerdePaarBackup(backup,Object.fromEntries(gewijzigd))+
-    '<p>Alleen de koppeling tussen de beste nummers 3 wordt gewijzigd. De huidige online poules, uitslagen, standen en andere instellingen blijven behouden. Firebase controleert vooraf of er inmiddels wedstrijden zijn gespeeld.</p>',
-    {titel:'Play-offwissel gericht herstellen',ja:'Wissel online herstellen'});
-  if (!kiezen) return;
-  maakHerstelpunt('Voor online herstel play-offwissel');
-  stopOnlineSynchronisatie();
-  try {
-    const result = await online.patchThirdPairings(T.id, Object.fromEntries(gewijzigd));
-    if (!result || !result.changed) {toast('De online indeling was inmiddels al bijgewerkt.');return;}
-    const nieuwe = await online.loadTournament(T.id);
-    if (!nieuwe) throw new Error('De online correctie is bewaard, maar kon niet opnieuw worden ingeladen.');
-    onlineApplying=true;
-    try {
-      const vorigeTab=UI.tab;
-      T=nieuwe; migreerNaLaden(); UI.tab=vorigeTab; UI.dag=null; UI.lotingKey=null;
-      bewaarNu(); adminRemember(); render();
-    } finally {onlineApplying=false;}
-    toast('Play-offwissel online hersteld. POOL LIVE neemt deze nu over.');
-  } finally {
-    startOnlineSynchronisatie();
-  }
-}
-function kiesDerdePaarBackup() {
-  const picker=document.createElement('input');
-  picker.type='file'; picker.accept='.json,application/json'; picker.style.display='none';
-  document.body.appendChild(picker);
-  picker.addEventListener('change',async()=>{
-    const file=picker.files && picker.files[0];picker.remove();if(!file)return;
-    try{await herstelDerdePaarUitBestand(file);}catch(e){toast(e?.message||'Play-offwissel kon niet worden hersteld.',true);console.error(e);}
-  },{once:true});
-  picker.click();
-}
-
 const ACT = {
-  'online-herstel-derden'(){ kiesDerdePaarBackup(); },
   async 'derde-kandidaten'(b) {
     const next=b.dataset.key, key=P.vorigeKey(T,next);
     if(!key)return;
@@ -5493,8 +5249,6 @@ const ACT = {
   'anim-skip'() { stopAnimatie(); render(); },
   modus(b) { UI.modus = b.dataset.m || null; UI.sel = null; render(); },
   'kies-speler'(b) { kiesSpeler(b.dataset.id); },
-  'match-mode'() { UI.matchMode=true; mmRender(); },
-  'match-mode-day'(b) { if(UI.viewer||!mobielWeergave())return; UI.adminMenu=false; UI.matchMode=true; openDag(b.dataset.key,+b.dataset.nr); },
   win: actWin, ppwin: actPpWin, dwin: actDerdeWin,
   'pp-later'(b) { const p=P.zoekPoule(T,b.dataset.key,+b.dataset.nr); if(!p||!p.pp||p.pp.voltooid||p.pp.k!==3)return; p.ppLater=!p.ppLater; P.log(T,'Play-off om plaats 3 '+(p.ppLater?'uitgesteld':'teruggezet')+' in poule '+p.nr); commit(); toast(p.ppLater?'Play-off later spelen; loting kan doorgaan.':'Play-off weer op oorspronkelijke speeldag.'); },
   async 'pp-loot-breaks'(b) { if (await volgordeGeblokkeerd()) return; const r = P.lootBreaksPp(T, b.dataset.key, +b.dataset.nr, +b.dataset.stap); if (!r.ok) { toast(r.tekst || 'Niet mogelijk', true); return; } commit(); toast('Breaks eerlijk verdeeld'); },
@@ -5540,9 +5294,13 @@ const ACT = {
   async ontgrendel(b) { if (!(await bevestig('Deze speeldag is afgerond. Ontgrendelen is bedoeld om een fout te herstellen; wijzigingen kunnen de stand en de doorgang veranderen.', { titel: 'Speeldag ontgrendelen?', ja: 'Ontgrendelen' }))) return; P.zetOntgrendeld(T, b.dataset.key, +b.dataset.nr, true); commit(); toast('Speeldag ontgrendeld'); },
   vergrendel(b) { P.zetOntgrendeld(T, b.dataset.key, +b.dataset.nr, false); commit(); toast('Speeldag vergrendeld'); },
   async 'derde-ontgrendel'(b) { if (!(await bevestig('Deze play-off is beslist. Ontgrendelen is bedoeld om een fout te herstellen.', { titel: 'Play-off ontgrendelen?', ja: 'Ontgrendelen' }))) return; const po = T.derden[b.dataset.key][+b.dataset.i]; po.ontgrendeld = true; commit(); },
+  'award-next'(){const a=awardState();if(!a)return;const c=T.prijsuitreiking;const n=c&&c.sig===a.sig?c.rank:0;if(n===1)return;T.prijsuitreiking={sig:a.sig,rank:n?n-1:Math.min(5,a.ids.length),at:Date.now()};commit();},
+  'award-repeat'(){const a=awardState();if(a&&T.prijsuitreiking?.sig===a.sig){T.prijsuitreiking.at=Date.now();commit();}},
+  'award-stop'(){delete T.prijsuitreiking;commit();},
   async 'pp-ongedaan'(b) {
     if (!(await bevestig('De volledige play-off inclusief uitslagen wordt ongedaan gemaakt. De oorspronkelijke poulewedstrijden blijven behouden. Dit kan gevolgen hebben voor de plaats in de volgende ronde.', {titel:'Play-off ongedaan maken?',ja:'Play-off verwijderen',gevaar:true}))) return;
     maakHerstelpunt('Voor verwijderen play-off');
+    if(b.dataset.key==='FIN'){const p=P.zoekPoule(T,'FIN',+b.dataset.nr);const item=p?.fin?.plaatsen?.[Number(b.dataset.finIndex)];if(!item){toast('Geen finale-play-off gevonden.',true);return;}item.pp.stappen.forEach(st=>{st.forfait=null;st.games.forEach(g=>{g.w=null;g.t=0;});});delete T.prijsuitreiking;P.synchroniseerPoule(T,p);commit();return;}
     const r=P.maakPlayoffOngedaan(T,b.dataset.key,+b.dataset.nr,null);
     if(!r.ok){toast(r.tekst,true);return;} commit();toast('Play-off ongedaan gemaakt.');
   },
@@ -5599,9 +5357,7 @@ const ACT = {
       const remote = await o.loadTournament(T.id);
       if (!remote) { toast('Er is nog geen online versie van dit toernooi.', true); return; }
       if (!(await bevestig('De online versie vervangt de huidige lokale stand. De huidige stand wordt eerst als herstelpunt bewaard.', { titel: 'Online versie laden?', ja: 'Online versie laden' }))) return;
-      maakHerstelpunt('Voor online laden'); stopOnlineSynchronisatie();
-      T = remote; migreerNaLaden(); stopAnimatie(); UI.dag = null; UI.lotingKey = null; UI.tab = 'overzicht';
-      bewaarNu(); adminRemember(); render(); startOnlineSynchronisatie(); toast('Online versie geladen');
+      maakHerstelpunt('Voor online laden'); T = remote; migreerNaLaden(); stopAnimatie(); UI.dag = null; UI.lotingKey = null; UI.tab = 'overzicht'; commit(); toast('Online versie geladen');
     } catch (e) { toast((e && e.message) || 'Online laden mislukt', true); render(); }
   },
   async 'copy-standard-public-link'() {
@@ -5722,14 +5478,6 @@ function ververscScorebordVenster() {
 
 /* ---------- invoer-wijzigingen ---------- */
 const CHG = {
-  'referee-name'(el) {
-    if(UI.viewer || !P.planDag(T,el.dataset.key,+el.dataset.nr))return;
-    const k=el.dataset.key+':'+el.dataset.nr, value=el.value.trim();
-    if(value===refereeName(el.dataset.key,+el.dataset.nr))return;
-    T.instellingen.scheidsrechters=T.instellingen.scheidsrechters||{};
-    T.instellingen.scheidsrechters[k]=value;
-    commit({stil:true});
-  },
   'sp-naam'(el) { const s = P.spelerById(T, el.dataset.id); if (s) { s.naam = el.value.trim(); if (!s.naam && wijzigbaar()) T.spelers = T.spelers.filter(x => x.id !== s.id); planOpnieuw(); commit(); } },
   'sp-reserve'(el) { const s = P.spelerById(T, el.dataset.id); if (s) { s.reserve = el.checked; planOpnieuw(); commit(); } },
   'sp-pref'(el) { const s = P.spelerById(T, el.dataset.id); if (s) { if (el.value) s.voorkeur[el.dataset.key] = el.value; else delete s.voorkeur[el.dataset.key]; commit(); } },
@@ -5827,7 +5575,7 @@ function koppelEvents() {
     if ((e.key === 'Enter' || e.key === ' ') && t.matches && t.matches('[data-act="kies-speler"]')) { e.preventDefault(); kiesSpeler(t.dataset.id); return; }
     if (e.key === 'Escape' && UI.adminMenu) { UI.adminMenu=false; render(); return; }
     if (e.key === 'Escape' && UI.scorebord) { UI.scorebord = false; render(); return; }
-    if (UI.matchMode || UI.tab !== 'dag' || !UI.dag || document.querySelector('.overlay')) return;
+    if (UI.tab !== 'dag' || !UI.dag || document.querySelector('.overlay')) return;
     if (t.matches && t.matches('input,select,textarea')) return;
     const { key, nr } = UI.dag, p = P.zoekPoule(T, key, nr); if (!p) return;
     const a = actieveActie(key, p);
@@ -5862,55 +5610,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 
 /* ---------- opstarten ---------- */
-const onlineBeheerVerplicht = /^https?:$/.test(location.protocol) && !new URLSearchParams(location.search).get('tournament') && !/\/vue\/?$/i.test(location.pathname);
-let beheerGestart = false;
-function beheerLoginScherm(tekst, formulier=false, wachtOpControle=false) {
-  const app = $('#app');
-  app.innerHTML = `<main style="min-height:100dvh;display:grid;place-items:center;padding:24px;background:#0d1020;color:#eceeff"><section style="width:min(100%,400px);background:#171a30;border:1px solid #35395c;border-radius:18px;padding:28px"><div style="font-size:42px;text-align:center">🎱</div><h2 style="text-align:center;margin:12px 0">Pooltoernooi Beheer</h2><p style="text-align:center;color:#b9bfd7" id="login-melding">${esc(tekst)}</p>${formulier?'<form id="beheer-login" style="display:grid;gap:14px;margin-top:22px"><label class="f">E-mailadres<input required type="email" autocomplete="username" style="padding:12px;border-radius:8px;border:1px solid #555b80;background:#0d1020;color:white;font-size:16px"></label><label class="f">Wachtwoord<input required type="password" autocomplete="current-password" style="padding:12px;border-radius:8px;border:1px solid #555b80;background:#0d1020;color:white;font-size:16px"></label><button class="btn lg" style="justify-content:center;background:#17613f;color:white">Inloggen</button></form>':'<button class="btn sec" style="margin-top:16px;color:white" id="login-retry">Opnieuw proberen</button>'}</section></main>`;
-  const form=$('#beheer-login');
-  if(form) form.onsubmit=async e=>{e.preventDefault();const inputs=form.querySelectorAll('input'),b=form.querySelector('button');b.disabled=true;try{await window.POOL_ONLINE.login(inputs[0].value,inputs[1].value); }catch(err){$('#login-melding').textContent='Inloggen mislukt. Controleer je gegevens.';b.disabled=false;}};
-  const retry=$('#login-retry');
-  if(retry){
-    retry.onclick=()=>location.reload();
-    if(wachtOpControle){
-      retry.hidden=true;
-      retry.style.display='none';
-      setTimeout(()=>{
-        if(retry.isConnected && !beheerGestart){
-          retry.hidden=false;
-          retry.style.display='';
-        }
-      },10000);
-    }
-  }
-}
-async function beveiligdeStart(){
- if(!onlineBeheerVerplicht){await start();return;}
- beheerLoginScherm('Aanmelding controleren…', false, true);
- const o=window.POOL_ONLINE;
- if(!o){beheerLoginScherm('Online verbinding niet beschikbaar.');return;}
- let bezig=false;
- const controle=async()=>{
-  if(bezig||beheerGestart||!o.state.authChecked)return;
-  if(!o.state.user){if(!$('#beheer-login'))beheerLoginScherm('Log in met je beheeraccount.',true);return;}
-  bezig=true;
-  try{
-   if(!['superadmin','locationAdmin'].includes(o.state.profile?.globalRole))throw new Error('Geen geldig beheerprofiel.');
-   const lijst=await o.listTournaments();
-   const target=new URLSearchParams(location.search).get('beheer');
-   const lokaal=laadOpgeslagen();
-   const items=Array.isArray(lijst)?lijst:o.state.tournaments;
-   const id=target || (items.some(x=>x.id===lokaal?.id)?lokaal.id:items[0]?.id);
-   let remote=null;
-   if(id){remote=await o.loadTournament(id);if(!remote)throw new Error('Toernooi niet beschikbaar.');}
-   if(!o.state.user)throw new Error('Opnieuw inloggen.');
-   beheerGestart=true;await start(remote);
-  }catch(e){beheerLoginScherm(e.message||'Toegang niet beschikbaar.');const b=$('#login-retry');if(b){b.textContent='Ander account gebruiken';b.onclick=async()=>{await o.logout();location.reload();};}}finally{bezig=false;}
- };
- window.addEventListener('pool-online-status',()=>{if(beheerGestart&&!o.state.user){stopOnlineSynchronisatie();location.reload();return;}controle();});
- await o.ready;if(!o.state.configured||o.state.status==='fout'){beheerLoginScherm('Online verbinding niet beschikbaar.');return;}controle();
-}
-async function start(onlineStart = null) {
+async function start() {
   const queryPublicId = new URLSearchParams(location.search).get('tournament');
   const queryBeheerId = new URLSearchParams(location.search).get('beheer');
   const publicRoute = !!queryPublicId || /\/vue\/?$/i.test(location.pathname);
@@ -5940,8 +5640,8 @@ async function start(onlineStart = null) {
     } catch (e) { }
   }
   if (!publiekGeladen) {
-    opgeslagen = onlineBeheerVerplicht ? null : laadOpgeslagen();
-    T = onlineStart || opgeslagen || P.nieuwToernooi({ naam: 'Pooltoernooi 2027' });
+    opgeslagen = laadOpgeslagen();
+    T = opgeslagen || P.nieuwToernooi({ naam: 'Pooltoernooi 2027' });
   }
   migreerNaLaden();
   if (!T.instellingen.derden) T.instellingen.derden = {};
@@ -5955,7 +5655,7 @@ async function start(onlineStart = null) {
       let selected=null;
       try{selected=JSON.parse(localStorage.getItem('pooltoernooi.admin.data.'+targetId)||'null')}catch(e){}
       if(window.POOL_ONLINE?.state?.user && window.POOL_ONLINE.loadTournament){
-        try{const remote=await window.POOL_ONLINE.loadTournament(targetId);if(remote)selected=remote;else selected=null}catch(e){toast('Online toernooi kon niet worden geladen: '+String(e?.message||e),true);return;}
+        try{const remote=await window.POOL_ONLINE.loadTournament(targetId);if(remote)selected=remote}catch(e){}
       }
       if(!selected){toast('Toernooi niet beschikbaar. Meld je aan met een bevoegd beheeraccount.',true);return;}
       stopOnlineSynchronisatie();T=selected;migreerNaLaden();UI.tab='overzicht';UI.dag=null;UI.lotingKey=null;
@@ -5971,8 +5671,9 @@ async function start(onlineStart = null) {
       const id = T.id;
       try {
         const remote = await o.loadTournament(id);
-        if (remote && T && T.id === id && !onlineSaveTimer && !onlineSaving &&
-            JSON.stringify(remote) !== JSON.stringify(T)) {
+        if (remote && T && T.id === id && !onlineSaveTimer &&
+            (Date.parse(remote.gewijzigd || '') || 0) >= (Date.parse(T.gewijzigd || '') || 0) &&
+            JSON.stringify(remote.rondes) !== JSON.stringify(T.rondes)) {
           const tab = UI.tab, dag = UI.dag && { ...UI.dag }, dagLijst = UI.dagLijst;
           maakHerstelpunt('Voor eerste online verversing');
           onlineApplying = true;
@@ -5990,7 +5691,7 @@ async function start(onlineStart = null) {
   if (!UI.opslag.ok) setTimeout(() => toast('Let op: de browser laat geen automatisch bewaren toe. Gebruik “Bewaar als bestand”.', true), 600);
 }
 window.__pool = { get T() { return T; }, set T(v) { T = v; }, UI, ACT, CHG, render, commit, P };
-document.addEventListener('DOMContentLoaded', beveiligdeStart);
+document.addEventListener('DOMContentLoaded', start);
 
 
 </script>
@@ -6027,57 +5728,8 @@ import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut
 } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
 import {
-  getFirestore, doc, getDoc, setDoc, onSnapshot, serverTimestamp, deleteField, collection, getDocs, query, where, runTransaction
+  getFirestore, doc, getDoc, setDoc, onSnapshot, serverTimestamp, collection, getDocs, query, where, runTransaction
 } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
-
-/* Firebase slaat geen arrays direct binnen arrays op. Handmatige
-   beste-derde-koppelingen worden daarom op de cloudgrens gecodeerd als
-   { p0: [3,2], p1: [1,4] }. De toernooien en JSON-back-ups blijven werken
-   met het bestaande formaat [[3,2],[1,4]]. */
-function firestoreLeesPaarIndeling(waarde) {
-  if (Array.isArray(waarde)) {
-    if (waarde.every(paar => Array.isArray(paar) && paar.length === 2))
-      return waarde.map(paar => paar.map(Number));
-    if (waarde.every(paar => paar && Array.isArray(paar.poules) && paar.poules.length === 2))
-      return waarde.map(paar => paar.poules.map(Number));
-    return null;
-  }
-  if (!waarde || typeof waarde !== 'object') return null;
-  const sleutels = Object.keys(waarde).filter(k => /^p\d+$/.test(k))
-    .sort((a,b) => Number(a.slice(1)) - Number(b.slice(1)));
-  if (!sleutels.length || !sleutels.every((k,i) => k === 'p'+i &&
-      Array.isArray(waarde[k]) && waarde[k].length === 2)) return null;
-  return sleutels.map(k => waarde[k].map(Number));
-}
-function firestoreSchrijfPaarIndeling(waarde) {
-  const paren = firestoreLeesPaarIndeling(waarde);
-  if (!paren || !paren.every(p => p.every(Number.isInteger)))
-    throw new Error('De opgeslagen beste-nr.-3-indeling is ongeldig. Geen gegevens gewijzigd.');
-  return Object.fromEntries(paren.map((paar,i) => ['p'+i, paar]));
-}
-function firestoreMaakToernooiVeilig(T) {
-  if (!T || typeof T !== 'object') return T;
-  const uit = {...T};
-  for (const veld of ['derdePaarIndeling', 'publiekeDerdePaarIndeling']) {
-    if (!T[veld] || typeof T[veld] !== 'object') continue;
-    uit[veld] = Object.fromEntries(Object.entries(T[veld]).map(([key,paren]) =>
-      [key, firestoreSchrijfPaarIndeling(paren)]));
-  }
-  return uit;
-}
-function firestoreHerstelToernooi(T) {
-  if (!T || typeof T !== 'object') return T;
-  const uit = {...T};
-  for (const veld of ['derdePaarIndeling', 'publiekeDerdePaarIndeling']) {
-    if (!T[veld] || typeof T[veld] !== 'object') continue;
-    uit[veld] = {...T[veld]};
-    for (const [key,waarde] of Object.entries(T[veld])) {
-      const paren = firestoreLeesPaarIndeling(waarde);
-      if (paren) uit[veld][key] = paren;
-    }
-  }
-  return uit;
-}
 
 const cfg = window.POOL_ONLINE_CONFIG || {};
 const firebaseConfig = cfg.firebase || {};
@@ -6091,7 +5743,6 @@ const ready = new Promise(resolve => { readyResolve = resolve; });
 
 const state = {
   configured,
-  authChecked: false,
   status: configured ? 'initialiseren' : 'lokaal',
   user: null,
   profile: null,
@@ -6133,7 +5784,6 @@ async function init() {
           currentProfile = profileSnap.exists() ? profileSnap.data() : null;
         } catch (e) { state.error = 'Gebruikersrechten konden niet worden geladen: ' + e.message; }
       }
-      state.authChecked = true;
       state.profile = currentProfile;
       state.user = user ? { uid: user.uid, email: user.email || '' } : null;
       state.status = user ? 'online' : 'niet-aangemeld';
@@ -6141,6 +5791,8 @@ async function init() {
       if (user && currentProfile) listTournaments().catch(() => {});
       notify();
     });
+    state.status = 'niet-aangemeld';
+    notify();
     readyResolve(api);
     return api;
   } catch (e) {
@@ -6192,9 +5844,6 @@ async function saveTournament(T, extra) {
     if (existing) {
       if (existing.locatieId !== locationId) throw new Error('Locatie van bestaand toernooi mag niet wijzigen');
       if (existing.state?.locatieId && existing.state.locatieId !== locationId) throw new Error('Locatiekoppeling komt niet overeen');
-      const cloudTime=Date.parse(existing.state?.gewijzigd || existing.gewijzigd || '') || 0;
-      const localTime=Date.parse(T.gewijzigd || '') || 0;
-      if(cloudTime>localTime+1000) throw new Error('Er is een nieuwere online versie. Je lokale versie wordt niet over de online gegevens heen geschreven. Laad eerst de online versie of herstel alleen de wissel vanuit JSON.');
     }
     const payload = {
       id,
@@ -6205,7 +5854,7 @@ async function saveTournament(T, extra) {
       toegang: extra && extra.toegang || 'besloten',
       access: extra && extra.toegang || 'besloten',
       eigenaarUid: existing ? existing.eigenaarUid : currentUser.uid,
-      state: firestoreMaakToernooiVeilig(T),
+      state: T,
       updatedAt: serverTimestamp()
     };
     await setDoc(doc(db, 'tournaments', id), payload, { merge: true });
@@ -6268,72 +5917,6 @@ async function deleteTournament(id,expectedName,expectedVersion){
   }
 }
 
-// Gericht herstel vanuit een JSON-back-up. Geen volledige setDoc(state):
-// een online uitslag die nieuwer is dan de back-up mag nooit verdwijnen.
-async function patchThirdPairings(id, indeling) {
-  await ready; assertOnline();
-  id=String(id||'').trim();
-  if(!id || !indeling || !Object.keys(indeling).length) throw new Error('Geen geldige play-offindeling opgegeven.');
-  const ref=doc(db,'tournaments',id);
-  let changed=false;
-  await runTransaction(db,async tx=>{
-    const snap=await tx.get(ref);
-    if(!snap.exists()) throw new Error('Het online toernooi is niet gevonden.');
-    const data=snap.data()||{},online=data.state||{};
-    assertTournamentAccess(String(data.locatieId||online.locatieId||''));
-    if(String(online.id||data.id)!==id) throw new Error('De toernooi-ID komt niet overeen.');
-    const update={};
-    for(const [key,paren] of Object.entries(indeling)){
-      const rond=online.rondes && online.rondes[key];
-      const plan=online.plan && online.plan.rondes && online.plan.rondes.find(r=>r.key===key);
-      if(!rond?.geloot || !plan?.derden || !Array.isArray(rond.poules)) throw new Error('De play-offronde '+key+' bestaat niet online.');
-      const geldig=new Set(rond.poules.map(p=>Number(p.nr)));
-      const gezien=new Set();
-      if(rond.poules.length%2 || !Array.isArray(paren) || paren.length!==rond.poules.length/2) throw new Error('Het aantal bronpoules van '+key+' klopt niet.');
-      for(const paar of paren){
-        if(!Array.isArray(paar)||paar.length!==2) throw new Error('Ongeldig paar in '+key+'.');
-        for(const n of paar){const nr=Number(n);if(!Number.isInteger(nr)||!geldig.has(nr)||gezien.has(nr))throw new Error('Ongeldige of dubbele poule in '+key+'.');gezien.add(nr);}
-      }
-      const huidige=firestoreLeesPaarIndeling(online.derdePaarIndeling?.[key])||null;
-      const publiek=firestoreLeesPaarIndeling(online.publiekeDerdePaarIndeling?.[key])||null;
-      const beheerKlopt=JSON.stringify(huidige)===JSON.stringify(paren);
-      const publiekKlopt=JSON.stringify(publiek)===JSON.stringify(paren);
-      if(beheerKlopt && publiekKlopt)continue;
-      if(!beheerKlopt){
-        const rondeIdx=online.plan.rondes.findIndex(r=>r.key===key);
-        const volgende=online.plan.rondes[rondeIdx+1]?.key;
-        const next=volgende&&online.rondes?.[volgende];
-        // Echte herindeling nooit uitvoeren nadat afhankelijke uitslagen bestaan.
-        if(next?.poules?.some(p=>(p.schema||[]).some(g=>g.w) ||
-            p.pp?.stappen?.some(s=>(s.games||[]).some(g=>g.w)) ||
-            p.fin?.plaatsen?.some(pl=>pl.pp?.stappen?.some(s=>(s.games||[]).some(g=>g.w)))))
-          throw new Error('De volgende ronde heeft al uitslagen; automatisch herstellen is niet veilig.');
-        for(let i=0;i<paren.length;i++){
-          const po=online.derden?.[key]?.[i];
-          if(po && (po.winnaar || po.forfait || (po.games||[]).some(g=>g.w)))
-            throw new Error('Een beste-nr.-3-play-off in '+key+' is al begonnen of beslist. Herstel geblokkeerd.');
-          if(online.derdenOvergeslagen?.[key]?.[i])
-            throw new Error('Er is een handmatig overgeslagen play-off in '+key+'. Controleer eerst de loting.');
-          if(po)update['state.derden.'+key+'.'+i]=deleteField();
-        }
-        update['state.derdePaarIndeling.'+key]=firestoreSchrijfPaarIndeling(paren);
-      }
-      // Wanneer beheer al correct is, maar de openbare kopie ontbreekt,
-      // mag de projectie veilig bijgewerkt worden zonder uitslagen te wissen.
-      if(!publiekKlopt)update['state.publiekeDerdePaarIndeling.'+key]=firestoreSchrijfPaarIndeling(paren);
-      changed=true;
-    }
-    if(!Object.keys(update).length)return;
-    const timestamp=new Date().toISOString();
-    update['state.gewijzigd']=timestamp;
-    update.gewijzigd=timestamp;
-    update.updatedAt=serverTimestamp();
-    tx.update(ref,update);
-  });
-  if(changed){state.status='online';state.lastRemoteWrite=Date.now();notify();}
-  return {changed};
-}
-
 async function saveLocation(location, extra) {
   await ready;
   try {
@@ -6375,7 +5958,7 @@ async function loadTournament(id, options) {
     state.remoteId = String(id);
     state.lastRemoteRead = Date.now();
     notify();
-    return firestoreHerstelToernooi(snap.data().state || null);
+    return snap.data().state || null;
   } catch (e) { return fail('Online laden mislukt', e); }
 }
 
@@ -6421,7 +6004,7 @@ function subscribeTournament(id, onRemote) {
     state.remoteId = String(id);
     state.lastRemoteRead = Date.now();
     notify();
-    if (typeof onRemote === 'function' && snap.data().state) onRemote(firestoreHerstelToernooi(snap.data().state));
+    if (typeof onRemote === 'function' && snap.data().state) onRemote(snap.data().state);
   }, e => {
     state.status = 'fout'; state.error = 'Online synchroniseren mislukt: ' + (e.message || e); notify();
   });
@@ -6440,7 +6023,7 @@ function subscribePublicTournament(id, onRemote) {
     if (data.toegang !== 'openbaar' || !data.state) return;
     state.remoteId = String(id);
     state.lastRemoteRead = Date.now();
-    if (typeof onRemote === 'function') onRemote(firestoreHerstelToernooi(data.state));
+    if (typeof onRemote === 'function') onRemote(data.state);
   }, () => {
     // Stil falen: de periodieke publieke refresh blijft beschikbaar.
   });
@@ -6457,7 +6040,6 @@ const api = {
   login,
   logout,
   saveTournament,
-  patchThirdPairings,
   prepareDeleteTournament,
   deleteTournament,
   saveLocation,
