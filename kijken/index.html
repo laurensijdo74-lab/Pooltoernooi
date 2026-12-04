@@ -1734,6 +1734,84 @@ html.viewer-tv .games:has(.tv-pause-panel) > .ghead,html.viewer-tv .games:has(.t
  html.viewer-tv:not(.viewer-compact) .viewer-day-cols .games.tv-vue-pause .tv-vue-pause-art {display:block;width:100%;height:auto;max-height:66vh;object-fit:contain;flex:0 0 auto}
 }
 </style>
+
+<style id="viewer-loting-uniform">
+/* Openbare loting: uniforme kaartkop, datum, spelersregels en scheidsrechter.
+   Alleen de loting, voor elk toernooithema en elk scherm. */
+@media screen {
+ .viewer-loting-page {
+   --loting-gap:14px;
+   --loting-row-min:40px;
+   --loting-title-size:1.04rem;
+   --loting-date-size:.88rem;
+   --loting-player-size:.95rem;
+   --loting-ref-size:.83rem;
+   --loting-date-height:2.55em;
+   --loting-foot-height:3.1em;
+ }
+ .viewer-loting-page .viewer-loting-grid {
+   display:grid;grid-template-columns:repeat(auto-fill,minmax(min(255px,100%),1fr));
+   grid-auto-rows:1fr;gap:var(--loting-gap);align-items:stretch;min-width:0;
+ }
+ .viewer-loting-grid > .viewer-loting-card {
+   display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0;
+   align-self:stretch;width:100%;
+ }
+ .viewer-loting-grid > .viewer-loting-card > .ch {
+   display:grid!important;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;
+   gap:5px!important;padding:8px 10px!important;align-content:start;text-align:center;
+ }
+ .viewer-loting-grid > .viewer-loting-card > .ch h4 {
+   display:block;width:100%;margin:0!important;min-width:0;
+   font-size:var(--loting-title-size);line-height:1.25;text-align:center;
+ }
+ .viewer-loting-grid .loting-speeldatum {
+   display:flex;align-items:center;justify-content:center;justify-self:stretch;
+   width:100%;min-width:0;height:var(--loting-date-height);
+   margin:0;padding:2px 6px!important;font-size:var(--loting-date-size)!important;
+   line-height:1.15;white-space:normal;overflow-wrap:normal;text-align:center;
+ }
+ .viewer-loting-grid .loting-speeldatum.is-empty {visibility:hidden;}
+ .viewer-loting-grid > .viewer-loting-card > .rows {
+   display:grid;grid-template-rows:repeat(var(--loting-slots,5),minmax(min-content,1fr));min-width:0;
+ }
+ .viewer-loting-grid > .viewer-loting-card > .rows > div {
+   min-height:var(--loting-row-min);padding:3px 12px;gap:8px;
+   border-bottom:1px solid var(--line);align-items:center;
+ }
+ .viewer-loting-grid > .viewer-loting-card > .rows > div.loting-empty-row {visibility:hidden;}
+ .viewer-loting-grid > .viewer-loting-card > .rows .nm {
+   min-width:0;font-size:var(--loting-player-size);line-height:1.19;
+   white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip;
+ }
+ .viewer-loting-grid > .viewer-loting-card > .viewer-loting-referee {
+   display:flex;align-items:center;justify-content:flex-start;flex-wrap:nowrap;
+   min-width:0;height:var(--loting-foot-height);min-height:0;
+   padding:4px 12px;gap:5px;font-size:var(--loting-ref-size);line-height:1.18;
+   border-top:1px solid var(--line);
+ }
+ .viewer-loting-grid .viewer-loting-referee > span {flex:none;white-space:nowrap;}
+ .viewer-loting-grid .viewer-loting-referee > strong {min-width:0;white-space:normal;overflow-wrap:anywhere;}
+ .viewer-loting-grid .viewer-loting-referee.is-empty {visibility:hidden;}
+ html.viewer-tv .viewer-loting-page {--loting-gap:clamp(9px,1vw,16px);--loting-row-min:clamp(27px,4.2vh,43px);--loting-title-size:clamp(15px,2.1vh,21px);--loting-date-size:clamp(11px,1.65vh,16px);--loting-player-size:clamp(12px,1.85vh,18px);--loting-ref-size:clamp(11px,1.5vh,15px);--loting-date-height:2.35em;--loting-foot-height:2.85em;}
+ html.viewer-tv .viewer-loting-page .viewer-loting-grid {grid-template-columns:repeat(auto-fill,minmax(min(225px,100%),1fr));}
+}
+@media screen and (min-width:1200px) {
+ html.viewer-tv .viewer-loting-page .viewer-loting-grid {grid-template-columns:repeat(5,minmax(0,1fr));}
+}
+@media screen and (max-height:800px) {
+ html.viewer-tv .viewer-loting-page {--loting-gap:9px;--loting-row-min:clamp(24px,3.8vh,30px);--loting-date-height:2.15em;--loting-foot-height:2.65em;}
+ html.viewer-tv .viewer-loting-grid > .viewer-loting-card > .ch {padding:5px 8px!important;gap:3px!important;}
+ html.viewer-tv .viewer-loting-grid > .viewer-loting-card > .rows > div {padding:2px 9px;gap:6px;}
+ html.viewer-tv .viewer-loting-page > .sect > header {padding:7px 12px;}
+ html.viewer-tv .viewer-loting-page > .sect > .body {padding:7px 12px;}
+ html.viewer-tv .viewer-loting-page > .viewer-loting-grid {margin-top:10px;}
+}
+@media screen and (max-width:980px) and (hover:none) and (pointer:coarse) {
+ .viewer-loting-page .viewer-loting-grid {grid-template-columns:minmax(0,1fr)!important;}
+ .viewer-loting-page {--loting-date-size:.92rem;--loting-player-size:1rem;--loting-row-min:42px;}
+}
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -5542,17 +5620,20 @@ function poolLiveLotingHtml(){
   const first=all.find(x=>x.key===UI.stand && P.rondeGeloot(T,x.key))||all[0],key=first.key,r=T.rondes[key];
   if(!r||!r.geloot||!Array.isArray(r.poules)||!r.poules.length)
     return '<div class="sect"><header><h3>Loting · '+esc(first.naam)+'</h3></header><div class="body"><p>De poule-indeling is nog niet gepubliceerd.</p></div></div>';
+  const slots=Math.max(1,...r.poules.map(p=>(p.spelers||[]).length));
   const cards=r.poules.map(p=>{
-    const dag=P.planDag(T,key,p.nr);
-    const scheidsrechters=(T.instellingen&&T.instellingen.scheidsrechters)||{};
-    const scheidsrechter=refereeName(key,p.nr);
-    const spelers=(p.spelers||[]).map((id,i)=>'<div>'+ball(P.isPh(id)?0:i+1,P.isPh(id)?'ph':'')+
-      '<span class="nm">'+esc(spelerNaam(id))+'</span></div>').join('');
-    return '<article class="card"><div class="ch"><h4>'+esc(enkelPoule(key)?first.naam:'Poule '+p.nr)+'</h4>'+
-       (dag?'<span class="loting-speeldatum" aria-label="Speeldag: '+esc(P.datumLang(dag.datum))+'">'+esc(P.datumLang(dag.datum).toLowerCase())+'</span>':'')+'</div><div class="rows">'+spelers+'</div>'+
-       (scheidsrechter?'<div class="viewer-loting-referee"><span>Scheidsrechter:</span><strong>'+esc(scheidsrechter)+'</strong></div>':'')+'</article>';
+     const dag=P.planDag(T,key,p.nr);
+     const scheidsrechter=refereeName(key,p.nr);
+     const ids=p.spelers||[];
+     const spelers=ids.map((id,i)=>'<div>'+ball(P.isPh(id)?0:i+1,P.isPh(id)?'ph':'')+
+       '<span class="nm">'+esc(spelerNaam(id))+'</span></div>').join('')+
+       '<div class="loting-empty-row" aria-hidden="true"></div>'.repeat(slots-ids.length);
+     const datum=dag?P.datumLang(dag.datum):'';
+     return '<article class="card viewer-loting-card"><div class="ch"><h4>'+esc(enkelPoule(key)?first.naam:'Poule '+p.nr)+'</h4>'+
+       (datum?'<span class="loting-speeldatum" aria-label="Speeldag: '+esc(datum)+'">'+esc(datum.toLowerCase())+'</span>':'<span class="loting-speeldatum is-empty" aria-hidden="true"></span>')+'</div><div class="rows">'+spelers+'</div>'+
+       (scheidsrechter?'<div class="viewer-loting-referee"><span>Scheidsrechter:</span><strong>'+esc(scheidsrechter)+'</strong></div>':'<div class="viewer-loting-referee is-empty" aria-hidden="true"></div>')+'</article>';
   }).join('');
-  return '<div class="stack-l viewer-standings-page"><div class="sect"><header><h3>Loting · '+esc(first.naam)+'</h3></header><div class="body small muted">De poules en speeldagen zijn vastgesteld. Na de start verschijnt hier de actuele stand.</div></div><div class="cards viewer-standings-cards">'+cards+'</div></div>';
+  return '<div class="stack-l viewer-standings-page viewer-loting-page"><div class="sect"><header><h3>Loting · '+esc(first.naam)+'</h3></header><div class="body small muted">De poules en speeldagen zijn vastgesteld. Na de start verschijnt hier de actuele stand.</div></div><div class="cards viewer-standings-cards viewer-loting-grid" style="--loting-slots:'+slots+'">'+cards+'</div></div>';
 }
 function viewStanden() {
   if(UI.combined && (poolLiveVoorStart() || UI.lotingPreview))return poolLiveLotingHtml();
