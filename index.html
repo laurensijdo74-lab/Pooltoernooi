@@ -1431,7 +1431,7 @@ label.btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; 
 @media(max-height:700px){.match-mode{--mm-gap:7px;padding-top:7px}.match-mode .mm-hero{min-height:74px}.match-mode .mm-team{min-height:80px;padding:10px 7px}.match-mode .mm-next{padding:7px 9px}.match-mode .mm-score-row{padding:4px 2px}.match-mode .mm-team small{margin-top:5px}.match-mode .mm-head{min-height:32px}.match-mode .mm-award-current{min-height:150px}}
 @media(prefers-reduced-motion:reduce){.match-mode *{transition:none!important;animation:none!important}}
 </style><style>.mm-upcoming-settings{flex:none;text-align:left}.mm-upcoming-settings>summary{cursor:pointer;padding:12px;font-weight:800}.mm-upcoming-settings select{width:100%;font-size:16px}.mm-upcoming-settings .body{padding:10px}.mm-upcoming-settings label{min-width:0!important}</style>
-</head>
+<style>.match-mode .mm-break-heading{padding:14px;border:2px solid #e8bc65;border-radius:12px;background:#28233c;color:#fff}.mm-break-heading small{color:#ffd47c;font-weight:800}.mm-break-heading p{margin:8px 0}.match-mode .mm-break-choice{display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:76px;background:#352b1e!important;color:#ffe0a0!important;border:2px solid #e8bc65!important;border-radius:14px;font-size:clamp(18px,5vw,26px)}.mm-break-choice small{font-size:12px;font-weight:500}</style></head>
 <body>
 <div id="app"></div>
 <div id="print-overview" aria-hidden="true"></div>
@@ -4960,11 +4960,9 @@ function mmUpcomingSettings(ov){
    const box=document.createElement('div'); box.className='sect body stack';
    const title=document.createElement('b'); title.textContent=card.querySelector('h3')?.textContent||'Play-off'; box.appendChild(title);
    const line=document.createElement('div'); line.textContent=ids.map(id=>P.naamVan(T,id)).join(' - ');box.appendChild(line);
-   const finish=res=>{if(!res.ok){toast(res.tekst||'Niet mogelijk',true);render();return;}const current=get();if(current)delete current.mmPrepared;const active=mmPlayoffSetup(mmRows()[0]);if(active&&active.obj===current&&ids.length===2)mmDraft={key:mmSetupKey(active),format:current.formaat};mmSelected=null;commit();};
-   const label=document.createElement('label');label.className='f';label.textContent='Formaat';
-   const sel=document.createElement('select');for(const f of P.ppFormaten(ids.length)){const opt=document.createElement('option');opt.value=f;opt.textContent=f;sel.appendChild(opt);}sel.value=obj.formaat;
-   sel.onchange=e=>{e.stopPropagation();const value=sel.value;finish(third?P.zetDerdeFormaat(T,d.key,+d.i,value):P.zetPpFormaat(T,d.key,+d.nr,+d.stap,value));};label.appendChild(sel);box.appendChild(label);
-   if(ids.length===2){const swap=document.createElement('button');swap.className='btn sec';swap.textContent='⇄ Startteam wisselen';swap.onclick=()=>{const current=get();if(!current||current.games.some(g=>g.w)||current.forfait||current.winnaar)return;const id=ids.find(id=>id!==current.games[0]?.a);finish(third?P.wisselDerdeStartteam(T,d.key,+d.i):P.zetPpEersteBreak(T,d.key,+d.nr,+d.stap,id));};box.appendChild(swap);}
+   const status=document.createElement('div');status.textContent='Huidig format: '+obj.formaat;box.appendChild(status);
+   const reset=document.createElement('button');reset.type='button';reset.className='btn sec';reset.textContent='Opnieuw bepalen';
+   reset.onclick=()=>{const current=get();if(!current||current.games.some(g=>g.w)||current.forfait||current.winnaar)return;delete current.mmPrepared;const active=mmPlayoffSetup(mmRows()[0]);if(active&&active.obj===current){mmDraft=null;mmSelected=null;mmTransition=null;mmSettingsOpen=false;}commit();};box.appendChild(reset);
    body.appendChild(box);
   }
  }
@@ -4977,7 +4975,7 @@ function mmSetupKey(x){return JSON.stringify([T.id,UI.dag.key,UI.dag.nr,x.d.act,
 function mmSetupHtml(x){
  const key=mmSetupKey(x), f=mmDraft?.key===key?x.obj.formaat:null;
  const heading='<div class="mm-announcement"><div class="mm-announcement-title">'+esc(x.title)+'</div>'+x.ids.map(id=>'<div class="mm-announcement-team">'+esc(P.naamVan(T,id))+'</div>').join('')+'</div>';
- return heading+(f&&x.ids.length===2?'<h3>Eerste break na laggen</h3><p>'+esc(f)+'</p>'+x.ids.map((id,i)=>'<button class="mm-team" data-mm-break="'+i+'">'+esc(P.naamVan(T,id))+'</button>').join('')+'<button class="btn sec" id="mm-back-format">Terug – format wijzigen</button>':'<h3>Kies wedstrijdformat</h3>'+P.ppFormaten(x.ids.length).map((f,i)=>'<button class="btn lg mm-choice" data-mm-format="'+i+'">'+esc(f)+'</button>').join(''))+'<button class="btn sec" id="mm-undo">Herstel vorige wedstrijd</button>';
+ return heading+(f&&x.ids.length===2?'<div class="mm-break-heading"><small>STAP 2 · STARTTEAM</small><h3>Wie heeft de lag gewonnen?</h3><p>Kies het koppel dat de eerste break neemt. Dit is nog geen wedstrijduitslag.</p><b>'+esc(f)+'</b></div>'+x.ids.map((id,i)=>'<button class="btn lg mm-break-choice" data-mm-break="'+i+'">'+esc(P.naamVan(T,id))+'<small>Start met de eerste break</small></button>').join('')+'<button class="btn sec" id="mm-back-format">Terug – format wijzigen</button>':'<h3>Stap 1 · Kies wedstrijdformat</h3>'+P.ppFormaten(x.ids.length).map((f,i)=>'<button class="btn lg mm-choice" data-mm-format="'+i+'">'+esc(f)+'</button>').join(''))+'<button class="btn sec" id="mm-undo">Herstel vorige wedstrijd</button>';
 }
 let mmAwardScreen=null, mmFinalCupSerial=0;
 function mmFinalCup(rank){
