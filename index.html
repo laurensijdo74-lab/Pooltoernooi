@@ -1430,7 +1430,8 @@ label.btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; 
 .match-mode .mm-award-current small{color:#e6ecff}
 @media(max-height:700px){.match-mode{--mm-gap:7px;padding-top:7px}.match-mode .mm-hero{min-height:74px}.match-mode .mm-team{min-height:80px;padding:10px 7px}.match-mode .mm-next{padding:7px 9px}.match-mode .mm-score-row{padding:4px 2px}.match-mode .mm-team small{margin-top:5px}.match-mode .mm-head{min-height:32px}.match-mode .mm-award-current{min-height:150px}}
 @media(prefers-reduced-motion:reduce){.match-mode *{transition:none!important;animation:none!important}}
-</style></head>
+</style><style>.mm-upcoming-settings{flex:none;text-align:left}.mm-upcoming-settings>summary{cursor:pointer;padding:12px;font-weight:800}.mm-upcoming-settings select{width:100%;font-size:16px}.mm-upcoming-settings .body{padding:10px}.mm-upcoming-settings label{min-width:0!important}</style>
+</head>
 <body>
 <div id="app"></div>
 <div id="print-overview" aria-hidden="true"></div>
@@ -2388,6 +2389,8 @@ function zetPpFormaat(T, key, nr, stapIdx, formaat) {
   const s = p.pp.stappen[stapIdx]; if (!s) return { ok: false };
   if (!p.ontgrendeld && pouleAfgerond(T, p)) return { ok: false, vergrendeld: true, tekst: 'Deze speeldag is afgerond en vergrendeld. Ontgrendel hem eerst als je iets wilt wijzigen.' };
   if (s.games.some(g => g.w)) return { ok: false, tekst: 'Er zijn al uitslagen ingevoerd; zet de play-off eerst opnieuw op.' };
+  if(s.forfait || !ppFormaten(s.groep.length).includes(formaat)) return {ok:false,tekst:"Play-offformat niet wijzigbaar."};
+  if(s.groep.length===2) s.eersteBreak=s.games[0]?.a || s.eersteBreak;
   s.formaat = formaat; s.games = bouwPpGames(s.groep, formaat, s.eersteBreak);
   p.pp.stappen.length = stapIdx + 1;
   synchroniseerPoule(T, p);
@@ -2398,6 +2401,7 @@ function zetPpEersteBreak(T, key, nr, stapIdx, id) {
   const s = p.pp.stappen[stapIdx];
   if (!p.ontgrendeld && pouleAfgerond(T, p)) return { ok: false, vergrendeld: true, tekst: 'Deze speeldag is afgerond en vergrendeld. Ontgrendel hem eerst als je iets wilt wijzigen.' };
   if (s.games.some(g => g.w)) return { ok: false, tekst: 'Er zijn al uitslagen ingevoerd.' };
+  if (!s || s.forfait || !s.groep.includes(id)) return {ok:false,tekst:"Startteam niet wijzigbaar."};
   s.eersteBreak = id; s.games = bouwPpGames(s.groep, s.formaat, id);
   return { ok: true };
 }
@@ -2612,6 +2616,7 @@ function zetDerdeFormaat(T, key, i, formaat) {
   if (po.forfait) return { ok: false, tekst: 'Deze play-off is beslist via een walk-over.' };
   if (po.games.some(g => g.w)) return { ok: false, tekst: 'Er zijn al uitslagen ingevoerd.' };
   if (!ppFormaten(2).includes(formaat)) return { ok: false, tekst: 'Ongeldig play-offformat.' };
+  po.eersteBreak=po.games[0]?.a || po.eersteBreak;
   po.formaat = formaat; po.games = bouwPpGames([po.a, po.b], formaat, po.eersteBreak);
   return { ok: true };
 }
@@ -4372,8 +4377,8 @@ function ppKetenHtml(key, p, pp, o) {
   return pp.stappen.map((s, si) => {
     const wins = P.ppWins(s), n = s.groep.length, gestart = s.games.some(g => g.w), klaar = P.ppStapKlaar(s);
     const formaten = P.ppFormaten(n);
-    const fSel = UI.viewer ? '<div><span class="muted small">Formaat</span><br><b>' + esc(s.formaat) + '</b></div>' : (formaten.length > 1 ? '<label class="f" style="min-width:200px"><span>Formaat</span><select data-chg="pp-formaat" data-key="' + key + '" data-nr="' + p.nr + '" data-stap="' + si + '"' + (gestart || vast ? ' disabled' : '') + '>' + formaten.map(f => '<option' + (f === s.formaat ? ' selected' : '') + '>' + esc(f) + '</option>').join('') + '</select></label>' : '<div><span class="muted small">Formaat</span><br><b>' + esc(s.formaat) + '</b></div>');
-    const bSel = false ? '<label class="f" style="min-width:200px"><span>Eerste break (toss)</span><select data-chg="pp-break" data-key="' + key + '" data-nr="' + p.nr + '" data-stap="' + si + '"' + (gestart || vast ? ' disabled' : '') + '>' + s.groep.map(id => '<option value="' + id + '"' + (id === s.eersteBreak ? ' selected' : '') + '>' + esc(spelerNaam(id)) + '</option>').join('') + '</select></label>' : '';
+    const fSel = UI.viewer ? '<div><span class="muted small">Formaat</span><br><b>' + esc(s.formaat) + '</b></div>' : (formaten.length > 1 ? '<label class="f" style="min-width:200px"><span>Formaat</span><select data-chg="pp-formaat" data-key="' + key + '" data-nr="' + p.nr + '" data-stap="' + si + '"' + (gestart || vast || klaar || s.forfait ? ' disabled' : '') + '>' + formaten.map(f => '<option' + (f === s.formaat ? ' selected' : '') + '>' + esc(f) + '</option>').join('') + '</select></label>' : '<div><span class="muted small">Formaat</span><br><b>' + esc(s.formaat) + '</b></div>');
+    const bSel = !UI.viewer && n === 2 ? '<label class="f" style="min-width:200px"><span>Eerste break (toss)</span><select data-chg="pp-break" data-key="' + key + '" data-nr="' + p.nr + '" data-stap="' + si + '"' + (gestart || vast || klaar || s.forfait ? ' disabled' : '') + '>' + s.groep.map(id => '<option value="' + id + '"' + (id === (s.games[0]?.a || s.eersteBreak) ? ' selected' : '') + '>' + esc(spelerNaam(id)) + '</option>').join('') + '</select></label>' : '';
     const rijen = s.games.map(g => gameRijHtml(g, posFn, { act: 'ppwin', attrs: 'data-key="' + key + '" data-nr="' + p.nr + '" data-stap="' + si + '"', actief: !g.w && P.ppGameNodig(s, g) && s.games.find(x => !x.w && P.ppGameNodig(s, x)) === g && si === pp.stappen.length - 1 && !o.afgesloten, skip: !g.w && !P.ppGameNodig(s, g), locked: vast })).join('');
     const stand = s.groep.slice().sort((a, b) => wins[b] - wins[a]).map(id => '<span class="row gap-s">' + esc(spelerNaam(id)) + ' <b>' + wins[id] + '</b></span>').join('<span class="muted">·</span>');
     const walkover = s.forfait ? '<div class="note good small"><b>Walk-over wegens verhindering:</b> ' + esc(spelerNaam(s.forfait.winnaar)) + ' gaat door; ' + esc(spelerNaam(s.forfait.afwezig)) + ' was verhinderd.</div>' : '';
@@ -4449,6 +4454,7 @@ function vorigePlayoffsHtml(key, p) {
   if (!vk || !P.rondeGeloot(T, vk) || !p) return '';
   const phs = p.spelers.filter(P.isPh);
   if (!phs.length) return '';
+  const finaleBeheer = !UI.viewer && key === 'FIN';
   const bron = bronnenPh(key, p), vorige = T.rondes[vk];
   const namen = phs.map(id => spelerNaam(id).toLocaleLowerCase('nl'));
   const bevat = ids => ids && ids.length && namen.some(label => ids.every(id => label.includes(spelerNaam(id).toLocaleLowerCase('nl'))));
@@ -4456,13 +4462,13 @@ function vorigePlayoffsHtml(key, p) {
   const add = (id, html) => { if (html && !gezien.has(id)) { gevonden.push(html); gezien.add(id); } };
   for (const q of (vorige.poules || [])) {
     if (q.pp && !q.pp.voltooid && q.pp.stappen && q.pp.stappen.length &&
-        (bron.pool[q.nr] || bevat(q.pp.stappen[0].groep) || (q.pp.k===3 && Object.keys(bron.derde).some(i=>Math.floor((q.nr-1)/2)===Number(i))))) add('p'+q.nr, ppBlokHtml(vk,q));
+        (finaleBeheer || bron.pool[q.nr] || bevat(q.pp.stappen[0].groep) || (q.pp.k===3 && Object.keys(bron.derde).some(i=>Math.floor((q.nr-1)/2)===Number(i))))) add('p'+q.nr, ppBlokHtml(vk,q));
   }
   for (let i=0; i<Math.floor((vorige.poules || []).length/2); i++) {
     const opgeslagen = T.derden && T.derden[vk] && T.derden[vk][i];
     const st = P.derdeStatus(T,vk,i);
     const ids = st.a && st.b ? [st.a,st.b] : opgeslagen && [opgeslagen.a,opgeslagen.b];
-    if ((bron.derde[i] || bevat(ids)) && (st.status==='playoff' || (opgeslagen && !opgeslagen.winnaar))) {
+    if ((finaleBeheer || bron.derde[i] || bevat(ids)) && (st.status==='playoff' || (opgeslagen && !opgeslagen.winnaar))) {
       // Gebruik dezelfde bestaande beheerkaart en uitslagacties.
       if (st.status==='playoff') add('d'+i, derdeBlokHtml(vk,i));
       else if (opgeslagen && opgeslagen.games) add('d'+i, derdeBlokOpgeslagenHtml(vk,i,opgeslagen));
@@ -4942,7 +4948,36 @@ function mmPlayoffSetup(r){
  if(obj.mmPrepared===sig)return null;
  return {d,obj,ids,title:r.closest('.playoff-block')?.querySelector('h3')?.textContent||'Play-off'};
 }
-let mmDraft=null;
+let mmDraft=null, mmSettingsOpen=false;
+function mmUpcomingSettings(ov){
+ const cards=$$('#main .playoff-block');
+ const panel=document.createElement('details'); panel.className='sect mm-upcoming-settings'; panel.open=mmSettingsOpen;
+ const summary=document.createElement('summary'); summary.textContent='Play-offinstellingen'; panel.appendChild(summary);
+ const body=document.createElement('div'); body.className='body stack';
+ const seen=new Set();
+ for(const card of cards){
+  const format=card.querySelector('select[data-chg="pp-formaat"],select[data-chg="d-formaat"]');
+  if(!format||format.disabled)continue;
+  const d=format.dataset, key=JSON.stringify([d.chg,d.key,d.nr,d.stap,d.i]);
+  if(seen.has(key))continue; seen.add(key);
+  const box=document.createElement('div'); box.className='sect body stack';
+  const title=document.createElement('b'); title.textContent=card.querySelector('h3')?.textContent||'Play-off'; box.appendChild(title);
+  const names=$$('.game:first-of-type .pl .nm',card);
+  const first=card.querySelector('.game');
+  if(first){const line=document.createElement('div');line.textContent=$$('.pl .nm',first).map(x=>x.textContent).join(' - ');box.appendChild(line);}
+  for(const control of [format,card.querySelector('select[data-chg="pp-break"]'),card.querySelector('button[data-act="d-swap-start"]')]){
+   if(!control||control.disabled)continue;
+   const clone=(control.closest('label')||control).cloneNode(true);
+   if(control.tagName==='SELECT')clone.querySelector('select').value=control.value;
+   box.appendChild(clone);
+  }
+  body.appendChild(box);
+ }
+ if(!seen.size)return;
+ panel.appendChild(body); summary.addEventListener('click',()=>{mmSettingsOpen=!panel.open;});
+ ov.insertBefore(panel,ov.children[2]||null);
+}
+
 function mmSetupKey(x){return JSON.stringify([T.id,UI.dag.key,UI.dag.nr,x.d.act,x.d.key,x.d.nr,x.d.i,x.d.stap,x.ids]);}
 function mmSetupHtml(x){
  const key=mmSetupKey(x), f=mmDraft?.key===key?mmDraft.format:null;
@@ -4985,6 +5020,7 @@ function mmRender(){
   ov.innerHTML=head+(winnerPhase?'<div class="mm-winner">Winnaar<br>'+esc(tr.name)+'</div>':names.length?'<div class="mm-announcement'+(boundary?' mm-boundary '+boundary.cls:'')+'"><div class="mm-announcement-title">'+esc(boundary?boundary.title:'Volgende wedstrijd')+'</div><div class="mm-announcement-team">'+esc(names[0])+'</div><div class="mm-announcement-vs">VS</div><div class="mm-announcement-team">'+esc(names[1])+'</div><div class="mm-announcement-clock">Over '+remain+' seconden</div></div>':'<div class="mm-announcement"><div class="mm-announcement-title">Geen volgende wedstrijd beschikbaar</div></div>');
  }
  else {ov.innerHTML=head+(r?'<div class="mm-context">'+esc(r.closest('.playoff-block')?.querySelector('h3')?.textContent||'Actieve wedstrijd')+' · '+esc($('button.pl',r).dataset.g)+'</div><p class="mm-instruction'+(mmSelected?' is-confirm':'')+'">'+(mmSelected?'Tik opnieuw op de groene knop om te bevestigen.':'Tik op de winnaar en tik opnieuw om te bevestigen.')+'</p>'+names.map((n,i)=>'<button class="mm-team '+(mmSelected?.i===i?'mm-selected':'')+'" data-mm="'+i+'" '+(mmBusy?'disabled':'')+'>'+esc(n)+'<small>'+(mmSelected?.i===i?'✓ Bevestig winnaar':i?'Tegenstander':'Breekt')+'</small></button>').join('<b class="mm-vs">VS</b>'):'<div class="note">Geen actieve wedstrijd beschikbaar. Controleer de speeldag of play-off in de standaardweergave.</div>')+(mmPlayoffScore(r)||mmNextInfo(r,p,pause,next))+'<button class="btn sec" id="mm-undo">Herstel vorige wedstrijd</button>';}
+ if(!finalAward)mmUpcomingSettings(ov);
  document.body.appendChild(ov);
  const bindAward=(id,fn)=>{const el=$(id,ov);if(el)el.onclick=fn;};
  bindAward('#mm-award-open',()=>{mmAwardScreen=finalAward.sig;T.prijsuitreiking={sig:finalAward.sig,rank:Math.min(5,finalAward.ids.length),at:Date.now()};commit();mmRender();});
@@ -5007,7 +5043,7 @@ function mmRender(){
   const back=$('#mm-back-format',ov);if(back)back.onclick=()=>{mmDraft=null;mmRender();};
  }
  const pb=$('#mm-pause',ov);if(pb)pb.onclick=()=>{if(mmBusy)return;const state=manualPauseState(p);if(state.phase==='waiting')p.manualPause={sig:state.sig,end:Date.now()+600000};else if(state.phase==='pause')p.manualPause.end=Date.now();else return;mmTransition=null;commit();};
- $('#mm-exit',ov).onclick=()=>{UI.matchMode=false;mmAwardScreen=null;mmDraft=null;mmSelected=null;mmTransition=null;clearInterval(mmTimer);mmRender();};
+ $('#mm-exit',ov).onclick=()=>{UI.matchMode=false;mmSettingsOpen=false;mmAwardScreen=null;mmDraft=null;mmSelected=null;mmTransition=null;clearInterval(mmTimer);mmRender();};
  $$('#match-mode [data-mm]').forEach(b=>b.onclick=async()=>{
  if(mmBusy)return;const i=+b.dataset.mm;if(!mmSelected||mmSelected.i!==i){mmSelected={key:selectionKey,i};mmRender();return;}mmSelected=null;const source=$$('button.pl',r)[+b.dataset.mm], data={...source.dataset}, before=T.gewijzigd, id=T.id, day=UI.dag.key+':'+UI.dag.nr;
  const stepBefore=data.act==='ppwin'?P.zoekPoule(T,data.key,+data.nr)?.pp?.stappen[+data.stap]:null;
