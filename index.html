@@ -4962,7 +4962,10 @@ function mmUpcomingSettings(ov){
   for(const control of [format,card.querySelector('select[data-chg="pp-break"]'),card.querySelector('button[data-act="d-swap-start"]')]){
    if(!control||control.disabled)continue;
    const clone=(control.closest('label')||control).cloneNode(true);
-   if(control.tagName==='SELECT')clone.querySelector('select').value=control.value;
+   if(control.tagName==='SELECT'){
+    const sel=clone.querySelector('select');sel.value=control.value;
+    sel.addEventListener('change',e=>{e.stopPropagation();const d=sel.dataset;const obj=d.chg==='d-formaat'?T.derden?.[d.key]?.[+d.i]:P.zoekPoule(T,d.key,+d.nr)?.pp?.stappen[+d.stap];if(!obj||obj.games.some(g=>g.w)||obj.forfait||obj.winnaar){render();return;}const res=d.chg==='d-formaat'?P.zetDerdeFormaat(T,d.key,+d.i,sel.value):d.chg==='pp-formaat'?P.zetPpFormaat(T,d.key,+d.nr,+d.stap,sel.value):P.zetPpEersteBreak(T,d.key,+d.nr,+d.stap,sel.value);if(!res.ok){toast(res.tekst||'Niet mogelijk',true);render();return;}mmDraft=null;commit();});
+   }
    box.appendChild(clone);
   }
   body.appendChild(box);
@@ -4974,7 +4977,7 @@ function mmUpcomingSettings(ov){
 
 function mmSetupKey(x){return JSON.stringify([T.id,UI.dag.key,UI.dag.nr,x.d.act,x.d.key,x.d.nr,x.d.i,x.d.stap,x.ids]);}
 function mmSetupHtml(x){
- const key=mmSetupKey(x), f=mmDraft?.key===key?mmDraft.format:null;
+ const key=mmSetupKey(x), f=mmDraft?.key===key?x.obj.formaat:null;
  const heading='<div class="mm-announcement"><div class="mm-announcement-title">'+esc(x.title)+'</div>'+x.ids.map(id=>'<div class="mm-announcement-team">'+esc(P.naamVan(T,id))+'</div>').join('')+'</div>';
  return heading+(f&&x.ids.length===2?'<h3>Eerste break na laggen</h3><p>'+esc(f)+'</p>'+x.ids.map((id,i)=>'<button class="mm-team" data-mm-break="'+i+'">'+esc(P.naamVan(T,id))+'</button>').join('')+'<button class="btn sec" id="mm-back-format">Terug – format wijzigen</button>':'<h3>Kies wedstrijdformat</h3>'+P.ppFormaten(x.ids.length).map((f,i)=>'<button class="btn lg mm-choice" data-mm-format="'+i+'">'+esc(f)+'</button>').join(''))+'<button class="btn sec" id="mm-undo">Herstel vorige wedstrijd</button>';
 }
@@ -5032,8 +5035,8 @@ function mmRender(){
   if(!obj)return;obj.mmPrepared=JSON.stringify([obj.formaat,obj.games.map(g=>[g.a,g.b])]);mmDraft=null;mmTransition=null;commit();
  };
  if(setup){
-  $$('[data-mm-format]',ov).forEach(b=>b.onclick=()=>{const f=P.ppFormaten(setup.ids.length)[+b.dataset.mmFormat];if(setup.ids.length===2){mmDraft={key:mmSetupKey(setup),format:f};mmRender();}else applySetup(f,null);});
-  $$('[data-mm-break]',ov).forEach(b=>b.onclick=()=>applySetup(mmDraft?.format,setup.ids[+b.dataset.mmBreak]));
+  $$('[data-mm-format]',ov).forEach(b=>b.onclick=()=>{const f=P.ppFormaten(setup.ids.length)[+b.dataset.mmFormat];if(setup.ids.length===2){const d=setup.d;const res=d.act==='ppwin'?P.zetPpFormaat(T,d.key,+d.nr,+d.stap,f):P.zetDerdeFormaat(T,d.key,+d.i,f);if(!res.ok){toast(res.tekst||'Niet mogelijk',true);return;}mmDraft={key:mmSetupKey(setup),format:f};commit();}else applySetup(f,null);});
+  $$('[data-mm-break]',ov).forEach(b=>b.onclick=()=>applySetup(setup.obj.formaat,setup.ids[+b.dataset.mmBreak]));
   const back=$('#mm-back-format',ov);if(back)back.onclick=()=>{mmDraft=null;mmRender();};
  }
  const pb=$('#mm-pause',ov);if(pb)pb.onclick=()=>{if(mmBusy)return;const state=manualPauseState(p);if(state.phase==='waiting')p.manualPause={sig:state.sig,end:Date.now()+600000};else if(state.phase==='pause')p.manualPause.end=Date.now();else return;mmTransition=null;commit();};
