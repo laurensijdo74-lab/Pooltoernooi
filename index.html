@@ -4944,31 +4944,29 @@ function mmPlayoffSetup(r){
 }
 let mmDraft=null, mmSettingsOpen=false;
 function mmUpcomingSettings(ov){
- const cards=$$('#main .playoff-block');
  const panel=document.createElement('details'); panel.className='sect mm-upcoming-settings'; panel.open=mmSettingsOpen;
  const summary=document.createElement('summary'); summary.textContent='Play-offinstellingen'; panel.appendChild(summary);
  const body=document.createElement('div'); body.className='body stack';
  const seen=new Set();
- for(const card of cards){
-  const format=card.querySelector('select[data-chg="pp-formaat"],select[data-chg="d-formaat"]');
-  if(!format||format.disabled)continue;
-  const d=format.dataset, key=JSON.stringify([d.chg,d.key,d.nr,d.stap,d.i]);
-  if(seen.has(key))continue; seen.add(key);
-  const box=document.createElement('div'); box.className='sect body stack';
-  const title=document.createElement('b'); title.textContent=card.querySelector('h3')?.textContent||'Play-off'; box.appendChild(title);
-  const names=$$('.game:first-of-type .pl .nm',card);
-  const first=card.querySelector('.game');
-  if(first){const line=document.createElement('div');line.textContent=$$('.pl .nm',first).map(x=>x.textContent).join(' - ');box.appendChild(line);}
-  for(const control of [format,card.querySelector('select[data-chg="pp-break"]'),card.querySelector('button[data-act="d-swap-start"]')]){
-   if(!control||control.disabled)continue;
-   const clone=(control.closest('label')||control).cloneNode(true);
-   if(control.tagName==='SELECT'){
-    const sel=clone.querySelector('select');sel.value=control.value;
-    sel.addEventListener('change',e=>{e.stopPropagation();const d=sel.dataset;const obj=d.chg==='d-formaat'?T.derden?.[d.key]?.[+d.i]:P.zoekPoule(T,d.key,+d.nr)?.pp?.stappen[+d.stap];if(!obj||obj.games.some(g=>g.w)||obj.forfait||obj.winnaar){render();return;}const res=d.chg==='d-formaat'?P.zetDerdeFormaat(T,d.key,+d.i,sel.value):d.chg==='pp-formaat'?P.zetPpFormaat(T,d.key,+d.nr,+d.stap,sel.value):P.zetPpEersteBreak(T,d.key,+d.nr,+d.stap,sel.value);if(!res.ok){toast(res.tekst||'Niet mogelijk',true);render();return;}mmDraft=null;commit();});
-   }
-   box.appendChild(clone);
+ for(const card of $$('#main .playoff-block')){
+  for(const format of $$('select[data-chg="pp-formaat"],select[data-chg="d-formaat"]',card)){
+   if(format.disabled)continue;
+   const d={...format.dataset}, third=d.chg==='d-formaat', key=JSON.stringify([d.chg,d.key,d.nr,d.stap,d.i]);
+   if(seen.has(key))continue;
+   const get=()=>third?T.derden?.[d.key]?.[+d.i]:P.zoekPoule(T,d.key,+d.nr)?.pp?.stappen[+d.stap];
+   const obj=get(); if(!obj||obj.games.some(g=>g.w)||obj.forfait||obj.winnaar)continue;
+   seen.add(key);
+   const ids=third?[obj.a,obj.b]:obj.groep;
+   const box=document.createElement('div'); box.className='sect body stack';
+   const title=document.createElement('b'); title.textContent=card.querySelector('h3')?.textContent||'Play-off'; box.appendChild(title);
+   const line=document.createElement('div'); line.textContent=ids.map(id=>P.naamVan(T,id)).join(' - ');box.appendChild(line);
+   const finish=res=>{if(!res.ok){toast(res.tekst||'Niet mogelijk',true);render();return;}const current=get();if(current)delete current.mmPrepared;const active=mmPlayoffSetup(mmRows()[0]);if(active&&active.obj===current&&ids.length===2)mmDraft={key:mmSetupKey(active),format:current.formaat};mmSelected=null;commit();};
+   const label=document.createElement('label');label.className='f';label.textContent='Formaat';
+   const sel=document.createElement('select');for(const f of P.ppFormaten(ids.length)){const opt=document.createElement('option');opt.value=f;opt.textContent=f;sel.appendChild(opt);}sel.value=obj.formaat;
+   sel.onchange=e=>{e.stopPropagation();const value=sel.value;finish(third?P.zetDerdeFormaat(T,d.key,+d.i,value):P.zetPpFormaat(T,d.key,+d.nr,+d.stap,value));};label.appendChild(sel);box.appendChild(label);
+   if(ids.length===2){const swap=document.createElement('button');swap.className='btn sec';swap.textContent='⇄ Startteam wisselen';swap.onclick=()=>{const current=get();if(!current||current.games.some(g=>g.w)||current.forfait||current.winnaar)return;const id=ids.find(id=>id!==current.games[0]?.a);finish(third?P.wisselDerdeStartteam(T,d.key,+d.i):P.zetPpEersteBreak(T,d.key,+d.nr,+d.stap,id));};box.appendChild(swap);}
+   body.appendChild(box);
   }
-  body.appendChild(box);
  }
  if(!seen.size)return;
  panel.appendChild(body); summary.addEventListener('click',()=>{mmSettingsOpen=!panel.open;});
