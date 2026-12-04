@@ -2535,12 +2535,6 @@ function derdeStatus(T, key, i) {
     po = { a, b, formaat: 'Best of 3', eersteBreak: eb, games: bouwPpGames([a, b], 'Best of 3', eb), winnaar: null };
     T.derden[key][i] = po;
   }
-  // Bestaande nog ongespeelde standaard Best of 5 veilig omzetten naar Best of 3.
-  // Nooit een begonnen, afgeronde of handmatig anders ingestelde play-off wijzigen.
-  if (po.formaat === 'Best of 5' && po.games && po.games.length === 5 && !po.games.some(g => g.w) && !po.forfait && !po.winnaar) {
-    po.formaat = 'Best of 3';
-    po.games = bouwPpGames([a, b], 'Best of 3', po.eersteBreak);
-  }
   if (po.forfait && po.winnaar) return { status: 'beslist', winnaar: po.winnaar, a, b, playoff: po };
   const w = ppWins({ groep: [a, b], games: po.games }), doel = Math.floor(po.games.length / 2) + 1;
   if (w[a] >= doel) po.winnaar = a; else if (w[b] >= doel) po.winnaar = b; else po.winnaar = null;
