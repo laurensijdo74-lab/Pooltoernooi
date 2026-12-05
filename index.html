@@ -1442,6 +1442,7 @@ label.btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; 
  body:not(.public-mode) .admin-current-day>.body>h2{margin-top:12px}
 }
 </style>
+<style>.overlay[aria-modal="true"]{z-index:300!important}.match-mode [data-mm-format="0"]{background:#176b46!important;color:white!important}.match-mode [data-mm-format="1"]{background:#2459a0!important;color:white!important}.match-mode [data-mm-format="2"]{background:#8b367e!important;color:white!important}.match-mode [data-mm-format="3"]{background:#a64e20!important;color:white!important}</style>
 </head>
 <body>
 <div id="app"></div>
@@ -3443,12 +3444,6 @@ function dialoog(o) {
       df.appendChild(b);
     });
     document.body.appendChild(ov);
- const bindAward=(id,fn)=>{const el=$(id,ov);if(el)el.onclick=fn;};
- bindAward('#mm-award-open',()=>{mmAwardScreen=finalAward.sig;T.prijsuitreiking={sig:finalAward.sig,rank:Math.min(5,finalAward.ids.length),at:Date.now()};commit();mmRender();});
- bindAward('#mm-award-back',()=>{mmAwardScreen=null;mmRender();});
- bindAward('#mm-award-next',()=>ACT['award-next']());
- bindAward('#mm-award-repeat',()=>ACT['award-repeat']());
- bindAward('#mm-award-stop',()=>ACT['award-stop']());
     const eerste = $('[autofocus]', ov) || $('input,select,textarea', ov) || $('.df .btn:last-child', ov); if (eerste) eerste.focus();
     if (o.klaar) o.klaar(ov);
   });
@@ -4906,6 +4901,7 @@ function manualPauseState(p){
  return {phase:remaining?'pause':'second',split,sig,remaining};
 }
 function pauseClock(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
+let herstelBezig=false;
 let mmSelected=null, mmBusy=false, mmTransition=null, mmTimer=null;
 function mmRows(){
  const rows=$$('#main .game');
@@ -4952,10 +4948,11 @@ function mmPlayoffSetup(r){
  else if(d.act==='dwin'){obj=T.derden?.[d.key]?.[+d.i];ids=obj&&[obj.a,obj.b];}
  if(!obj||!ids||obj.games.some(g=>g.w)||obj.forfait)return null;
  const sig=JSON.stringify([obj.formaat,obj.games.map(g=>[g.a,g.b])]);
- if(obj.mmPrepared===sig)return null;
+ if(mmPreparedLocal.get(mmSetupKey({d,ids}))===sig)return null;
  return {d,obj,ids,title:r.closest('.playoff-block')?.querySelector('h3')?.textContent||'Play-off'};
 }
 let mmDraft=null, mmSettingsOpen=false;
+const mmPreparedLocal=new Map();
 function mmUpcomingSettings(ov){
  const panel=document.createElement('details'); panel.className='sect mm-upcoming-settings'; panel.open=mmSettingsOpen;
  const summary=document.createElement('summary'); summary.textContent='Play-offinstellingen'; panel.appendChild(summary);
@@ -4975,7 +4972,7 @@ function mmUpcomingSettings(ov){
    const line=document.createElement('div'); line.textContent=ids.map(id=>P.naamVan(T,id)).join(' - ');box.appendChild(line);
    const status=document.createElement('div');status.textContent='Huidig format: '+obj.formaat;box.appendChild(status);
    const reset=document.createElement('button');reset.type='button';reset.className='btn sec';reset.textContent='Opnieuw bepalen';
-   reset.onclick=()=>{const current=get();if(!current||current.games.some(g=>g.w)||current.forfait||current.winnaar)return;delete current.mmPrepared;const active=mmPlayoffSetup(mmRows()[0]);if(active&&active.obj===current){mmDraft=null;mmSelected=null;mmTransition=null;mmSettingsOpen=false;}commit();};box.appendChild(reset);
+   reset.onclick=()=>{const current=get();if(!current||current.games.some(g=>g.w)||current.forfait||current.winnaar)return;delete current.mmPrepared;mmPreparedLocal.clear();const active=mmPlayoffSetup(mmRows()[0]);if(active&&active.obj===current){mmDraft=null;mmSelected=null;mmTransition=null;mmSettingsOpen=false;}commit();};box.appendChild(reset);
    body.appendChild(box);
   }
  }
@@ -4986,7 +4983,7 @@ function mmUpcomingSettings(ov){
 
 function mmSetupKey(x){return JSON.stringify([T.id,UI.dag.key,UI.dag.nr,x.d.act,x.d.key,x.d.nr,x.d.i,x.d.stap,x.ids]);}
 function mmSetupHtml(x){
- const key=mmSetupKey(x), f=mmDraft?.key===key?x.obj.formaat:null;
+ const key=mmSetupKey(x), f=mmDraft?.key===key?mmDraft.format:null;
  const heading='<div class="mm-announcement"><div class="mm-announcement-title">'+esc(x.title)+'</div>'+x.ids.map(id=>'<div class="mm-announcement-team">'+esc(P.naamVan(T,id))+'</div>').join('')+'</div>';
  return heading+(f&&x.ids.length===2?'<div class="mm-break-heading"><small>STAP 2 · STARTTEAM</small><h3>Wie heeft de lag gewonnen?</h3><p>Kies het koppel dat de eerste break neemt. Dit is nog geen wedstrijduitslag.</p><b>'+esc(f)+'</b></div>'+x.ids.map((id,i)=>'<button class="btn lg mm-break-choice" data-mm-break="'+i+'">'+esc(P.naamVan(T,id))+'<small>Start met de eerste break</small></button>').join('')+'<button class="btn sec" id="mm-back-format">Terug – format wijzigen</button>':'<h3>Stap 1 · Kies wedstrijdformat</h3>'+P.ppFormaten(x.ids.length).map((f,i)=>'<button class="btn lg mm-choice" data-mm-format="'+i+'">'+esc(f)+'</button>').join(''))+'<button class="btn sec" id="mm-undo">Herstel vorige wedstrijd</button>';
 }
@@ -5002,6 +4999,7 @@ function mmFinalHtml(a){
 }
 function mmAwardHtml(a){const c=T.prijsuitreiking,n=c&&c.sig===a.sig?c.rank:0,next=n?n-1:Math.min(5,a.ids.length);return '<h2>Prijsuitreiking</h2>'+(n?'<div class="mm-team mm-award-current" data-rank="'+n+'"><span class="mm-award-rank">'+n+'e plaats</span>'+esc(P.naamVan(T,a.ids[n-1]))+'<small>Nu op TV</small></div>':'')+(next>0?'<button class="btn lg mm-choice" id="mm-award-next">'+(n?'Naar '+next+'e plek':'Start prijsuitreiking')+'</button>':'<div class="note good">Winnaar gepresenteerd. De automatische terugblik volgt.</div>')+(n?'<button class="btn sec" id="mm-award-repeat">Herhaal huidige plaats</button><button class="btn sec" id="mm-award-stop">Opnieuw beginnen</button>':'')+'<button class="btn sec" id="mm-award-back">Terug naar eindstand</button>'; }
 function mmRender(){
+ if(herstelBezig && document.querySelector('.overlay[aria-modal="true"]'))return;
  $('#match-mode')?.remove();
  if(!UI.matchMode||UI.viewer||!mobielWeergave()||UI.tab!=='dag'||!UI.dag)return;
  const p=P.zoekPoule(T,UI.dag.key,UI.dag.nr); const pause=p?manualPauseState(p):{phase:'second'};
@@ -5015,7 +5013,7 @@ function mmRender(){
  const tr=mmTransition&&mmTransition.id===T.id&&mmTransition.day===UI.dag.key+':'+UI.dag.nr?mmTransition:null;
  const remain=tr?Math.max(0,Math.ceil((tr.end-Date.now())/1000)):0;
  if(finalAward){mmTransition=null;mmDraft=null;clearInterval(mmTimer);ov.innerHTML=head+(mmAwardScreen===finalAward.sig?mmAwardHtml(finalAward):mmFinalHtml(finalAward));}
- else if(pause.phase==='waiting'||pause.phase==='pause'){
+ else if(!setup&&(pause.phase==='waiting'||pause.phase==='pause')){
   mmTransition=null;
   ov.innerHTML=head+'<div class="mm-announcement"><div class="mm-announcement-title">'+(pause.phase==='waiting'?'Tijd voor pauze':'PAUZE')+'</div><div class="mm-announcement-clock">'+(pause.phase==='pause'?pauseClock(pause.remaining):'10 minuten')+'</div></div><button class="btn lg" id="mm-pause">'+(pause.phase==='waiting'?'Start pauze':'Beëindig pauze')+'</button><button class="btn sec" id="mm-undo">Herstel vorige wedstrijd</button>';
  } else if(setup){
@@ -5041,11 +5039,11 @@ function mmRender(){
   if(res.ok&&id){if(d.act==='ppwin')res=P.zetPpEersteBreak(T,d.key,+d.nr,+d.stap,id);else if(x.obj.games[0].a!==id)res=P.wisselDerdeStartteam(T,d.key,+d.i);}
   if(!res.ok){toast(res.tekst||'Play-off instellen mislukt',true);return;}
   const obj=d.act==='ppwin'?P.zoekPoule(T,d.key,+d.nr)?.pp?.stappen[+d.stap]:T.derden?.[d.key]?.[+d.i];
-  if(!obj)return;obj.mmPrepared=JSON.stringify([obj.formaat,obj.games.map(g=>[g.a,g.b])]);mmDraft=null;mmTransition=null;commit();
+  if(!obj)return;const sig=JSON.stringify([obj.formaat,obj.games.map(g=>[g.a,g.b])]);mmPreparedLocal.set(mmSetupKey(x),sig);obj.mmPrepared=sig;mmDraft=null;mmTransition=null;commit();
  };
  if(setup){
-  $$('[data-mm-format]',ov).forEach(b=>b.onclick=()=>{const f=P.ppFormaten(setup.ids.length)[+b.dataset.mmFormat];if(setup.ids.length===2){const d=setup.d;const res=d.act==='ppwin'?P.zetPpFormaat(T,d.key,+d.nr,+d.stap,f):P.zetDerdeFormaat(T,d.key,+d.i,f);if(!res.ok){toast(res.tekst||'Niet mogelijk',true);return;}mmDraft={key:mmSetupKey(setup),format:f};commit();}else applySetup(f,null);});
-  $$('[data-mm-break]',ov).forEach(b=>b.onclick=()=>applySetup(setup.obj.formaat,setup.ids[+b.dataset.mmBreak]));
+  $$('[data-mm-format]',ov).forEach(b=>b.onclick=()=>{const f=P.ppFormaten(setup.ids.length)[+b.dataset.mmFormat];if(setup.ids.length===2){mmDraft={key:mmSetupKey(setup),format:f};mmRender();}else applySetup(f,null);});
+  $$('[data-mm-break]',ov).forEach(b=>b.onclick=()=>applySetup(mmDraft?.format,setup.ids[+b.dataset.mmBreak]));
   const back=$('#mm-back-format',ov);if(back)back.onclick=()=>{mmDraft=null;mmRender();};
  }
  const pb=$('#mm-pause',ov);if(pb)pb.onclick=()=>{if(mmBusy)return;const state=manualPauseState(p);if(state.phase==='waiting')p.manualPause={sig:state.sig,end:Date.now()+600000};else if(state.phase==='pause')p.manualPause.end=Date.now();else return;mmTransition=null;commit();};
@@ -5272,18 +5270,17 @@ function herstelDoel(key,nr) {
   }
   return kandidaten.sort((a,b)=>(b.g.t||0)-(a.g.t||0))[0]||null;
 }
-let herstelBezig=false;
 async function veiligHerstel(get, uitvoer) {
   if(herstelBezig||UI.viewer)return;
   herstelBezig=true;
   try {
     const d=get();if(!d){toast('Geen herstelbare wedstrijd. Ontgrendel zo nodig eerst de betreffende speeldag of play-off.',true);return;}
-    const sig=JSON.stringify([T.id,T.gewijzigd,UI.dag,d]);
+    const sig=JSON.stringify([T.id,UI.dag,d]);
     if(!await bevestig('<b>'+esc(d.label)+' · Wedstrijd '+esc(d.g.nr)+'</b><br>'+esc(spelerNaam(d.g.a))+' – '+esc(spelerNaam(d.g.b))+'<br>Geregistreerde winnaar: <b>'+esc(spelerNaam(d.g.w))+'</b><br><br>Deze uitslag wordt verwijderd en de stand opnieuw berekend.',{titel:'Vorige wedstrijd herstellen?',ja:'Herstellen',nee:'Annuleren',gevaar:true}))return;
-    const now=get();if(!now||JSON.stringify([T.id,T.gewijzigd,UI.dag,now])!==sig){toast('De wedstrijdgegevens zijn gewijzigd. Probeer opnieuw.',true);return;}
+    const now=get();if(!now||JSON.stringify([T.id,UI.dag,now])!==sig){toast('De wedstrijdgegevens zijn gewijzigd. Probeer opnieuw.',true);return;}
     if(!maakHerstelpunt('Voor herstel '+d.label+' '+d.g.nr)){toast('Herstelpunt maken mislukt. Er is niets gewijzigd.',true);return;}
     const r=uitvoer(now);if(!r||r.ok===false||r.fout||r.vergrendeld){toast(r?.tekst||r?.fout||'Herstel niet mogelijk.',true);return;}
-    mmTransition=null;mmSelected=null;mmDraft=null;commit();toast('Wedstrijd '+r.nr+' opnieuw geopend.');
+    mmTransition=null;mmSelected=null;mmDraft=null;mmPreparedLocal.clear();commit();toast('Wedstrijd '+r.nr+' opnieuw geopend.');
   } finally {herstelBezig=false;}
 }
 async function herstelVorige(key,nr){
@@ -5480,8 +5477,8 @@ async function adminLoad(id,duplicate){let item=null;try{item=JSON.parse(localSt
 function adminTheme(){adminCloseMenu();const loc=locatieVoorWeergave();dialoog({titel:'Thema huidig toernooi',html:'<p>Wijzig het uiterlijk zonder loting of uitslagen te veranderen.</p><label class="f">Thema<select id="admin-theme">'+Object.keys(THEMAS).map(k=>'<option value="'+k+'"'+(loc.thema===k?' selected':'')+'>'+esc(THEMAS[k].naam)+'</option>').join('')+'</select></label>',knoppen:[{label:'Annuleren',val:null,cls:'sec'},{label:'Thema toepassen',val:'apply'}],lees:ov=>$('#admin-theme',ov).value}).then(v=>{if(!v)return;loc.thema=v;commit();toast('Thema aangepast');});}
 function adminChangelog(){adminCloseMenu();melding('Changelog',ADMIN_CHANGELOG.map(([d,t])=>'<p><b>'+esc(d)+'</b> · '+esc(t)+'</p>').join('')+'<p class="small muted">Alleen wijzigingen die betrouwbaar zijn vastgelegd worden getoond.</p>');}
 const ACT = {
-  'match-mode'() { UI.matchMode=true; mmRender(); },
-  'match-mode-day'(b) { if(UI.viewer||!mobielWeergave())return; UI.adminMenu=false; UI.matchMode=true; openDag(b.dataset.key,+b.dataset.nr); },
+  'match-mode'() { mmPreparedLocal.clear();mmDraft=null;UI.matchMode=true; mmRender(); },
+  'match-mode-day'(b) { if(UI.viewer||!mobielWeergave())return; UI.adminMenu=false; mmPreparedLocal.clear();mmDraft=null;UI.matchMode=true; openDag(b.dataset.key,+b.dataset.nr); },
   async 'derde-kandidaten'(b) {
     const next=b.dataset.key, key=P.vorigeKey(T,next);
     if(!key)return;
