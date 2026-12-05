@@ -3679,7 +3679,7 @@ function tabsVoorWeergave() {
 }
 function navHtml() {
   const open = alleDagen().filter(d => P.rondeGeloot(T, d.ronde) && dagStatus(d.ronde, d.poule).code === 'playoff').length;
-  return '<nav class="nav noprint" aria-label="Hoofdmenu"><div class="nav-in">' + (UI.viewer ? '' : '<div class="admin-menu-wrap"><button class="admin-menu-button" data-act="admin-menu" aria-label="Beheermenu" aria-expanded="'+!!UI.adminMenu+'">☰</button>'+(UI.adminMenu ? '<div class="admin-menu-panel"><button type="button" data-act="admin-menu" aria-label="Menu sluiten">✕ Sluiten / terug naar beheer</button><button data-act="admin-new">＋ Nieuw toernooi<small>Begeleide start</small></button><button data-act="admin-all">🏆 Alle toernooien<small>Wisselen en beheren</small></button><button data-act="admin-settings">⚙ Instellingen</button><button data-act="admin-themes">🎨 Thema’s<small>Ook tijdens het toernooi</small></button><button data-act="admin-faq">❔ Hulp & FAQ<small>Zoek uitleg over alle beheerfuncties</small></button><button data-act="admin-changelog">◷ Changelog</button></div>' : '')+'</div>') + tabsVoorWeergave().map(t =>
+  return '<nav class="nav noprint" aria-label="Hoofdmenu"><div class="nav-in">' + (UI.viewer ? '' : '<div class="admin-menu-wrap"><button class="admin-menu-button" data-act="admin-menu" aria-label="Beheermenu" aria-expanded="'+!!UI.adminMenu+'">☰</button>'+(UI.adminMenu ? '<div class="admin-menu-panel"><button type="button" data-act="admin-menu" aria-label="Menu sluiten">✕ Sluiten / terug naar beheer</button><button data-act="admin-new">＋ Nieuw toernooi<small>Begeleide start</small></button><button data-act="admin-all">🏆 Alle toernooien<small>Wisselen en beheren</small></button><button data-act="admin-settings">⚙ Instellingen</button><button data-act="admin-themes">🎨 Thema’s<small>Ook tijdens het toernooi</small></button><button data-act="admin-faq">❔ Hulp & FAQ<small>Zoek uitleg over alle beheerfuncties</small></button><button data-act="admin-tv-recap">TV-weergave / Recap<small>Normaal, per ronde of hele toernooi</small></button><button data-act="admin-changelog">◷ Changelog</button></div>' : '')+'</div>') + tabsVoorWeergave().map(t =>
     '<button data-act="tab" data-tab="' + t[0] + '"' + (UI.tab === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + (t[0] === 'dag' && open ? '<span class="badge" title="Play-off nodig">' + open + '</span>' : '') + '</button>').join('') + '</div></nav>';
 }
 
@@ -5514,6 +5514,17 @@ const ACT = {
   'admin-settings'(){adminCloseMenu();UI.adminReturnTab=UI.tab==='instellingen'?'overzicht':UI.tab;UI.tab='instellingen';UI.inst='toernooi';render()},
   'admin-back'(){UI.adminMenu=false;UI.tab=UI.adminReturnTab&&UI.adminReturnTab!=='instellingen'?UI.adminReturnTab:'overzicht';UI.adminReturnTab=null;UI.resetScroll=true;render()},
   'admin-themes'(){adminTheme()},
+  async 'admin-tv-recap'(){
+    if(UI.viewer)return;
+    adminCloseMenu();render();
+    const id=T.id, current=T.tvRecap?.mode||'normal';
+    const opts=[['normal','Normale weergave'],['all','Recap gehele toernooi'],...T.plan.rondes.map(r=>['round:'+r.key,'Recap '+rondeNaam(r.key)])];
+    const selected=current==='round'?'round:'+T.tvRecap.round:current;
+    const choice=await dialoog({titel:'TV-weergave / Recap',html:'<p>Iedere gespeelde speeldag krijgt één rotatiecyclus. De komende speeldag sluit de cyclus af.</p><label class="f">Weergave<select id="tv-recap-choice">'+opts.map(([k,n])=>'<option value="'+esc(k)+'" '+(k===selected?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>',ok:'Toepassen',lees:ov=>ov.querySelector('#tv-recap-choice').value});
+    if(!choice||T.id!==id)return;
+    T.tvRecap={mode:choice.startsWith('round:')?'round':choice,round:choice.startsWith('round:')?choice.slice(6):null,at:Date.now()};
+    commit();toast('TV-weergave ingesteld');
+  },
   'admin-changelog'(){adminChangelog()},
   'admin-faq'(){adminFaq()},
   'admin-open'(b){document.querySelector('.overlay')?.remove();adminLoad(b.dataset.id,false)},
