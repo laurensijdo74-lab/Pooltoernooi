@@ -1823,6 +1823,14 @@ html.viewer-tv .games:has(.tv-pause-panel) > .ghead,html.viewer-tv .games:has(.t
 .tv-standing-round{display:none}
 @media screen and (min-width:981px), screen and (hover:hover), screen and (pointer:fine){html.viewer-tv .tv-standing-round{display:inline}}
 </style>
+
+<style>
+html.viewer-tv .games.tv-weekend-notice-on > .ghead{display:none!important}
+html.viewer-tv .tv-weekend-notice{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px 12px;text-align:center;font-size:clamp(20px,2vw,34px);font-weight:800;color:var(--ink)}
+html.viewer-tv .tv-weekend-notice small{font-size:.55em;font-weight:500;opacity:.75}
+html.viewer-tv .games.tv-review-fade-out > .tv-weekend-notice{animation:tv-review-soft-out .65s ease-in both}
+html.viewer-tv .games.tv-review-fade-in > .tv-weekend-notice{animation:tv-review-soft-in 1.1s cubic-bezier(.16,.65,.25,1) both}
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -4441,7 +4449,7 @@ function tvWeekendReviewPlayoff(key,p){
  const i=P.derdePaarIndexVoorPoule(T,key,p.nr);
  if(i<0)return null;
  const st=P.derdeStatus(T,key,i);
- return st.status==='playoff'&&st.a&&st.b&&st.playoff&&st.playoff.games.length?{po:st.playoff,next}:null;
+ return st.status==='playoff'&&st.a&&st.b&&st.playoff?{ids:[st.a,st.b],next}:null;
 }
 function applyTvHalf(){
  const enabled=UI.viewer&&!mobielWeergave()&&document.documentElement.classList.contains('viewer-tv')&&UI.tab==='dag';
@@ -4511,7 +4519,8 @@ function applyTvHalf(){
    el.classList.toggle('tv-first-pause-bar',staged && (state.phase==='first'||state.phase==='waiting'));
  });
  const showWeekend=!!(weekend&&state.phase==='weekend');
- const weekendHtml=showWeekend?weekend.po.games.map(g=>gameRijHtml(g,()=>0,{})).join(''):'';
+ games.classList.toggle('tv-weekend-notice-on',showWeekend);
+ const weekendHtml=showWeekend?'<div class="tv-weekend-notice"><div>'+esc(spelerNaam(weekend.ids[0]))+'</div><small>tegen</small><div>'+esc(spelerNaam(weekend.ids[1]))+'</div></div>':'';
  if(games._weekendHtml!==weekendHtml){
    games.querySelectorAll('.tv-weekend-game').forEach(el=>el.remove());
    if(weekendHtml){const tmp=document.createElement('div');tmp.innerHTML=weekendHtml;while(tmp.firstElementChild){const el=tmp.firstElementChild;el.classList.add('tv-weekend-game');games.appendChild(el);}}
@@ -4545,7 +4554,7 @@ function applyTvHalf(){
    const first=state.phase==='first';
    banner.classList.toggle('is-second',!first);
    banner.style.display=state.phase==='pause'?'none':'';
-   banner.querySelector('.tv-review-heading').textContent=showWeekend?'Nog te spelen play-off voor een plek in de '+rondeNaam(weekend.next)+' · '+weekend.po.formaat:first?'VOOR DE PAUZE · PARTIJEN 1–'+split:'NA DE PAUZE · PARTIJEN '+(split+1)+'–'+rows.length;
+   banner.querySelector('.tv-review-heading').textContent=showWeekend?'Nog te spelen play-off voor een plek in de '+rondeNaam(weekend.next):first?'VOOR DE PAUZE · PARTIJEN 1–'+split:'NA DE PAUZE · PARTIJEN '+(split+1)+'–'+rows.length;
    tvReviewLastPhase=state.phase;
    games.classList.add('tv-review-on');
  }else{
