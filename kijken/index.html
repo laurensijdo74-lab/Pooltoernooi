@@ -5135,6 +5135,7 @@ function ppKetenHtml(key, p, pp, o) {
   const posFn = id => p.spelers.indexOf(id) + 1;
   return pp.stappen.map((s, si) => {
     const wins = P.ppWins(s), n = s.groep.length, gestart = s.games.some(g => g.w), klaar = P.ppStapKlaar(s);
+    if (UI.viewer && !mobielWeergave() && (klaar || pp.voltooid || o.afgesloten)) return '';
     const formaten = P.ppFormaten(n);
     const fSel = UI.viewer ? '' : (formaten.length > 1 ? '<label class="f" style="min-width:200px"><span>Formaat</span><select data-chg="pp-formaat" data-key="' + key + '" data-nr="' + p.nr + '" data-stap="' + si + '"' + (gestart || vast ? ' disabled' : '') + '>' + formaten.map(f => '<option' + (f === s.formaat ? ' selected' : '') + '>' + esc(f) + '</option>').join('') + '</select></label>' : '<div><span class="muted small">Formaat</span><br><b>' + esc(s.formaat) + '</b></div>');
     const bSel = false ? '<label class="f" style="min-width:200px"><span>Eerste break (toss)</span><select data-chg="pp-break" data-key="' + key + '" data-nr="' + p.nr + '" data-stap="' + si + '"' + (gestart || vast ? ' disabled' : '') + '>' + s.groep.map(id => '<option value="' + id + '"' + (id === s.eersteBreak ? ' selected' : '') + '>' + esc(spelerNaam(id)) + '</option>').join('') + '</select></label>' : '';
@@ -5148,6 +5149,7 @@ function ppKetenHtml(key, p, pp, o) {
 }
 function derdeBlokHtml(key, i) {
   const st = P.derdeStatus(T, key, i); if (st.status !== 'playoff' && !(st.status === 'beslist' && st.playoff)) return '';
+  if (UI.viewer && !mobielWeergave() && st.status === 'beslist') return '';
   const po = st.playoff, r = T.rondes[key], vast = P.derdeVergrendeld(T, key, i);
   const posFn = id => { const pp = r.poules.find(x => x.spelers.indexOf(id) >= 0); return pp ? pp.spelers.indexOf(id) + 1 : 0; };
   const gestart = po.games.some(g => g.w), wins = P.ppWins({ groep: [po.a, po.b], games: po.games }), doel = Math.floor(po.games.length / 2) + 1;
