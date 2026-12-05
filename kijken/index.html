@@ -4820,7 +4820,7 @@ function gameRijHtml(g, posFn, o) {
   const nummer = UI.viewer ? '' : '<div class="gnr">' + g.nr + '</div>';
   return '<div class="game' + (UI.viewer ? ' viewer-game' : '') + (o.actief ? ' actief' : '') + (o.skip ? ' skip' : '') + '">' + nummer + knop(g.a, true) + '<div class="vs">vs</div>' + knop(g.b, false) + '' + '</div>';
 }
-function gameKopHtml() { return UI.viewer ? '<div class="ghead viewer-ghead"><span>Breekt</span><span></span><span>Tegenstander</span></div>' : '<div class="ghead"><span>#</span><span>Breekt</span><span></span><span>Tegenstander</span></div>'; }
+function gameKopHtml() { return UI.viewer ? '<div class="ghead viewer-ghead"><span>' + (mobielWeergave() ? 'Breekt' : 'Break') + '</span><span></span><span>' + (mobielWeergave() ? 'Tegenstander' : '') + '</span></div>' : '<div class="ghead"><span>#</span><span>Breekt</span><span></span><span>Tegenstander</span></div>'; }
 function gamesHtml(key, p) {
   const actief = P.eersteOpenGame(p), pauze = P.pauzeIndex(T, p), posFn = id => p.spelers.indexOf(id) + 1;
   let h = '';
@@ -5372,7 +5372,7 @@ function dagDetailHtml(key, nr) {
   const finalTv=UI.viewer&&!mobielWeergave()&&key==='FIN'&&P.reguliereKlaar(p)&&p.pp&&!p.pp.voltooid;
   const links = finalTv?'<div>'+finaleTvMatches(key,p)+'</div>':'<div>' + uitleg + gamesHtml(key, p) + (UI.viewer && refereeName(key,nr)?'<div class="referee-day"><span>Scheidsrechter(s): </span><strong>'+esc(refereeName(key,nr))+'</strong></div>':'') + '</div>';
   const derdePp = UI.viewer && !mobielWeergave() ? '' : derdeBlokkenVoorPoule(key, p);
-  const rechts = '<div class="stack"><div class="sect"><header><h3>Stand<span class="tv-standing-round">' + esc(' - ' + rondeNaam(key)) + '</span></h3><span class="muted small">' + p.schema.filter(g => g.w).length + ' van ' + p.schema.length + ' gespeeld</span></header><div class="body stack">' + standHtml(key, p) + (UI.viewer ? '' : pouleSamenvatting(key, p)) + (!UI.viewer && actief && actief.soort === 'reg' ? '<div class="small muted" id="viewerNextMatch">Nu aan tafel: <b>' + esc(spelerNaam(actief.g.a)) + '</b> (break) tegen <b>' + esc(spelerNaam(actief.g.b)) + '</b></div>' : '') + '</div></div>' + brPaneel(key,nr) + testHulpHtml(key, p) + '</div>';
+  const rechts = '<div class="stack"><div class="sect"><header><h3>' + esc(UI.viewer && !mobielWeergave() ? (s.code === 'klaar' ? 'Eindstand - ' : p.schema.some(g => g.w) ? 'Stand - ' : '') + rondeNaam(key) : 'Stand') + '</h3><span class="muted small">' + p.schema.filter(g => g.w).length + ' van ' + p.schema.length + ' gespeeld</span></header><div class="body stack">' + standHtml(key, p) + (UI.viewer ? '' : pouleSamenvatting(key, p)) + (!UI.viewer && actief && actief.soort === 'reg' ? '<div class="small muted" id="viewerNextMatch">Nu aan tafel: <b>' + esc(spelerNaam(actief.g.a)) + '</b> (break) tegen <b>' + esc(spelerNaam(actief.g.b)) + '</b></div>' : '') + '</div></div>' + brPaneel(key,nr) + testHulpHtml(key, p) + '</div>';
   const playoffs = (finalTv || (UI.viewer && !mobielWeergave() && key==='FIN' && P.pouleAfgerond(T,p)) || UI.viewer && wachtPh ? '' : ppBlokHtml(key, p) + derdePp);
   const earlyPlayoff = wachtPh && viewerPlayoffEarly(key,p);
   const tvPlayoffHtml = UI.viewer && wachtPh && (!earlyPlayoff || d.datum === poolLiveVandaag()) ? tvPlayoffScreenHtml(key,p) : '';
