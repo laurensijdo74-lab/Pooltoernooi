@@ -1431,7 +1431,18 @@ label.btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; 
 @media(max-height:700px){.match-mode{--mm-gap:7px;padding-top:7px}.match-mode .mm-hero{min-height:74px}.match-mode .mm-team{min-height:80px;padding:10px 7px}.match-mode .mm-next{padding:7px 9px}.match-mode .mm-score-row{padding:4px 2px}.match-mode .mm-team small{margin-top:5px}.match-mode .mm-head{min-height:32px}.match-mode .mm-award-current{min-height:150px}}
 @media(prefers-reduced-motion:reduce){.match-mode *{transition:none!important;animation:none!important}}
 </style><style>.mm-upcoming-settings{flex:none;text-align:left}.mm-upcoming-settings>summary{cursor:pointer;padding:12px;font-weight:800}.mm-upcoming-settings select{width:100%;font-size:16px}.mm-upcoming-settings .body{padding:10px}.mm-upcoming-settings label{min-width:0!important}</style>
-<style>.match-mode .mm-break-heading{padding:14px;border:2px solid #e8bc65;border-radius:12px;background:#28233c;color:#fff}.mm-break-heading small{color:#ffd47c;font-weight:800}.mm-break-heading p{margin:8px 0}.match-mode .mm-break-choice{display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:76px;background:#352b1e!important;color:#ffe0a0!important;border:2px solid #e8bc65!important;border-radius:14px;font-size:clamp(18px,5vw,26px)}.mm-break-choice small{font-size:12px;font-weight:500}</style></head>
+<style>.match-mode .mm-break-heading{padding:14px;border:2px solid #e8bc65;border-radius:12px;background:#28233c;color:#fff}.mm-break-heading small{color:#ffd47c;font-weight:800}.mm-break-heading p{margin:8px 0}.match-mode .mm-break-choice{display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:76px;background:#352b1e!important;color:#ffe0a0!important;border:2px solid #e8bc65!important;border-radius:14px;font-size:clamp(18px,5vw,26px)}.mm-break-choice small{font-size:12px;font-weight:500}</style>
+<style>
+@media screen and (max-width:980px){
+ body:not(.public-mode) .admin-dashboard{display:flex;flex-direction:column}
+ body:not(.public-mode) .admin-dashboard>.admin-current-day{order:-1;margin-top:0}
+ body:not(.public-mode) .admin-dashboard:has(>.admin-current-day)>section:first-child{margin-top:22px}
+ body:not(.public-mode) .admin-current-day>.body{display:flex;flex-direction:column;align-items:stretch}
+ body:not(.public-mode) .admin-current-day .admin-current-actions{order:-1;margin-top:0}
+ body:not(.public-mode) .admin-current-day>.body>h2{margin-top:12px}
+}
+</style>
+</head>
 <body>
 <div id="app"></div>
 <div id="print-overview" aria-hidden="true"></div>
@@ -3708,9 +3719,9 @@ function viewOverzicht() {
     '<div class="row between"><div><h2>'+(ronde?esc(ronde.naam):'Voorbereiding')+'</h2><span class="muted small">'+esc(T.naam)+' · '+P.actief(T).length+' deelnemers</span></div><strong>'+pct+'%</strong></div>'+
     '<div class="admin-progress"><i style="width:'+pct+'%"></i></div><div class="row between small muted"><span>'+klaar+' van '+totaal+' speeldagen afgerond</span><span>'+Math.max(0,totaal-klaar)+' resterend</span></div>'+
     '<div class="admin-stages">'+rondeKaarten+'</div></div></section>'+
-    (huidig ? '<section class="sect"><header><h3>Huidige speeldag</h3><span class="chip '+status.cls+'">'+esc(status.tekst)+'</span></header><div class="body stack"><h2>'+esc(P.datumLang(huidig.datum))+'</h2><div class="muted">'+esc(rondePoule(huidig.ronde,huidig.poule))+' · '+esc(locNaam(dagLocatie(huidig.ronde,huidig.poule)))+'</div>'+
+    (huidig ? '<section class="sect admin-current-day"><header><h3>Huidige speeldag</h3><span class="chip '+status.cls+'">'+esc(status.tekst)+'</span></header><div class="body stack"><h2>'+esc(P.datumLang(huidig.datum))+'</h2><div class="muted">'+esc(rondePoule(huidig.ronde,huidig.poule))+' · '+esc(locNaam(dagLocatie(huidig.ronde,huidig.poule)))+'</div>'+
     (rd?'<div class="row small">'+rd.schema.filter(g=>g.w).length+' van '+rd.schema.length+' wedstrijden gespeeld</div><div class="admin-progress"><i style="width:'+(rd.schema.length?Math.round(100*rd.schema.filter(g=>g.w).length/rd.schema.length):0)+'%"></i></div>':'')+
-    playoffAgendaHtml(huidig)+'<div class="row">'+actie+mmDirectKnop(huidig.ronde,huidig.poule)+'<button class="btn sec" data-act="tab" data-tab="dag">Alle speeldagen</button></div></div></section>' : '<section class="sect"><div class="body stack"><h3>Volgende stap</h3>'+actie+'</div></section>')+
+    playoffAgendaHtml(huidig)+'<div class="row admin-current-actions">'+actie+mmDirectKnop(huidig.ronde,huidig.poule)+'<button class="btn sec" data-act="tab" data-tab="dag">Alle speeldagen</button></div></div></section>' : '<section class="sect"><div class="body stack"><h3>Volgende stap</h3>'+actie+'</div></section>')+
     '<section class="sect"><header><h3>Komende speeldagen</h3><button class="btn sec sm" data-act="tab" data-tab="planning">Planning</button></header><div class="body daglist">'+(open.slice(0,5).map(d=>{const st=dagStatus(d.ronde,d.poule);return '<button class="dagrow" data-act="open-dag" data-key="'+esc(d.ronde)+'" data-nr="'+d.poule+'"><div class="dd">'+P.isoNaarDatum(d.datum).getDate()+'<small>'+esc(P.MAANDEN[P.isoNaarDatum(d.datum).getMonth()].slice(0,3))+'</small></div><div><b>'+esc(rondePoule(d.ronde,d.poule))+'</b><div class="muted small">'+esc(P.hoofd(P.dagNaam(d.datum)))+'</div></div><span class="chip '+st.cls+'">'+esc(st.kort)+'</span></button>';}).join('')||'<p class="muted">Geen komende speeldagen.</p>')+'</div></section></div>';
 }
 
