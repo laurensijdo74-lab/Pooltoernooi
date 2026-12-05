@@ -5384,6 +5384,7 @@ function dagDetailHtml(key, nr) {
 function updateTvPlayoffPhase(){
  const root=document.querySelector('.viewer-pending-playoff');
  if(!root)return;
+ if(recapEnabled()&&recapCursor.upcoming){root.classList.toggle('tv-show-playoff',Math.floor((Date.now()-recapCursor.start)/30000)%2===0);return;}
  const target=countdownTarget();
  if(!target||!target.playoff){
    const d=UI.dag&&P.planDag(T,UI.dag.key,UI.dag.nr);
@@ -5975,7 +5976,7 @@ function recapDuration(entry){
  if(entry.final)return 30000;
  const p=P.zoekPoule(T,entry.d.ronde,entry.d.poule);
  if(entry.upcoming)return p?.spelers.some(P.isPh)?60000:30000;
- const split=p?.schema?.length>1;
+ const split=p?.schema?.length>1 && (!p.pp||p.pp.voltooid||p.ppOvergeslagen) && (!p.fin||p.fin.voltooid);
  return split?(tvWeekendReviewPlayoff(entry.d.ronde,p)?90000:60000):30000;
 }
 function recapPrepare(){
@@ -5995,7 +5996,7 @@ function recapPrepare(){
  UI.tab='dag';UI.dag={key:entry.d.ronde,nr:entry.d.poule};UI.dagLijst=false;
  document.documentElement.classList.remove('viewer-compact');
 }
-setInterval(()=>{if(!recapEnabled()||document.hidden)return;const old=recapCursor.day;recapPrepare();if(old!==recapCursor.day)render();},1000);
+setInterval(()=>{if(document.hidden||(!recapEnabled()&&!recapCursor.signature))return;const old=recapCursor.day, sig=recapCursor.signature;recapPrepare();if(old!==recapCursor.day||sig!==recapCursor.signature)render();},1000);
 
 function render() {
   recapPrepare();
@@ -6009,6 +6010,7 @@ function render() {
     ? '<div class="pool-live-loting-top" id="poolLiveLotingTop">'+topHtml+'</div><div id="poolLiveLotingSpacer" aria-hidden="true"></div>'
     : topHtml) + '<main class="wrap" id="main">' + view() + '</main>' + (UI.scorebord ? scorebordHtml() : '') + poolLiveNieuwsPopupHtml();
   if(recapEnabled()&&recapCursor.final){const a=awardState();if(a)$('#main').innerHTML='<section class="sect"><header><h3>Definitieve toernooistand</h3></header><div class="body">'+a.ids.map((id,i)=>'<div style="font-size:clamp(22px,4vh,48px);padding:1vh 2vw;border-bottom:1px solid var(--line)">'+(i+1)+'. '+esc(P.spelerById(T,id)?.naam||id)+'</div>').join('')+'</div></section>'; }
+  if(recapEnabled()&&recapCursor.day){const h=document.querySelector('.public-dag-kop .body');if(h){const tag=document.createElement('div');tag.style.cssText='font-weight:800;color:var(--accent);font-size:14px';tag.textContent=recapCursor.upcoming?'BINNENKORT':('RECAP - '+(T.tvRecap.mode==='all'?'TOERNOOI':rondeNaam(T.tvRecap.round)));h.prepend(tag);}}
   poolLiveObserveerLotingTop();
   window.scrollTo(0, UI.resetScroll ? 0 : y); UI.resetScroll = false;
   updateViewerCountdown();
