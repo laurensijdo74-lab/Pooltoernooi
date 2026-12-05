@@ -4257,7 +4257,7 @@ function countdownTarget(){
   const selected=UI.dag&&dagen.find(d=>d.ronde===UI.dag.key&&d.poule===UI.dag.nr);
    const d=(selected&&dagStatus(selected.ronde,selected.poule).code!=='klaar')?selected:dagen.find(d=>dagStatus(d.ronde,d.poule).code!=='klaar');
   if(!d)return null;
-  const playoff=!!(UI.dag&&d.ronde===UI.dag.key&&d.poule===UI.dag.nr&&P.zoekPoule(T,d.ronde,d.poule)?.spelers.some(P.isPh));
+  const playoff=!!(P.zoekPoule(T,d.ronde,d.poule)?.spelers.some(P.isPh));
   const hh=playoff?12:14;
   const minute=playoff?30:0;
    // Nederlandse starttijd, ook correct tijdens zomertijd.
@@ -4266,7 +4266,7 @@ function countdownTarget(){
 function countdownHtml(){
   if(!UI.viewer)return '';
   const t=countdownTarget();
-  if(!t || UI.tab!=='dag' || !UI.dag || UI.dag.key!==t.d.ronde || UI.dag.nr!==t.d.poule)return '';
+  if(!t || UI.tab!=='dag' || !UI.dag || (!recapEnabled()&&(UI.dag.key!==t.d.ronde || UI.dag.nr!==t.d.poule)))return '';
   return '<div class="viewer-countdown noprint" id="viewerCountdown" role="timer" aria-label="Aftellen naar de eerstvolgende speeldag"><span class="cd-label">⏱ START OVER</span><span class="cd-value" id="viewerCountdownValue">--</span><span class="cd-date">'+esc(P.datumKort(t.d.datum))+' · '+t.hh+':'+String(t.minute).padStart(2,'0')+'</span></div>';
 }
 function updatePublicDayStatus(){
@@ -4275,13 +4275,13 @@ function updatePublicDayStatus(){
  const st=dagStatus(UI.dag.key,UI.dag.nr);
  const target=countdownTarget();
  const live=!!(st.code!=='klaar' && target && target.ms<=Date.now() && target.d.ronde===UI.dag.key && target.d.poule===UI.dag.nr && st.code!=='klaar');
- el.textContent=st.code==='klaar'?'Gespeeld':live?'● Nu bezig':st.tekst;
+ el.textContent=recapEnabled()?(recapCursor.upcoming?'Binnenkort':'Recap · '+st.tekst):st.code==='klaar'?'Gespeeld':live?'● Nu bezig':st.tekst;
  el.classList.toggle('is-active',live);
 }
 function updateViewerCountdown(){
   updatePublicDayStatus();
    const el=document.getElementById('viewerCountdownValue');if(!el)return;
-  const t=countdownTarget();if(!t || UI.tab!=='dag' || !UI.dag || UI.dag.key!==t.d.ronde || UI.dag.nr!==t.d.poule){el.closest('.viewer-countdown')?.remove();return;}
+  const t=countdownTarget();if(!t || UI.tab!=='dag' || !UI.dag || (!recapEnabled()&&(UI.dag.key!==t.d.ronde || UI.dag.nr!==t.d.poule))){el.closest('.viewer-countdown')?.remove();return;}
   let sec=Math.max(0,Math.ceil((t.ms-Date.now())/1000));
   if(sec===0){el.closest('.viewer-countdown')?.classList.add('is-live');el.innerHTML='<span class="live-dot" aria-hidden="true"></span>LIVE';return;}
    el.closest('.viewer-countdown')?.classList.remove('is-live');
@@ -5490,6 +5490,7 @@ function awardQueuePresentation(el,next){
 }
 function updateFinalePodium(){
  let el=document.getElementById('finalePodium');const a=awardState(),c=T.prijsuitreiking;
+ if(recapEnabled()){awardRemove(el);return;}
  const tv=UI.viewer&&UI.tab==='dag'&&UI.dag?.key==='FIN'&&!mobielWeergave()&&document.documentElement.classList.contains('viewer-tv');
  if(!tv||!a||!c||c.sig!==a.sig||!c.rank){awardRemove(el);return;}
  const elapsed=Math.max(0,Date.now()-c.at),rank=c.rank,review=rank===1&&elapsed>=60000,show=!review||Math.floor((elapsed-60000)/30000)%2===0;
@@ -5958,7 +5959,46 @@ function poolLiveObserveerLotingTop(){
   }
 }
 window.addEventListener('resize',poolLiveMeetLotingTop,{passive:true});
+
+let recapCursor={signature:'',index:0,start:0,day:'',final:false};
+function recapEnabled(){return !!(UI.viewer&&!mobielWeergave()&&T?.tvRecap&&['all','round'].includes(T.tvRecap.mode));}
+function recapEntries(){
+ const cfg=T.tvRecap, days=alleDagen();
+ const done=days.filter(d=>dagStatus(d.ronde,d.poule).code==='klaar');
+ const entries=done.filter(d=>cfg.mode==='all'||d.ronde===cfg.round).map(d=>({d,upcoming:false}));
+ const next=days.find(d=>dagStatus(d.ronde,d.poule).code!=='klaar');
+ if(next)entries.push({d:next,upcoming:true});
+ else if(awardState()){const d=days.find(d=>d.ronde==='FIN');if(d)entries.push({d,final:true});}
+ return entries;
+}
+function recapDuration(entry){
+ if(entry.final)return 30000;
+ const p=P.zoekPoule(T,entry.d.ronde,entry.d.poule);
+ if(entry.upcoming)return p?.spelers.some(P.isPh)?60000:30000;
+ const split=p?.schema?.length>1;
+ return split?(tvWeekendReviewPlayoff(entry.d.ronde,p)?90000:60000):30000;
+}
+function recapPrepare(){
+ const cfg=T?.tvRecap;
+ if(!recapEnabled()){
+  if(recapCursor.signature){recapCursor={signature:'',index:0,start:0,day:'',final:false};const d=actueleSpeeldag();if(d){UI.dag={key:d.ronde,nr:d.poule};UI.tab='dag';}}
+  return;
+ }
+ const entries=recapEntries();if(!entries.length)return;
+ const signature=JSON.stringify([T.id,cfg,entries.map(e=>[e.d.ronde,e.d.poule,!!e.upcoming,!!e.final])]);
+ if(signature!==recapCursor.signature){recapCursor={signature,index:0,start:Date.now(),day:'',final:false};}
+ let entry=entries[recapCursor.index];
+ if(Date.now()-recapCursor.start>=recapDuration(entry)){recapCursor.index=(recapCursor.index+1)%entries.length;recapCursor.start=Date.now();entry=entries[recapCursor.index];recapCursor.day='';}
+ const day=entry.d.ronde+':'+entry.d.poule+':'+recapCursor.index;
+ if(day!==recapCursor.day){stopTvReviewTransition();tvReviewStarted=recapCursor.start;tvReviewDay=(T.id||'')+':'+entry.d.ronde+':'+entry.d.poule+':review';tvReviewLastPhase=null;recapCursor.day=day;}
+ recapCursor.final=!!entry.final;recapCursor.upcoming=!!entry.upcoming;
+ UI.tab='dag';UI.dag={key:entry.d.ronde,nr:entry.d.poule};UI.dagLijst=false;
+ document.documentElement.classList.remove('viewer-compact');
+}
+setInterval(()=>{if(!recapEnabled()||document.hidden)return;const old=recapCursor.day;recapPrepare();if(old!==recapCursor.day)render();},1000);
+
 function render() {
+  recapPrepare();
   const app = $('#app'); if (!app) return;
   const y = window.scrollY, focusId = UI.focusId; UI.focusId = null;
   document.documentElement.classList.toggle('viewer-tv', UI.viewer && !mobielWeergave());
@@ -5968,6 +6008,7 @@ function render() {
   app.innerHTML = (lotingOpen
     ? '<div class="pool-live-loting-top" id="poolLiveLotingTop">'+topHtml+'</div><div id="poolLiveLotingSpacer" aria-hidden="true"></div>'
     : topHtml) + '<main class="wrap" id="main">' + view() + '</main>' + (UI.scorebord ? scorebordHtml() : '') + poolLiveNieuwsPopupHtml();
+  if(recapEnabled()&&recapCursor.final){const a=awardState();if(a)$('#main').innerHTML='<section class="sect"><header><h3>Definitieve toernooistand</h3></header><div class="body">'+a.ids.map((id,i)=>'<div style="font-size:clamp(22px,4vh,48px);padding:1vh 2vw;border-bottom:1px solid var(--line)">'+(i+1)+'. '+esc(P.spelerById(T,id)?.naam||id)+'</div>').join('')+'</div></section>'; }
   poolLiveObserveerLotingTop();
   window.scrollTo(0, UI.resetScroll ? 0 : y); UI.resetScroll = false;
   updateViewerCountdown();
