@@ -2451,6 +2451,7 @@ function herstelPlayoffPlaats(T, key, winnaar, token, meta) {
 function herstelDerdeVorige(T, key, i) {
   const po = T.derden[key] && T.derden[key][i];
   if (!po) return {ok:false,tekst:'Geen play-off gevonden.'};
+  if (derdeVergrendeld(T,key,i)) return {ok:false,tekst:'Ontgrendel eerst de play-off.'};
   if (po.forfait) return {ok:false,tekst:'Herstel eerst de walk-over.'};
   const g = po.games.filter(x => x.w).sort((a,b) => (b.t||0)-(a.t||0))[0];
   if (!g) return {ok:false,tekst:'Geen gespeelde play-offwedstrijd gevonden.'};
@@ -2463,6 +2464,7 @@ function herstelDerdeVorige(T, key, i) {
 }
 function herstelVorige(T, key, nr) {
   const p = zoekPoule(T, key, nr); if (!p) return null;
+  if (vergrendeld(T,key,nr)) return {vergrendeld:true};
   if (isFinale(T, p) && p.fin && p.fin.plaatsen.length) {
     let b = null;
     p.fin.plaatsen.forEach(pl => pl.pp.stappen.forEach(s => s.games.forEach(g => { if (g.w && (!b || g.t >= b.t)) b = g; })));
@@ -4405,7 +4407,7 @@ function derdeBlokHtml(key, i) {
   const walkover = po.forfait ? '<div class="note good small"><b>Walk-over wegens verhindering:</b> ' + esc(spelerNaam(po.forfait.winnaar)) + ' gaat door; ' + esc(spelerNaam(po.forfait.afwezig)) + ' was verhinderd.</div>' : '';
   return '<div class="sect playoff-block public-match-card"><header><h3>Play-off beste nummer 3</h3><span class="chip ' + (po.winnaar ? 'ok' : 'warn') + '">' + (po.winnaar ? 'Beslist: ' + esc(spelerNaam(po.winnaar)) + ' gaat door' : 'Wacht op uitslag') + '</span></header><div class="body stack">' + walkover +
     '<p class="small">De nummers 3 van poule ' + (2 * i + 1) + ' en ' + (2 * i + 2) + ' hebben evenveel punten. De winnaar gaat door naar de volgende ronde.</p>' +
-    '<div class="row admin-playoff-controls" style="align-items:flex-end;gap:10px">' + (gestart ? '' : fSel) + (UI.viewer || gestart ? '' : '<button class="btn sec sm noprint" data-act="d-swap-start" data-key="' + key + '" data-i="' + i + '"' + (gestart || !!po.forfait || !!po.winnaar ? ' disabled' : '') + '>⇄ Startteam wisselen</button>') + (UI.viewer ? '' : (po.forfait ? '<button class="btn sec sm noprint" data-act="d-walkover-reset" data-key="' + key + '" data-i="' + i + '">Walk-over ongedaan maken</button>' : (vast ? '<button class="btn sec sm noprint" data-act="derde-ontgrendel" data-key="' + key + '" data-i="' + i + '">🔒 Ontgrendelen</button>' : ''))) + '</div>' + (UI.viewer ? '' : '<div class="row">'+(po.games.some(g=>g.w)?'<button class="btn sec sm noprint" data-act="d-herstel" data-key="'+key+'" data-i="'+i+'">Herstel vorige play-offwedstrijd</button>':'')+'<button class="btn danger sm noprint" data-act="d-ongedaan" data-key="' + key + '" data-i="' + i + '">Play-off ongedaan maken</button></div><div class="row small" style="gap:10px"><span class="muted">De speler links breekt.</span><button class="btn sec sm noprint" data-act="d-loot-breaks" data-key="' + key + '" data-i="' + i + '"' + (vast || gestart ? ' disabled' : '') + '>🎲 Loot wie breekt</button><button class="btn sec sm noprint" data-act="d-walkover" data-key="' + key + '" data-i="' + i + '"' + (vast || po.winnaar ? ' disabled' : '') + '>Winst wegens verhindering</button></div>') + '<div class="admin-playoff-stand"><table><thead><tr><th>Speler</th><th>Ptn</th><th>Status</th></tr></thead><tbody><tr><td><span class="admin-playoff-team">'+ball(1)+'<span>'+esc(spelerNaam(po.a))+'</span></span></td><td class="admin-playoff-wins">'+(wins[po.a]||0)+'</td><td class="admin-playoff-status">'+(po.winnaar===po.a?'Winnaar':po.winnaar?'–':'In strijd')+'</td></tr><tr><td><span class="admin-playoff-team">'+ball(2)+'<span>'+esc(spelerNaam(po.b))+'</span></span></td><td class="admin-playoff-wins">'+(wins[po.b]||0)+'</td><td class="admin-playoff-status">'+(po.winnaar===po.b?'Winnaar':po.winnaar?'–':'In strijd')+'</td></tr></tbody></table></div>'+'<div class="games public-match-list">' + gameKopHtml() + rijen + '</div><div class="row small" style="gap:12px"><span class="row gap-s">' + esc(spelerNaam(po.a)) + ' <b>' + wins[po.a] + '</b></span><span class="muted">·</span><span class="row gap-s">' + esc(spelerNaam(po.b)) + ' <b>' + wins[po.b] + '</b></span></div></div></div>';
+    '<div class="row admin-playoff-controls" style="align-items:flex-end;gap:10px">' + (gestart ? '' : fSel) + (UI.viewer || gestart ? '' : '<button class="btn sec sm noprint" data-act="d-swap-start" data-key="' + key + '" data-i="' + i + '"' + (gestart || !!po.forfait || !!po.winnaar ? ' disabled' : '') + '>⇄ Startteam wisselen</button>') + (UI.viewer ? '' : (po.forfait ? '<button class="btn sec sm noprint" data-act="d-walkover-reset" data-key="' + key + '" data-i="' + i + '">Walk-over ongedaan maken</button>' : (vast ? '<button class="btn sec sm noprint" data-act="derde-ontgrendel" data-key="' + key + '" data-i="' + i + '">🔒 Ontgrendelen</button>' : ''))) + '</div>' + (UI.viewer ? '' : '<div class="row">'+(!vast && po.games.some(g=>g.w)?'<button class="btn sec sm noprint" data-act="d-herstel" data-key="'+key+'" data-i="'+i+'">Herstel vorige play-offwedstrijd</button>':'')+'<button class="btn danger sm noprint" data-act="d-ongedaan" data-key="' + key + '" data-i="' + i + '">Play-off ongedaan maken</button></div><div class="row small" style="gap:10px"><span class="muted">De speler links breekt.</span><button class="btn sec sm noprint" data-act="d-loot-breaks" data-key="' + key + '" data-i="' + i + '"' + (vast || gestart ? ' disabled' : '') + '>🎲 Loot wie breekt</button><button class="btn sec sm noprint" data-act="d-walkover" data-key="' + key + '" data-i="' + i + '"' + (vast || po.winnaar ? ' disabled' : '') + '>Winst wegens verhindering</button></div>') + '<div class="admin-playoff-stand"><table><thead><tr><th>Speler</th><th>Ptn</th><th>Status</th></tr></thead><tbody><tr><td><span class="admin-playoff-team">'+ball(1)+'<span>'+esc(spelerNaam(po.a))+'</span></span></td><td class="admin-playoff-wins">'+(wins[po.a]||0)+'</td><td class="admin-playoff-status">'+(po.winnaar===po.a?'Winnaar':po.winnaar?'–':'In strijd')+'</td></tr><tr><td><span class="admin-playoff-team">'+ball(2)+'<span>'+esc(spelerNaam(po.b))+'</span></span></td><td class="admin-playoff-wins">'+(wins[po.b]||0)+'</td><td class="admin-playoff-status">'+(po.winnaar===po.b?'Winnaar':po.winnaar?'–':'In strijd')+'</td></tr></tbody></table></div>'+'<div class="games public-match-list">' + gameKopHtml() + rijen + '</div><div class="row small" style="gap:12px"><span class="row gap-s">' + esc(spelerNaam(po.a)) + ' <b>' + wins[po.a] + '</b></span><span class="muted">·</span><span class="row gap-s">' + esc(spelerNaam(po.b)) + ' <b>' + wins[po.b] + '</b></span></div></div></div>';
 }
 function bronnenPh(key, p) {
   const vk = P.vorigeKey(T, key), pool = {}, derde = {};
@@ -4588,10 +4590,7 @@ function dagDetailHtml(key, nr) {
   let actief = null;
   try { actief = actieveActie(key, p); }
   catch(err) { console.error('POOL: actieve play-off kon niet worden bepaald', err); }
-  const vorigeRondeKey = P.vorigeKey(T, key);
-  const eerdereDerden = vorigeRondeKey ? (T.derden?.[vorigeRondeKey] || []) : [];
-  const herstelbareDerde = Object.keys(eerdereDerden).map(Number).find(i => { const po = eerdereDerden[i]; return po && Array.isArray(po.games) && po.games.some(g => g.w); }) ?? -1;
-  const laatste = P.laatsteGame(p), kanHerstel = !!laatste || (p.pp && p.pp.stappen.some(x => x.games.some(g => g.w))) || herstelbareDerde >= 0;
+  const kanHerstel = !!herstelDoel(key,nr);
   const viewerRefresh = UI.viewer ? '<button class="btn accent viewer-refresh" data-act="viewer-refresh" aria-label="Vernieuwen" title="Haal de actuele stand op">↻</button>' : '';
   const beheerKnoppen = '<button class="btn sec sm" data-act="scorebord">Scorebord</button><button class="btn sec sm" data-act="scorebord-venster" title="Opent het scorebord in een eigen venster, bijvoorbeeld voor een tweede scherm of tv">Scorebord in eigen venster</button><button class="btn sec sm" data-act="print">Afdrukken</button>';
   const ondertitel = UI.viewer ? P.datumLang(d.datum) : P.datumLang(d.datum) + ' · ' + locNaam(dagLocatie(key, nr));
@@ -5057,7 +5056,7 @@ function mmRender(){
  const twoTeamPlayoff=(data.act==='ppwin'&&stepBefore?.groep?.length===2)||data.act==='dwin';
  mmBusy=true;mmRender();try{await ACT[data.act]({dataset:data});if(twoTeamPlayoff){mmTransition=null;clearInterval(mmTimer);}else if(T.id===id&&T.gewijzigd!==before&&UI.matchMode&& !['waiting','pause'].includes(manualPauseState(P.zoekPoule(T,UI.dag.key,UI.dag.nr)).phase)){mmTransition={id,day,name:P.naamVan(T,data.w),end:Date.now()+11000};clearInterval(mmTimer);mmTimer=setInterval(()=>{if(!mmTransition||Date.now()>=mmTransition.end){mmTransition=null;clearInterval(mmTimer);}mmRender();},250);}}finally{mmBusy=false;mmRender();}
  });
- const undo=$('#mm-undo',ov);if(undo)undo.onclick=async()=>{if(mmBusy)return;mmDraft=null;mmSelected=null;mmBusy=true;try{await herstelVorige(UI.dag.key,UI.dag.nr);}finally{mmBusy=false;mmRender();}};
+ const undo=$('#mm-undo',ov);if(undo&&!herstelDoel(UI.dag.key,UI.dag.nr))undo.remove();else if(undo)undo.onclick=async()=>{if(mmBusy)return;mmDraft=null;mmSelected=null;mmBusy=true;try{await herstelVorige(UI.dag.key,UI.dag.nr);}finally{mmBusy=false;mmRender();}};
 }
 
 setInterval(()=>{if(!UI.matchMode||UI.tab!=='dag'||!UI.dag||mmBusy)return;const p=P.zoekPoule(T,UI.dag.key,UI.dag.nr);if(!p)return;const phase=manualPauseState(p).phase;if(phase==='pause'||document.getElementById('mm-pause'))mmRender();},1000);
@@ -5251,30 +5250,45 @@ async function actDerdeWin(b) {
   const was = po.winnaar;
   const res = P.zetDerdeUitslag(T, key, i, gnr, g.w === w ? null : w);
   if (!res.ok) { toast(res.tekst || 'Uitslag niet opgeslagen.', true); return; }
+  if(UI.tab==='dag'&&UI.dag&&P.vorigeKey(T,UI.dag.key)===key)po.herstelSpeeldag=UI.dag.key+':'+UI.dag.nr;
   commit();
   if (!was && res.winnaar) toast(spelerNaam(res.winnaar) + ' wint de play-off en gaat door.');
 }
 
-async function herstelVorige(key, nr) {
-  if (await volgordeGeblokkeerd()) return;
-  const huidigePoule = P.zoekPoule(T,key,nr);
-  const heeftEigenUitslag = !!(huidigePoule && (P.laatsteGame(huidigePoule) || (huidigePoule.pp && huidigePoule.pp.stappen.some(st => st.games.some(g => g.w)))));
-  if (!heeftEigenUitslag) {
-    const vorige = P.vorigeKey(T,key);
-    const playoffs = vorige ? (T.derden?.[vorige] || []) : [];
-    const i = Object.keys(playoffs).map(Number).find(i => { const po = playoffs[i]; return po && Array.isArray(po.games) && po.games.some(g => g.w); }) ?? -1;
-    if (i >= 0) {
-      if (!(await bevestig('De laatste play-offwedstrijd uit de vorige ronde herstellen? De eventuele winnaar wordt weer een open plaats. Reeds gespeelde wedstrijden in de volgende ronde worden beschermd.', {titel:'Vorige play-off herstellen?',ja:'Herstellen'}))) return;
-      maakHerstelpunt('Voor herstel vorige play-offwedstrijd');
-      const result = P.herstelDerdeVorige(T,vorige,i);
-      if (!result.ok) {toast(result.tekst || 'Herstel niet mogelijk',true);return;}
-      commit();toast('Play-offwedstrijd '+result.nr+' opnieuw geopend.');return;
-    }
+function herstelDoel(key,nr) {
+  const p=P.zoekPoule(T,key,nr); if(!p || P.vergrendeld(T,key,nr)) return null;
+  const last=games=>(games||[]).filter(g=>g.w).reduce((a,g)=>!a||(g.t||0)>=(a.t||0)?g:a,null);
+  let g=last((p.fin?.plaatsen||[]).flatMap(pl=>pl.pp.stappen.flatMap(st=>st.games)));
+  if(!g) for(const st of [...(p.pp?.stappen||[])].reverse()){g=last(st.games);if(g)break;}
+  if(g)return {key,nr,g,label:'Play-off'};
+  g=P.laatsteGame(p);if(g)return {key,nr,g,label:'Reguliere wedstrijd'};
+  const bron=bronnenPh(key,p), vk=bron.vk;
+  if(!vk)return null;
+  const kandidaten=[];
+  for(const [i,po] of Object.entries(T.derden?.[vk]||{})){
+    if(!po||po.forfait||P.derdeVergrendeld(T,vk,+i))continue;
+    if(!bron.derde[i] && po.herstelSpeeldag!==key+':'+nr)continue;
+    const g=last(po.games);if(g)kandidaten.push({key:vk,i:+i,g,label:'Play-off beste nummer 3'});
   }
-  const r = P.herstelVorige(T, key, nr);
-  if (r && (r.vergrendeld || r.fout)) { toast(r.fout || 'Deze speeldag is vergrendeld.', true); return; }
-  if (!r) { toast('Er is nog geen wedstrijd om te herstellen.', true); return; }
-  toast(r.soort === 'pp' ? 'Play-offwedstrijd ' + r.nr + ' is opnieuw geopend.' : 'Wedstrijd ' + r.nr + ' is opnieuw geopend.'); commit();
+  return kandidaten.sort((a,b)=>(b.g.t||0)-(a.g.t||0))[0]||null;
+}
+let herstelBezig=false;
+async function veiligHerstel(get, uitvoer) {
+  if(herstelBezig||UI.viewer)return;
+  herstelBezig=true;
+  try {
+    const d=get();if(!d){toast('Geen herstelbare wedstrijd. Ontgrendel zo nodig eerst de betreffende speeldag of play-off.',true);return;}
+    const sig=JSON.stringify([T.id,T.gewijzigd,UI.dag,d]);
+    if(!await bevestig('<b>'+esc(d.label)+' · Wedstrijd '+esc(d.g.nr)+'</b><br>'+esc(spelerNaam(d.g.a))+' – '+esc(spelerNaam(d.g.b))+'<br>Geregistreerde winnaar: <b>'+esc(spelerNaam(d.g.w))+'</b><br><br>Deze uitslag wordt verwijderd en de stand opnieuw berekend.',{titel:'Vorige wedstrijd herstellen?',ja:'Herstellen',nee:'Annuleren',gevaar:true}))return;
+    const now=get();if(!now||JSON.stringify([T.id,T.gewijzigd,UI.dag,now])!==sig){toast('De wedstrijdgegevens zijn gewijzigd. Probeer opnieuw.',true);return;}
+    if(!maakHerstelpunt('Voor herstel '+d.label+' '+d.g.nr)){toast('Herstelpunt maken mislukt. Er is niets gewijzigd.',true);return;}
+    const r=uitvoer(now);if(!r||r.ok===false||r.fout||r.vergrendeld){toast(r?.tekst||r?.fout||'Herstel niet mogelijk.',true);return;}
+    mmTransition=null;mmSelected=null;mmDraft=null;commit();toast('Wedstrijd '+r.nr+' opnieuw geopend.');
+  } finally {herstelBezig=false;}
+}
+async function herstelVorige(key,nr){
+  if(await volgordeGeblokkeerd())return;
+  return veiligHerstel(()=>herstelDoel(key,nr),d=>d.i!==undefined?P.herstelDerdeVorige(T,d.key,d.i):P.herstelVorige(T,key,nr));
 }
 
 /* ---------- wisselen en vervangen ---------- */
@@ -5570,11 +5584,7 @@ const ACT = {
   },
   async 'd-herstel'(b) {
     const key=b.dataset.key,i=+b.dataset.i;
-    if (!(await bevestig('De laatst gespeelde play-offwedstrijd wordt heropend. Een eventuele winnaar in de volgende ronde wordt weer een open play-offplaats.',{titel:'Play-offwedstrijd herstellen?',ja:'Herstellen'}))) return;
-    maakHerstelpunt('Voor herstel play-off beste nummer 3');
-    const r=P.herstelDerdeVorige(T,key,i);
-    if(!r.ok){toast(r.tekst||'Herstel niet mogelijk',true);return;}
-    commit();toast('Play-offwedstrijd '+r.nr+' heropend.');
+    return veiligHerstel(()=>{const po=T.derden?.[key]?.[i];if(!po||po.forfait||P.derdeVergrendeld(T,key,i))return null;const g=po.games.filter(g=>g.w).sort((a,b)=>(b.t||0)-(a.t||0))[0];return g?{key,i,g,label:'Play-off beste nummer 3'}:null;},d=>P.herstelDerdeVorige(T,d.key,d.i));
   },
   herstel(b) { herstelVorige(b.dataset.key, +b.dataset.nr); },
   async ontgrendel(b) { if (!(await bevestig('Deze speeldag is afgerond. Ontgrendelen is bedoeld om een fout te herstellen; wijzigingen kunnen de stand en de doorgang veranderen.', { titel: 'Speeldag ontgrendelen?', ja: 'Ontgrendelen' }))) return; P.zetOntgrendeld(T, b.dataset.key, +b.dataset.nr, true); commit(); toast('Speeldag ontgrendeld'); },
