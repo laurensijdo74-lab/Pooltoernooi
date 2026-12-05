@@ -6,8 +6,8 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
-<meta name="pool-release" content="2026.12.05-recap.2">
-<!-- Changelog 2026.12.05-recap.2: recap 10s per onderdeel; volledige speeldag fade 1.2s uit / 1.6s in. Bron SHA256 b72b3a190e5fda6884aee3244e24a68385128b94a9df3f991c73e1f5671cd73e -->
+<meta name="pool-release" content="2026.12.05-recap.3">
+<!-- Changelog 2026.12.05-recap.3: recap 10s per onderdeel; volledige speeldag fade 1.2s uit / 1.6s in. Bron SHA256 b72b3a190e5fda6884aee3244e24a68385128b94a9df3f991c73e1f5671cd73e -->
 <meta name="theme-color" content="#17613f">
 <link rel="manifest" href="./manifest.webmanifest?v=pool-red-1">
 <link rel="icon" type="image/png" sizes="192x192" href="./pool-live-red-192.png">
@@ -1839,7 +1839,7 @@ html.viewer-tv.tv-recap-active .games.tv-review-fade-out > *{animation-duration:
 html.viewer-tv.tv-recap-active .games.tv-review-fade-in > *{animation-duration:1.6s!important}
 @media(prefers-reduced-motion:reduce){html.viewer-tv.tv-recap-active #main{opacity:1!important}}
 </style>
-<!-- Play-off kwalificatiecorrectie 2026.12.05-recap.2; bron SHA256 51c109f4df62fbaaa7023e4bf4c43ce918dad094ace2e8570515e897bf59ae55 -->
+<!-- Play-off kwalificatiecorrectie 2026.12.05-recap.3; bron SHA256 51c109f4df62fbaaa7023e4bf4c43ce918dad094ace2e8570515e897bf59ae55 -->
 </head>
 <body>
 <div id="app"></div>
@@ -2599,7 +2599,7 @@ function synchroniseerPoule(T, poule) {
     poule.pp = null; delete poule.ppLater; delete poule.ppOvergeslagen;
   }
   if (poule.ppOvergeslagen && gg && poule.ppOvergeslagen === k + ':' + gg.ids.slice().sort().join(',')) { poule.pp = null; return; }
-  const gespeeld = !!(poule.pp && poule.pp.stappen.some(s => s.games.some(g => g.w)));
+  const gespeeld = !!(poule.pp && (poule.pp.voltooid || poule.pp.stappen.some(s => s.forfait || s.games.some(g => g.w))));
   if (!gg) { if (gespeeld) { evalPpKeten(poule.pp); return; } poule.pp = null; return; }
   const sleutel = k + ':' + gg.ids.slice().sort().join(',');
   if (poule.pp && poule.pp.sleutel !== sleutel && !gespeeld) poule.pp = null;
@@ -4083,7 +4083,7 @@ function poolLiveSwitcherHtml(){
     '<div class="pool-live-menu-title">Kies een openbaar toernooi</div>'+
     item('__auto__','Automatisch',auto?'Actueel: '+auto.naam:'Kies het actuele toernooi')+
     poolLiveToernooien.map(t=>item(t.id,t.naam,(t.locatieNaam&&t.locatieNaam!==t.naam)?t.locatieNaam:'')).join('')+
-    '<div class="pool-live-menu-title">Versie 2026.12.05-recap.2 · Recap 10 sec, rustige dagovergang</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
+    '<div class="pool-live-menu-title">Versie 2026.12.05-recap.3 · Recap 10 sec, rustige dagovergang</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
 }
 function poolLiveFout(bericht){
   document.title='POOL LIVE – openbare toernooien';
@@ -4167,17 +4167,13 @@ async function poolLiveStart(){
 }
 /* ---------- status per speeldag ---------- */
 function dagStatus(key, nr) {
-  // Publiek: reguliere wedstrijden zijn gespeeld, ook bij een uitgestelde play-off.
-  if (UI.viewer && P.rondeGeloot(T, key)) {
-    const poule = P.zoekPoule(T, key, nr);
-    if (poule && P.reguliereKlaar(poule) && (key !== 'FIN' || P.pouleAfgerond(T,poule))) return { code: 'klaar', cls: 'ok', tekst: 'Gespeeld', kort: 'Gespeeld' };
-  }
   if (!P.rondeGeloot(T, key)) return { code: 'gepland', cls: '', tekst: 'Nog niet geloot', kort: 'Gepland' };
   const p = P.zoekPoule(T, key, nr);
   if (!p) return { code: 'gepland', cls: '', tekst: 'Gepland', kort: 'Gepland' };
   if (p.spelers.some(P.isPh)) return { code: 'wacht', cls: 'warn', tekst: 'Wacht op play-off', kort: 'Wacht' };
   const gespeeld = p.schema.filter(g => g.w).length;
   if (P.pouleAfgerond(T, p)) return { code: 'klaar', cls: 'ok', tekst: 'Gespeeld', kort: 'Gespeeld' };
+  if (P.reguliereKlaar(p) && p.pp && !p.pp.voltooid && p.ppLater) return {code:'klaar',cls:'ok',tekst:'Gespeeld · play-off volgt later',kort:'Gespeeld'};
   if (P.reguliereKlaar(p) && p.pp && !p.pp.voltooid) return { code: 'playoff', cls: 'warn', tekst: 'Play-off nodig', kort: 'Play-off' };
   if (gespeeld === 0) return { code: 'open', cls: 'info', tekst: 'Klaar om te spelen', kort: 'Open' };
   return { code: 'bezig', cls: 'info', tekst: 'Bezig · ' + gespeeld + '/' + p.schema.length, kort: gespeeld + '/' + p.schema.length };
@@ -5431,6 +5427,7 @@ function notePlayoffResolution(oldT,newT){
   for(const np of after.poules){const op=before.poules.find(p=>p.nr===np.nr);if(!op)continue;
    for(let i=0;i<np.spelers.length;i++){
     const old=op.spelers[i],now=np.spelers[i];
+    if(!P.isPh(old)&&P.isPh(now))tvPlayoffAnnouncement=null;
     if(P.isPh(old)&&now&&!P.isPh(now)&&old!==now){
      const player=P.spelerById(newT,now);if(player){tvPlayoffAnnouncement={name:player.naam,until:Date.now()+120000,day:currentAmsterdamDay()};return;}
     }
