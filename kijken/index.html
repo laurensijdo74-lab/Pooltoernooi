@@ -6,8 +6,8 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
-<meta name="pool-release" content="2026.12.05-recap.1">
-<!-- Changelog 2026.12.05-recap.1: recap 10s per onderdeel; volledige speeldag fade 1.2s uit / 1.6s in. Bron SHA256 b72b3a190e5fda6884aee3244e24a68385128b94a9df3f991c73e1f5671cd73e -->
+<meta name="pool-release" content="2026.12.05-recap.2">
+<!-- Changelog 2026.12.05-recap.2: recap 10s per onderdeel; volledige speeldag fade 1.2s uit / 1.6s in. Bron SHA256 b72b3a190e5fda6884aee3244e24a68385128b94a9df3f991c73e1f5671cd73e -->
 <meta name="theme-color" content="#17613f">
 <link rel="manifest" href="./manifest.webmanifest?v=pool-red-1">
 <link rel="icon" type="image/png" sizes="192x192" href="./pool-live-red-192.png">
@@ -1839,6 +1839,7 @@ html.viewer-tv.tv-recap-active .games.tv-review-fade-out > *{animation-duration:
 html.viewer-tv.tv-recap-active .games.tv-review-fade-in > *{animation-duration:1.6s!important}
 @media(prefers-reduced-motion:reduce){html.viewer-tv.tv-recap-active #main{opacity:1!important}}
 </style>
+<!-- Play-off kwalificatiecorrectie 2026.12.05-recap.2; bron SHA256 51c109f4df62fbaaa7023e4bf4c43ce918dad094ace2e8570515e897bf59ae55 -->
 </head>
 <body>
 <div id="app"></div>
@@ -2570,31 +2571,33 @@ function rondeKeyVan(T, poule) { for (const k of Object.keys(T.rondes)) { const 
 /* Rondes met "beste nummer 3 per weekend": heeft de nummer 3 van deze poule meer punten dan de nummer 3 van de andere
    poule van het weekend, dan gaat die nummer 3 sowieso door. Een gelijke stand om plek 2 en 3 heeft dan geen play-off nodig,
    want ook de speler die als derde eindigt gaat door. */
-function derdeZeker(T, poule) {
-  const key = rondeKeyVan(T, poule); if (!key) return false;
-  const pr = planRonde(T, key); if (!pr || !pr.derden) return false;
+function derdeVergelijking(T, poule) {
+  const key = rondeKeyVan(T, poule), pr = key && planRonde(T, key);
+  if (!pr || !pr.derden || !reguliereKlaar(poule)) return 0;
   const pi = derdePaarIndexVoorPoule(T, key, poule.nr);
-  if (pi < 0) return false;
-  const partner = derdeBronPoules(T, key, pi).find(p => p.nr !== poule.nr);
-  if (!partner || !reguliereKlaar(partner) || !reguliereKlaar(poule)) return false;
-  const rate = p => { const rw = standPoule(T, p); return rw.length >= 3 ? rw[2].punten / Math.max(1, rw[2].totaal) : null; };
-  const a = rate(poule), b = rate(partner); if (a === null || b === null) return false;
-  return a > b + 1e-9;
+  const partner = pi >= 0 && derdeBronPoules(T, key, pi).find(p => p !== poule);
+  const rows = standPoule(T, poule);
+  if (!partner || rows.length < 3) return 0;
+  const rate = rows[2].punten / Math.max(1, rows[2].totaal);
+  const bereik = derdeBereik(partner);
+  return rate < bereik.min - 1e-9 ? -1 : rate > bereik.max + 1e-9 ? 1 : 0;
 }
+function derdeZeker(T, poule) { return derdeVergelijking(T, poule) === 1; }
 /* Houdt het play-off-blok van de poule in sync met de uitslagen. */
 function synchroniseerPoule(T, poule) {
   if (isFinale(T, poule)) { synchroniseerFinale(T, poule); return; }
   if (!reguliereKlaar(poule)) { poule.pp = null; return; }
   const rows = standPoule(T, poule);
   const pr = planRonde(T, rondeKeyVan(T, poule));
-  // Een gelijke 3e plaats moet op dezelfde speeldag via een play-off beslist
-  // worden, ook als de andere poule (zondag) nog niet heeft gespeeld.
-  // Bij een gelijke stand op de grens van plek 2 heeft die beslissing voorrang:
-  // eerst de twee rechtstreeks geplaatsten bepalen.
+  const vergelijking = derdeVergelijking(T, poule);
   const gelijkOmTweede = !!grensGroep(rows, DOORGAAN);
-  const k = pr && pr.derden && (!gelijkOmTweede || derdeZeker(T, poule))
+  const k = pr && pr.derden && vergelijking !== -1 && (!gelijkOmTweede || vergelijking === 1)
     ? DOORGAAN + 1 : DOORGAAN;
   const gg = grensGroep(rows, k);
+  // Een niet meer kwalificerende derde plaats vereist geen ongespeelde play-off.
+  if (vergelijking === -1 && poule.pp && poule.pp.k === 3 && !poule.pp.voltooid) {
+    poule.pp = null; delete poule.ppLater; delete poule.ppOvergeslagen;
+  }
   if (poule.ppOvergeslagen && gg && poule.ppOvergeslagen === k + ':' + gg.ids.slice().sort().join(',')) { poule.pp = null; return; }
   const gespeeld = !!(poule.pp && poule.pp.stappen.some(s => s.games.some(g => g.w)));
   if (!gg) { if (gespeeld) { evalPpKeten(poule.pp); return; } poule.pp = null; return; }
@@ -2928,6 +2931,16 @@ function derdeStatus(T, key, i) {
   const r = T.rondes[key];
   const [pa, pb] = derdeBronPoules(T, key, i);
   if (!pa || !pb) return { status: 'geen' };
+  for (const [win, lose] of [[pa,pb],[pb,pa]]) {
+    if (derdeVergelijking(T, win) === 1 && pouleAfgerond(T, win)) {
+      const winnaar = derdeVan(T, win);
+      if (winnaar) {
+        const ander = reguliereKlaar(lose) && pouleAfgerond(T, lose) ? derdeVan(T, lose) : null;
+        return {status:'beslist', winnaar, a:win===pa?winnaar:ander, b:win===pb?winnaar:ander};
+      }
+    }
+  }
+
   if (!pouleAfgerond(T, pa) || !pouleAfgerond(T, pb)) {
      // Een historisch opgeslagen beste-derde-play-off kan al beslist zijn,
      // terwijl een bronpoule door een uitgestelde interne play-off nog 'open' lijkt.
@@ -4070,7 +4083,7 @@ function poolLiveSwitcherHtml(){
     '<div class="pool-live-menu-title">Kies een openbaar toernooi</div>'+
     item('__auto__','Automatisch',auto?'Actueel: '+auto.naam:'Kies het actuele toernooi')+
     poolLiveToernooien.map(t=>item(t.id,t.naam,(t.locatieNaam&&t.locatieNaam!==t.naam)?t.locatieNaam:'')).join('')+
-    '<div class="pool-live-menu-title">Versie 2026.12.05-recap.1 · Recap 10 sec, rustige dagovergang</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
+    '<div class="pool-live-menu-title">Versie 2026.12.05-recap.2 · Recap 10 sec, rustige dagovergang</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
 }
 function poolLiveFout(bericht){
   document.title='POOL LIVE – openbare toernooien';
