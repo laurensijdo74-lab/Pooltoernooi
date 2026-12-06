@@ -6,7 +6,7 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
-<meta name="pool-release" content="2026.12.05-recap.3">
+<meta name="pool-release" content="2026.12.06-tvplayoff.1">
 <!-- Changelog 2026.12.05-recap.3: recap 10s per onderdeel; volledige speeldag fade 1.2s uit / 1.6s in. Bron SHA256 b72b3a190e5fda6884aee3244e24a68385128b94a9df3f991c73e1f5671cd73e -->
 <meta name="theme-color" content="#17613f">
 <link rel="manifest" href="./manifest.webmanifest?v=pool-red-1">
@@ -1840,6 +1840,13 @@ html.viewer-tv.tv-recap-active .games.tv-review-fade-in > *{animation-duration:1
 @media(prefers-reduced-motion:reduce){html.viewer-tv.tv-recap-active #main{opacity:1!important}}
 </style>
 <!-- Play-off kwalificatiecorrectie 2026.12.05-recap.3; bron SHA256 51c109f4df62fbaaa7023e4bf4c43ce918dad094ace2e8570515e897bf59ae55 -->
+<style id="finale-tv-playoff-balance">
+html.viewer-tv .finale-tv-matches .finale-tv-score{font-size:clamp(13px,min(1.05vw,2.1vh),20px);gap:3px;margin-top:7px;line-height:1.15}
+html.viewer-tv .finale-tv-matches .finale-tv-score>div{padding:3px 8px;align-items:center}
+html.viewer-tv .finale-tv-matches .games{width:100%!important;margin:0!important}
+html.viewer-tv .finale-tv-matches .game .pl .nm{font-size:clamp(16px,min(1.55vw,3vh),29px);line-height:1.15}
+</style>
+<!-- Changelog 2026.12.06-tvplayoff.1: finale-play-off TV: compacte stand, grotere wedstrijdregels via bestaande viewport-fit. Bron SHA256 c3d1d0b847908a2fc0bc59790eb2b525b9fcac29340bdac69de03d034f04a288 -->
 </head>
 <body>
 <div id="app"></div>
@@ -4083,7 +4090,7 @@ function poolLiveSwitcherHtml(){
     '<div class="pool-live-menu-title">Kies een openbaar toernooi</div>'+
     item('__auto__','Automatisch',auto?'Actueel: '+auto.naam:'Kies het actuele toernooi')+
     poolLiveToernooien.map(t=>item(t.id,t.naam,(t.locatieNaam&&t.locatieNaam!==t.naam)?t.locatieNaam:'')).join('')+
-    '<div class="pool-live-menu-title">Versie 2026.12.05-recap.3 · Recap 10 sec, rustige dagovergang</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
+    '<div class="pool-live-menu-title">Versie 2026.12.06-tvplayoff.1 · Grotere finale-play-offwedstrijden</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
 }
 function poolLiveFout(bericht){
   document.title='POOL LIVE – openbare toernooien';
@@ -4417,7 +4424,7 @@ function stopTvReviewTransition(){
 function fitTvMatchRows(){
  if(!UI.viewer||mobielWeergave()||UI.tab!=='dag'||!document.documentElement.classList.contains('viewer-tv')||document.documentElement.classList.contains('viewer-compact'))return;
  const h=window.innerHeight,w=window.innerWidth;
- const lists=Array.from(document.querySelectorAll('.viewer-day-cols>div:first-child .games.public-match-list, .viewer-playoff-top .tv-po-matches .games'));
+ const lists=Array.from(document.querySelectorAll('.viewer-day-cols>div:first-child .games.public-match-list, .viewer-playoff-top .tv-po-matches .games, .finale-tv-matches .games.public-match-list'));
  const visible=el=>el.getClientRects().length&&getComputedStyle(el).display!=='none';
  for(const list of lists){
   if(!visible(list))continue;
