@@ -6,7 +6,7 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
-<meta name="pool-release" content="2026.12.06-tvplayoff.1">
+<meta name="pool-release" content="2026.12.06-tvscore.2">
 <!-- Changelog 2026.12.05-recap.3: recap 10s per onderdeel; volledige speeldag fade 1.2s uit / 1.6s in. Bron SHA256 b72b3a190e5fda6884aee3244e24a68385128b94a9df3f991c73e1f5671cd73e -->
 <meta name="theme-color" content="#17613f">
 <link rel="manifest" href="./manifest.webmanifest?v=pool-red-1">
@@ -1847,6 +1847,20 @@ html.viewer-tv .finale-tv-matches .games{width:100%!important;margin:0!important
 html.viewer-tv .finale-tv-matches .game .pl .nm{font-size:clamp(16px,min(1.55vw,3vh),29px);line-height:1.15}
 </style>
 <!-- Changelog 2026.12.06-tvplayoff.1: finale-play-off TV: compacte stand, grotere wedstrijdregels via bestaande viewport-fit. Bron SHA256 c3d1d0b847908a2fc0bc59790eb2b525b9fcac29340bdac69de03d034f04a288 -->
+<style id="tvscore-release">
+html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl:first-child .nm{padding-left:.65em}
+html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl:first-child{position:relative}
+html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl:first-child:before{content:'';position:absolute;left:5px;top:50%;transform:translateY(-50%);width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0008}
+html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl:last-child{grid-template-columns:1.7em minmax(0,1fr)}
+html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl:last-child .sc{grid-column:1;grid-row:1}
+html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl:last-child .nm{grid-column:2;grid-row:1}
+html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl.win .nm{color:#8ff0b2}
+html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game.actief{box-shadow:inset 0 0 0 2px var(--accent),inset 0 0 12px var(--accent-soft)!important}
+html.viewer-tv[data-theme="karroesel"]:not(.viewer-compact) .tv-readable-list>.game.viewer-game.actief{box-shadow:inset 0 0 0 2px #ffbe43,inset 0 0 12px #ffbe4355!important}
+html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game.actief .nm{font-weight:850!important}
+html.viewer-tv.viewer-singles:not(.viewer-compact) .viewer-day-cols .viewer-stand-table .viewer-team-inner strong{font-size:clamp(17px,min(1.92vw,3.42vh),35px)!important;overflow-wrap:anywhere}
+</style>
+<!-- Changelog 2026.12.06-tvscore.2: grotere singles, centrale scores, breakmarkering, live zekere finaleplaatsen. Bron SHA256 5b14af502db701bb961c473cbc9aad2ab611125e72191f09d5f21ebe7dc6845b -->
 </head>
 <body>
 <div id="app"></div>
@@ -4090,7 +4104,7 @@ function poolLiveSwitcherHtml(){
     '<div class="pool-live-menu-title">Kies een openbaar toernooi</div>'+
     item('__auto__','Automatisch',auto?'Actueel: '+auto.naam:'Kies het actuele toernooi')+
     poolLiveToernooien.map(t=>item(t.id,t.naam,(t.locatieNaam&&t.locatieNaam!==t.naam)?t.locatieNaam:'')).join('')+
-    '<div class="pool-live-menu-title">Versie 2026.12.06-tvplayoff.1 · Grotere finale-play-offwedstrijden</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
+    '<div class="pool-live-menu-title">Versie 2026.12.06-tvscore.2 · TV-scorebord en live eindplaatsen</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
 }
 function poolLiveFout(bericht){
   document.title='POOL LIVE – openbare toernooien';
@@ -4421,6 +4435,11 @@ function stopTvReviewTransition(){
  tvReviewTransitionTimer=null;tvReviewTransitionEndTimer=null;tvReviewTransitionNode=null;
 }
 /* Match display fitting, based on the actual available TV viewport and visible rows. */
+function viewerSingles(){
+ const names=(T.spelers||[]).filter(x=>x.naam&&!x.reserve).map(x=>x.naam);
+ if(/dubbel|doubles/i.test(T.naam||''))return false;
+ return names.length>0 && !names.some(n=>/\s[&+/]\s|\s(?:en|and)\s/i.test(n));
+}
 function fitTvMatchRows(){
  if(!UI.viewer||mobielWeergave()||UI.tab!=='dag'||!document.documentElement.classList.contains('viewer-tv')||document.documentElement.classList.contains('viewer-compact'))return;
  const h=window.innerHeight,w=window.innerWidth;
@@ -4449,8 +4468,9 @@ function fitTvMatchRows(){
   // Preserve a strip of the billiard background, while using more of the empty height.
   const bottom=rows.length>10?Math.min(h-8,Math.max(h*.94,h-60)):Math.min(h-8,Math.max(h*.85,h-145));
   const row=Math.max(22,Math.min(66,Math.floor((bottom-top-reserve-chrome)/rows.length)));
-  const font=Math.max(12,Math.min(32,Math.floor(row*.58),Math.floor(w*.019),Math.floor(rectWidth*.036)));
-  const signature=[row,font,Math.round(rectWidth),rows.map(el=>el.querySelector('.nm')?.textContent||'').join('|')].join(':');
+  const single=viewerSingles();
+   const font=Math.max(12,Math.min(single?42:32,Math.floor(row*(single ? .76 : .58)),Math.floor(w*(single ? .025 : .019)),Math.floor(rectWidth*(single ? .047 : .036))));
+  const signature=[row,font,Math.round(rectWidth),rows.map(el=>Array.from(el.querySelectorAll('.nm,.sc')).map(n=>n.textContent).join(':')+el.className).join('|')].join(':');
   if(list.dataset.tvFitSignature===signature)continue;
   list.dataset.tvFitSignature=signature;
   list.style.setProperty('--tv-match-row',row+'px');
@@ -4929,10 +4949,23 @@ function finaleVastePlaatsen(p) {
  P.synchroniseerPoule(T,p);
  const rows=P.standPoule(T,p);
  function resolve(ids,start,depth){
-  if(start>3)return;
+  if(start>5)return;
   if(ids.length===1){result[ids[0]]=start;return;}
   const item=p.fin?.plaatsen.find(x=>x.sleutel===start+':'+depth+':'+ids.slice().sort().join(','));
-  if(!item?.pp.voltooid)return;
+  if(!item)return;
+   if(!item.pp.voltooid){
+    const st=item.pp.stappen[0], wins=P.ppWins(st);
+    if(st.groep.length>2 && !st.forfait){
+     const remaining=Object.fromEntries(ids.map(id=>[id,0]));
+     for(const g of st.games)if(!g.w){remaining[g.a]++;remaining[g.b]++;}
+     for(const id of ids){
+      const above=ids.filter(x=>x!==id&&wins[x]>wins[id]+remaining[id]).length;
+      const below=ids.filter(x=>x!==id&&wins[x]+remaining[x]<wins[id]).length;
+      if(above+below===ids.length-1&&start+above<=5)result[id]=start+above;
+     }
+    }
+    return;
+   }
   const wins=P.ppWins(item.pp.stappen[0]);
   const sorted=ids.slice().sort((a,b)=>wins[b]-wins[a]);
   for(let i=0;i<sorted.length;){let j=i+1;while(j<sorted.length&&wins[sorted[j]]===wins[sorted[i]])j++;resolve(sorted.slice(i,j),start+i,depth+1);i=j;}
@@ -4947,14 +4980,20 @@ function finaleTvMatches(key,p){
 }
 function standHtml(key, p, compact) {
   const rows = P.standPoule(T, p), klaar = P.pouleAfgerond(T, p);
-  const volgorde = klaar ? P.eindvolgorde(T, p).map(id => rows.find(r => r.id === id)) : rows;
+  let volgorde = klaar ? P.eindvolgorde(T, p).map(id => rows.find(r => r.id === id)) : rows;
+  if(UI.viewer && key==='FIN' && !klaar){
+   const fixed=finaleVastePlaatsen(p), slots=Array(rows.length).fill(null);
+   for(const r of rows)if(fixed[r.id])slots[fixed[r.id]-1]=r;
+   const rest=rows.filter(r=>!fixed[r.id]);
+   volgorde=slots.map(r=>r||rest.shift());
+  }
   const posFn = id => p.spelers.indexOf(id) + 1;
   if (UI.viewer) {
     const showMax = !compact && p.schema.some(g => g.w) && !P.reguliereKlaar(p);
     const final=key==='FIN', fixed=final?finaleVastePlaatsen(p):{};
     const tr = volgorde.map((r, i) => {
       const st = rijStatus(key, p, rows, r, i);
-      return '<tr class="'+st.cls+'"><td class="viewer-team"><span class="viewer-team-inner">'+(fixed[r.id]?'<span class="finale-mini-cup">'+finaleCup(fixed[r.id])+'</span>':ball(P.isPh(r.id)?0:i+1,P.isPh(r.id)?'ph':''))+'<strong>'+(P.isPh(r.id)&&!compact?esc(spelerNaam(r.id)).split(' / ').join('<span class="viewer-ph-break"> / </span>'):esc(spelerNaam(r.id)))+'</strong></span></td>'+
+      return '<tr class="'+st.cls+'"><td class="viewer-team"><span class="viewer-team-inner">'+(fixed[r.id]&&fixed[r.id]<=3?'<span class="finale-mini-cup">'+finaleCup(fixed[r.id])+'</span>':ball(P.isPh(r.id)?0:i+1,P.isPh(r.id)?'ph':''))+'<strong>'+(P.isPh(r.id)&&!compact?esc(spelerNaam(r.id)).split(' / ').join('<span class="viewer-ph-break"> / </span>'):esc(spelerNaam(r.id)))+'</strong></span></td>'+
         '<td class="num"><b>'+r.punten+'</b></td>'+
         (compact?'':'<td class="num">'+r.gespeeld+'</td>')+(showMax?'<td class="num">'+r.max+'</td>':'')+
         (final?'':'<td class="viewer-status">'+st.chip+'</td>')+'</tr>';
@@ -6041,6 +6080,7 @@ function render() {
   const app = $('#app'); if (!app) return;
   const y = window.scrollY, focusId = UI.focusId; UI.focusId = null;
   document.documentElement.classList.toggle('viewer-tv', UI.viewer && !mobielWeergave());
+  document.documentElement.classList.toggle('viewer-singles', UI.viewer && viewerSingles());
   pasThemaToe(locatieVoorWeergave());
   const lotingOpen = UI.viewer && UI.combined && UI.tab === 'standen' && (poolLiveVoorStart() || UI.lotingPreview);
   const topHtml = heroHtml() + navHtml();
