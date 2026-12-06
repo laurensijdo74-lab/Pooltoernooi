@@ -6,7 +6,7 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
-<meta name="pool-release" content="2026.12.06-tvscore.2">
+<meta name="pool-release" content="2026.12.06-tvheight.3">
 <!-- Changelog 2026.12.05-recap.3: recap 10s per onderdeel; volledige speeldag fade 1.2s uit / 1.6s in. Bron SHA256 b72b3a190e5fda6884aee3244e24a68385128b94a9df3f991c73e1f5671cd73e -->
 <meta name="theme-color" content="#17613f">
 <link rel="manifest" href="./manifest.webmanifest?v=pool-red-1">
@@ -1861,6 +1861,17 @@ html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game.actief .
 html.viewer-tv.viewer-singles:not(.viewer-compact) .viewer-day-cols .viewer-stand-table .viewer-team-inner strong{font-size:clamp(17px,min(1.92vw,3.42vh),35px)!important;overflow-wrap:anywhere}
 </style>
 <!-- Changelog 2026.12.06-tvscore.2: grotere singles, centrale scores, breakmarkering, live zekere finaleplaatsen. Bron SHA256 5b14af502db701bb961c473cbc9aad2ab611125e72191f09d5f21ebe7dc6845b -->
+<style id="tvheight-release">
+@media screen and (min-width:981px), screen and (hover:hover), screen and (pointer:fine){
+ html.viewer-tv:not(.viewer-compact) #main.wrap{padding-bottom:0!important}
+ html.viewer-tv:not(.viewer-compact) .viewer-day-cols:has(.tv-readable-list){align-items:stretch!important}
+ html.viewer-tv:not(.viewer-compact) .viewer-day-cols:has(.tv-readable-list)>.stack:last-child>.sect:first-child{flex:1}
+ html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl .nm{font-weight:750!important}
+ html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game.actief .pl .nm{font-weight:850!important}
+ html.viewer-tv.viewer-singles:not(.viewer-compact) .viewer-day-cols .viewer-stand-table .viewer-team-inner strong{font-size:clamp(17px,min(2.2vw,3.8vh),42px)!important}
+}
+</style>
+<!-- Changelog 2026.12.06-tvheight.3: TV benut hoogte tot circa 2% ondermarge; grotere namen en scores, gelijke onderlijn. Bron SHA256 8fad9f79072db0e2768ef270e7cce8f5f43030fcdcafd4f4462a1c7eee7b1968 -->
 </head>
 <body>
 <div id="app"></div>
@@ -4104,7 +4115,7 @@ function poolLiveSwitcherHtml(){
     '<div class="pool-live-menu-title">Kies een openbaar toernooi</div>'+
     item('__auto__','Automatisch',auto?'Actueel: '+auto.naam:'Kies het actuele toernooi')+
     poolLiveToernooien.map(t=>item(t.id,t.naam,(t.locatieNaam&&t.locatieNaam!==t.naam)?t.locatieNaam:'')).join('')+
-    '<div class="pool-live-menu-title">Versie 2026.12.06-tvscore.2 · TV-scorebord en live eindplaatsen</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
+    '<div class="pool-live-menu-title">Versie 2026.12.06-tvheight.3 · Beeldvullend TV-scorebord</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
 }
 function poolLiveFout(bericht){
   document.title='POOL LIVE – openbare toernooien';
@@ -4450,10 +4461,11 @@ function fitTvMatchRows(){
   const rows=Array.from(list.children).filter(el=>el.classList.contains('viewer-game')&&visible(el));
   if(!rows.length)continue;
   const top=list.getBoundingClientRect().top+window.scrollY;
+  const footer=list.closest('.finale-tv-matches,.tv-po-matches');
   const rectWidth=list.getBoundingClientRect().width;
   const wrapper=list.closest('.finale-tv-matches,.tv-po-matches');
   // Reserve space for the playoff score, referee or any additional existing block.
-  let reserve=0;
+  let reserve=footer?12:0;
   if(wrapper){
    const other=Array.from(wrapper.querySelectorAll('.games')).filter(el=>el!==list&&visible(el));
    if(other.length>0){list.classList.remove('tv-readable-list');continue;}
@@ -4466,10 +4478,10 @@ function fitTvMatchRows(){
   let chrome=2;
   for(const child of list.children)if(!child.classList.contains('game')&&visible(child))chrome+=child.offsetHeight;
   // Preserve a strip of the billiard background, while using more of the empty height.
-  const bottom=rows.length>10?Math.min(h-8,Math.max(h*.94,h-60)):Math.min(h-8,Math.max(h*.85,h-145));
-  const row=Math.max(22,Math.min(66,Math.floor((bottom-top-reserve-chrome)/rows.length)));
+  const bottom=h-Math.max(8,Math.round(h*.02));
+  const row=Math.max(22,Math.min(180,Math.floor((bottom-top-reserve-chrome-12)/rows.length)));
   const single=viewerSingles();
-   const font=Math.max(12,Math.min(single?42:32,Math.floor(row*(single ? .76 : .58)),Math.floor(w*(single ? .025 : .019)),Math.floor(rectWidth*(single ? .047 : .036))));
+   const font=Math.max(12,Math.min(single?64:44,Math.floor(row*(single ? .76 : .62)),Math.floor(w*(single ? .036 : .025)),Math.floor(rectWidth*(single ? .065 : .045))));
   const signature=[row,font,Math.round(rectWidth),rows.map(el=>Array.from(el.querySelectorAll('.nm,.sc')).map(n=>n.textContent).join(':')+el.className).join('|')].join(':');
   if(list.dataset.tvFitSignature===signature)continue;
   list.dataset.tvFitSignature=signature;
