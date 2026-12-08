@@ -1,13 +1,354 @@
-<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#12243a"><title>Vedettencup – vragenlijst organisatie</title><style>:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#142438;background:#f2f5f9}*{box-sizing:border-box}body{margin:0}header{background:#12243a;color:white;padding:23px 18px}header>div,main{max-width:680px;margin:auto}h1{font-size:1.5rem;margin:0 0 6px}header p{margin:0;color:#c9d5e4}main{padding:18px 14px 35px}.card{background:white;border:1px solid #dce3eb;border-radius:16px;padding:22px;box-shadow:0 3px 15px #1424380b}.top{display:flex;justify-content:space-between;gap:12px;font-size:.86rem;color:#506178}.progress{height:8px;background:#e8edf3;border-radius:8px;overflow:hidden;margin:12px 0 23px}.bar{height:100%;background:#2878bd;width:0;transition:width .2s}.category{color:#2878bd;font-weight:700;font-size:.84rem;text-transform:uppercase;letter-spacing:.04em}h2{font-size:1.3rem;line-height:1.35;margin:12px 0}p.note{color:#526278;line-height:1.5;margin:0 0 18px}.options{display:grid;gap:9px;margin:16px 0}.opt{border:1px solid #d5dee8;border-radius:11px;padding:13px;display:flex;align-items:flex-start;gap:10px;cursor:pointer}.opt:has(input:checked){background:#eaf4ff;border-color:#2878bd}.opt input{margin-top:3px;accent-color:#2878bd}input[type=text],textarea{width:100%;border:1px solid #cbd6e2;border-radius:9px;padding:12px;font:inherit}textarea{min-height:85px;resize:vertical}label.small{display:block;font-size:.86rem;font-weight:650;margin:15px 0 7px}.buttons{display:flex;gap:9px;margin-top:20px;flex-wrap:wrap}button{border:0;border-radius:10px;padding:12px 16px;font:inherit;font-weight:700;cursor:pointer}button.primary{background:#1673b8;color:white;flex:1}button.secondary{background:#e8edf3;color:#263e58}button:disabled{opacity:.45;cursor:not-allowed}.muted{font-size:.8rem;color:#64758b;margin-top:15px}.hidden{display:none}.answer{padding:12px 0;border-bottom:1px solid #e6eaf0}.answer b{display:block;font-size:.9rem}.answer span{color:#35516c;font-size:.9rem}.pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#e8f2fa;color:#236da2;font-size:.78rem;font-weight:700}.warning{background:#fff4df;color:#79520c}a{color:#126eae}.intro{line-height:1.55}.check{display:flex;gap:9px;align-items:flex-start;margin-top:14px;font-size:.9rem}.vc-summary{margin:18px 0;padding:16px;border:1px solid #d5e2ef;background:#f5f9fe;border-radius:12px}.vc-summary h3{margin:0 0 10px;color:#183d68}.vc-summary p{line-height:1.55;font-size:.88rem;margin:9px 0;color:#35485d}</style></head><body><header><div><h1>🎱 Vedettencup 2026</h1><p>8 openstaande vragen · toernooiopzet</p></div></header><main><section id="intro" class="card"><span class="pill">Voor de organisatie</span><h2>Help de toernooi-app goed in te richten</h2><p class="intro">Beantwoord de vragen één voor één. De al afgesproken onderdelen staan hieronder samengevat. Kies gerust <b>Nader bepalen</b> of <b>Flexibel instelbaar</b> als de organisatie nog geen definitieve keuze heeft gemaakt.</p><p class="intro">Je voortgang wordt op dit apparaat opgeslagen. Aan het einde kun je alle antwoorden controleren en via WhatsApp naar Laurens sturen. Er wordt niets automatisch verzonden.</p><div class="vc-summary"><h3>Wat is al geregeld in de toernooi-app?</h3><p><b>Al aanwezig in de lokale beheerapp:</b> spelers invoeren/importeren, categorie A/B, koppels loten en handmatig wijzigen, poules en wedstrijdschema maken, winnaar en bankshot registreren, actuele poulestanden, tafelweergave, Neon- en Hippo Kerst-thema, kerstachtergronden per tafel en JSON-back-up.</p><p><b>Vastgelegde toernooiafspraken:</b> maximaal 32 koppels en 8 tafels; poules van 3 of 4 koppels met één vaste tafel; bij 3 koppels twee onderlinge wedstrijden, bij 4 één wedstrijd per tegenstander; winst 1 punt, verlies 0, plus maximaal één bankshotpunt per team per wedstrijd (ook bij verlies). Geen gelijkspel.</p><p><b>Nieuw in instellingen en toernooiwizard:</b> tweede ronde optioneel, iedereen gaat door naar de tweede ronde, sterke en minder sterke poules op basis van poulepositie, punten per ronde opnieuw op nul, acht kwartfinalisten, gelijke-standmethode instelbaar, frames per knock-outronde instelbaar, aantal tafels handmatig en registratie via tablet of wedstrijdleiding.</p><p><b>Nog niet volledig werkend/getest:</b> alle varianten van kwalificatie, vervolgronde-indeling en best-of-knock-out zijn nog niet volledig aan de wedstrijdlogica gekoppeld. De tablet op een ander apparaat synchroniseert lokaal nog niet met beheer; online koppeling en bezoekersapp volgen later.</p></div><label class="small" for="respondent">Naam invuller / organisatie (optioneel)</label><input id="respondent" type="text" placeholder="Bijv. organisatie Vedettencup"><div class="buttons"><button class="primary" id="start">Start vragenlijst →</button></div></section><section id="wizard" class="card hidden"><div class="top"><span id="counter"></span><span id="answered"></span></div><div class="progress"><div class="bar" id="bar"></div></div><div class="category" id="category"></div><h2 id="question"></h2><p class="note" id="hint"></p><div id="options" class="options"></div><label class="small" for="details">Toelichting of afwijkende afspraak (optioneel)</label><textarea id="details" placeholder="Eventuele bijzonderheden of aanvullende uitleg"></textarea><div class="buttons"><button class="secondary" id="prev">← Vorige</button><button class="primary" id="next">Volgende →</button></div><p class="muted">Antwoorden worden automatisch lokaal bewaard. Je kunt later teruggaan om iets aan te passen.</p></section><section id="review" class="card hidden"><span class="pill">Overzicht</span><h2>Controleer de antwoorden</h2><p class="note">Je kunt teruggaan om antwoorden te wijzigen. Verstuur het overzicht daarna via WhatsApp. Je kiest zelf de ontvanger.</p><div id="summary"></div><div class="buttons"><button class="secondary" id="back">← Aanpassen</button><button class="primary" id="whatsapp">Verstuur via WhatsApp</button></div><div class="buttons"><button class="secondary" id="copy">Kopieer antwoorden</button><button class="secondary" id="download">Download als tekst</button></div><p class="muted">Bij een lange vragenlijst kan WhatsApp het bericht mogelijk niet volledig overnemen. Gebruik dan ‘Kopieer antwoorden’ of ‘Download als tekst’ en verstuur het resultaat handmatig.</p></section></main><script>
-const questions=[
-['Kwalificatie','Hoe verdelen we de acht kwartfinaleplaatsen?','Iedereen blijft in de tweede ronde meedoen voor de hoofdprijs, ook de minder sterke poules.',['Alle poulewinnaars, aangevuld met beste nummers twee','Acht hoogst geklasseerde koppels','Vast aantal plaatsen per sterke en minder sterke poule','Anders (toelichten)']],
-['Gelijke standen','Hoe spelen we een beslissingswedstrijd met drie gelijk geëindigde koppels?','De methode voor gelijke standen wordt instelbaar; dit gaat specifiek over een beslissingswedstrijd met drie koppels.',['Minipoule: ieder tegen ieder','Loting eerste wedstrijd, winnaar tegen derde koppel','Anders (toelichten)']],
-['Knock-out','Hoe bepalen we de tegenstanders in de kwartfinales?','Er zijn acht kwartfinalisten; wedstrijdleiding moet de indeling kunnen controleren.',['Volledig loten','Ranking: hoogste tegen laagste','Poulewinnaars gescheiden loten','Handmatig door wedstrijdleiding']],
-['Knock-out','Willen we vermijden dat koppels uit dezelfde poule elkaar direct opnieuw treffen?','Dit is één gezamenlijke vraag over herhaalde tegenstanders bij de nieuwe indeling.',['Ja, indien mogelijk','Nee, loting of rangschikking is leidend']],
-['Tafels en planning','Hoeveel tafels verwachten we per ronde beschikbaar te hebben?','Vermeld in de toelichting de aantallen voor eerste ronde, tweede ronde, kwartfinale, halve finale en finale.',['Aantal per ronde bekend (toelichten)','Nog niet definitief']],
-['Tafels en planning','Hoe bepalen we de tafelindeling in vervolgrondes?','Iedere poule heeft één vaste tafel; de wedstrijdleiding stelt het aantal beschikbare tafels handmatig in.',['Vast automatisch doorschuifschema','Automatisch voorstel op basis van beschikbare tafels','Handmatig door wedstrijdleiding','Automatisch voorstel, handmatig aanpasbaar']],
-['Bankshots','Telt een bankshot ook mee in een beslissingswedstrijd?','Een gewone poulewedstrijd geeft maximaal één bankshotpunt per team, ook bij verlies.',['Ja','Nee, alleen de wedstrijdwinst telt']],
-['Bankshots','Registreren we bankshots ook in de knock-outfase?','In de knock-outfase bepaalt de wedstrijdwinst de doorgang; bankshots kunnen apart voor statistieken worden bijgehouden.',['Ja, alleen voor statistieken','Ja, ook relevant voor een eventuele tiebreak','Nee, alleen in de poulefase']]
-];
-const SPECIAL=['Nader bepalen','Flexibel instelbaar'];const KEY='vedettencup_robin_8_v2';let state={index:0,answers:{},respondent:''};try{const previous=JSON.parse(localStorage.getItem(KEY)||'null');if(previous)state={...state,...previous}}catch{}const $=id=>document.getElementById(id);$('respondent').value=state.respondent||'';function save(){state.respondent=$('respondent').value;try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}}function show(id){['intro','wizard','review'].forEach(x=>$(x).classList.toggle('hidden',x!==id));window.scrollTo(0,0)}function render(){show('wizard');let i=state.index,q=questions[i],a=state.answers[i]||{};$('counter').textContent=`Vraag ${i+1} van ${questions.length}`;$('answered').textContent=`${Object.values(state.answers).filter(x=>x.choice).length} beantwoord`;$('bar').style.width=((i+1)/questions.length*100)+'%';$('category').textContent=q[0];$('question').textContent=q[1];$('hint').textContent=q[2];$('options').innerHTML='';[...q[3],...SPECIAL].forEach((o,j)=>{let l=document.createElement('label');l.className='opt';let r=document.createElement('input');r.type='radio';r.name='choice';r.value=o;r.checked=a.choice===o;r.addEventListener('change',()=>{state.answers[i]={...state.answers[i],choice:o};save();});let t=document.createElement('span');t.textContent=o;l.append(r,t);$('options').append(l)});$('details').value=a.details||'';$('prev').disabled=i===0;$('next').textContent=i===questions.length-1?'Bekijk antwoorden →':'Volgende →'}function collect(){let i=state.index;state.answers[i]={...(state.answers[i]||{}),details:$('details').value.trim()};save()}function move(n){collect();state.index=n;save();if(n>=questions.length)review();else render()}function report(){let lines=['VEDETTENCUP 2026 – ANTWOORDEN ORGANISATIE',`Ingevuld door: ${state.respondent||'Niet opgegeven'}`,`Datum: ${new Date().toLocaleDateString('nl-NL')}`,''];questions.forEach((q,i)=>{let a=state.answers[i]||{};lines.push(`${i+1}. [${q[0]}] ${q[1]}`,`Antwoord: ${a.choice||'Niet beantwoord'}`);if(a.details)lines.push(`Toelichting: ${a.details}`);lines.push('')});return lines.join('\n')}function review(){save();show('review');$('summary').innerHTML='';questions.forEach((q,i)=>{let a=state.answers[i]||{},d=document.createElement('div');d.className='answer';let b=document.createElement('b');b.textContent=`${i+1}. ${q[1]}`;let s=document.createElement('span');s.textContent=(a.choice||'Niet beantwoord')+(a.details?' — '+a.details:'');d.append(b,s);$('summary').append(d)})}$('start').onclick=()=>{save();render()};$('prev').onclick=()=>move(Math.max(0,state.index-1));$('next').onclick=()=>move(state.index+1);$('back').onclick=()=>{state.index=questions.length-1;render()};$('whatsapp').onclick=()=>{save();window.open('https://wa.me/?text='+encodeURIComponent(report()),'_blank','noopener,noreferrer')};$('copy').onclick=async()=>{save();try{await navigator.clipboard.writeText(report());$('copy').textContent='Gekopieerd ✓'}catch{alert('Kopiëren is niet beschikbaar in deze browser. Gebruik Download als tekst.')}};$('download').onclick=()=>{save();let url=URL.createObjectURL(new Blob([report()],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='Vedettencup_antwoorden.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};$('respondent').addEventListener('input',save);
-</script></body></html>
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102e39">
+  <meta name="description" content="De actuele organisatievragen voor de Kerst Vedettencup 2026. Vul per onderwerp je keuze in en deel daarna je antwoorden met Laurens.">
+  <title>Vedettencup 2026 · Vragen voor Robin</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172e3b;background:#f3f5f4;font-synthesis:none;--ink:#172e3b;--muted:#52646f;--green:#00695c;--line:#d7e1e2;--gold:#ffdc91;--radius:18px}
+    *{box-sizing:border-box}body{margin:0;line-height:1.55}button,input,textarea,select{font:inherit}button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}button{touch-action:manipulation}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #007fba;outline-offset:3px}[hidden]{display:none!important}.hidden{display:none!important}h1,h2,h3,p{margin-top:0}h1,h2,h3{line-height:1.25}h1{font-size:clamp(1.45rem,4vw,2rem);letter-spacing:-.03em;margin-bottom:8px}h2{font-size:clamp(1.35rem,3.8vw,1.7rem);letter-spacing:-.02em;margin-bottom:14px}h3{font-size:1.05rem;margin-bottom:12px}a{color:#00695c;text-underline-offset:3px}.shell{max-width:860px;margin-inline:auto}header{color:#fff7e7;background:radial-gradient(ellipse at 85% -25%,#316963,transparent 58%),linear-gradient(115deg,#102531,#143d43);border-bottom:3px solid #dfb86c;padding:27px 20px 25px}.masthead{display:flex;align-items:flex-start;justify-content:space-between;gap:15px}.eyebrow{font-size:.77rem;letter-spacing:.13em;text-transform:uppercase;font-weight:800;color:#ffdc91;margin-bottom:9px}.masthead p{color:#cfdddd;margin:0;font-size:.95rem}.mark{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;border:1px solid #d5b66e;background:radial-gradient(circle at 30% 20%,#fff5cf 0,#e7bd60 45%,#85601d 100%);box-shadow:inset 0 2px 6px #fff8,0 6px 16px #0003;color:#19303b;font-size:1.25rem;font-weight:900}.mark span{border-radius:50%;background:#fffaf0;width:29px;height:29px;text-align:center;line-height:29px;box-shadow:0 1px 5px #64441b44}main{padding:22px 16px 42px}.page-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}.save-status{display:flex;align-items:center;gap:7px}.dot{width:7px;height:7px;border-radius:50%;background:#008166;flex:none}.card{background:white;border:1px solid var(--line);border-radius:var(--radius);padding:clamp(20px,4vw,32px);box-shadow:0 6px 24px #18394306}.tag{display:inline-block;font-size:.76rem;line-height:1.4;border-radius:20px;padding:5px 10px;font-weight:750;background:#e7f2ef;color:#006154;margin-bottom:15px}.intro-copy{font-size:1.02rem;color:#425763}.summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:22px 0}.summary-tile{background:#f2f6f5;border:1px solid #e0e9e7;border-radius:12px;padding:13px 15px}.summary-tile strong{display:block;font-size:1.25rem;line-height:1.25;color:#0b4d48}.summary-tile small{display:block;font-size:.8rem;margin-top:3px;color:var(--muted)}.callout{background:#fff8e9;border:1px solid #f0dfb8;border-left:4px solid #d7a148;border-radius:10px;padding:13px 16px;color:#604513;font-size:.93rem;margin:18px 0}.callout p:last-child{margin-bottom:0}.info{background:#edf5f5;border-color:#c8dfe0;border-left-color:#3e9390;color:#255053}.accordions{margin:22px 0}details{border:1px solid var(--line);border-radius:12px;margin:9px 0;background:#fff}summary{cursor:pointer;padding:15px 16px;font-weight:750;line-height:1.4}details[open] summary{border-bottom:1px solid #e5eceb}.detail-body{padding:17px;font-size:.91rem;color:#3b5361}.detail-body p:last-child{margin-bottom:0}.detail-body ul,.detail-body ol{margin:0 0 12px;padding-left:22px}.detail-body li{margin:7px 0}.detail-body strong{color:#183d46}.table-wrap{overflow:auto;max-width:100%;margin:12px 0}table{border-collapse:collapse;width:100%;text-align:left;font-size:.85rem}th,td{padding:10px 11px;border-bottom:1px solid #e2e8e7;vertical-align:top}th{background:#edf3f2;color:#24504f;font-weight:750}.state-good,.state-pending{padding:12px 14px;border-radius:10px;margin-bottom:12px}.state-good{background:#edf6f1}.state-pending{background:#fff7e8}.label{display:block;font-weight:750;margin:20px 0 7px;font-size:.95rem}input[type=text],input[type=number],input[type=time],textarea,select{width:100%;border:1px solid #b9c9cd;background:white;border-radius:10px;padding:12px;color:var(--ink);min-height:48px}textarea{min-height:96px;resize:vertical;line-height:1.5}input::placeholder,textarea::placeholder{color:#72838c;opacity:1}.help{font-size:.84rem;color:var(--muted);margin:7px 0 0}.buttons{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}button{border:1px solid transparent;border-radius:11px;padding:12px 18px;font-weight:750;cursor:pointer;min-height:48px;line-height:1.4}.primary{background:var(--green);color:white;box-shadow:0 2px 4px #0f564615}.primary:hover{background:#005b50}.secondary{background:#edf2f2;color:#234957;border-color:#d6e0e2}.secondary:hover{background:#e2ebeb}.text-button{background:transparent;color:#34535c;padding:8px 10px;border-color:#d4e0e0;font-size:.86rem;min-height:44px}.grow{flex:1}.fine{font-size:.8rem;color:var(--muted);margin:14px 0 0}.wizard-top{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:.84rem;color:var(--muted);margin-bottom:10px;flex-wrap:wrap}.wizard-tools{display:flex;gap:9px;align-items:center;margin-bottom:21px}.wizard-tools select{font-size:.86rem;min-height:44px;padding:9px 11px;flex:1}.progress{height:6px;border-radius:6px;overflow:hidden;background:#e5efeb;margin-bottom:17px}.bar{height:100%;background:linear-gradient(90deg,#00695c,#459b80);width:0}.category{color:#00695c;font-size:.78rem;text-transform:uppercase;font-weight:850;letter-spacing:.08em;margin-bottom:11px}.question-intro{font-size:.98rem;color:#3d5662;white-space:pre-line}.question-note{font-size:.89rem;border-left:3px solid #d6b461;padding:10px 13px;background:#fff9ed;color:#654e27;border-radius:0 8px 8px 0}.field{margin:25px 0 0;padding:0;border:0;min-width:0}.field>legend{font-size:.97rem;font-weight:750;padding:0;margin-bottom:9px;line-height:1.4}.field>.label{margin-top:0}.options{display:grid;gap:9px}.opt{display:flex;align-items:flex-start;gap:10px;cursor:pointer;padding:13px 14px;border:1px solid #cfdbdf;border-radius:10px;background:white;font-size:.94rem;min-height:50px}.opt:hover{border-color:#5a9a8d;background:#f8fbfa}.opt:has(input:checked){background:#eaf6f0;border-color:#00806e;box-shadow:inset 0 0 0 1px #00806e}.opt input{margin:5px 0 0;width:17px;height:17px;flex:none;accent-color:#007461}.field-help{font-size:.84rem;color:#536975;margin:0 0 10px}.field-help-after{margin-top:8px}.question-footer{margin-top:30px;border-top:1px solid #e5ebeb;padding-top:18px}.question-footer .buttons{margin-top:0}.question-footer p{margin-bottom:0}.review-tools{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0 22px}.answer-card{border:1px solid var(--line);border-radius:12px;margin:13px 0;overflow:hidden}.answer-top{display:flex;justify-content:space-between;align-items:flex-start;gap:15px;padding:15px;background:#f3f7f5}.answer-top h3{margin:0;font-size:.98rem}.answer-top .text-button{flex:none;min-height:40px;padding:7px 10px}.answer-body{padding:15px}.answer-body p{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.91rem}.answer-body p:last-child{margin-bottom:0}.answer-body b{display:block;color:#264b51;font-size:.85rem;margin-bottom:3px}.unanswered{font-size:.85rem;color:#697c85}.missing{background:#fff6e6;color:#7a541b;border-radius:8px;padding:9px 12px;font-size:.84rem;margin-top:15px}#notice{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#173f43;color:#fff;padding:13px 18px;border-radius:12px;box-shadow:0 4px 20px #0003;z-index:10;max-width:min(620px,calc(100% - 28px));width:max-content;font-size:.9rem;pointer-events:none}#storage-warning{margin-top:0}.copy-area{min-height:220px;font-size:.88rem;margin-top:12px}footer{max-width:860px;margin:0 auto;padding:0 20px 28px;text-align:center;color:#687b80;font-size:.76rem}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}noscript{display:block;padding:18px;background:#fff4db;color:#633f00}
+    @media(min-width:680px){.compact-options .options{grid-template-columns:1fr 1fr}.small-field{max-width:290px}}
+    @media(max-width:480px){header{padding:23px 17px}.mark{width:43px;height:43px}.summary-grid{gap:7px}.summary-tile{padding:11px 9px}.summary-tile strong{font-size:1.1rem}.summary-tile small{font-size:.73rem}main{padding:15px 10px 30px}.card{padding:21px 16px}.wizard-tools{align-items:stretch}.wizard-tools .text-button{max-width:105px}button{padding-inline:13px}.review-tools button{flex:1 1 43%}.detail-body{padding:13px}.answer-top{gap:10px}}
+    @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+    .print-notes{display:none;white-space:pre-wrap;overflow-wrap:anywhere}
+    @media print{body{background:white;color:black}header{background:white!important;color:black;border-bottom:1px solid black;padding:0 0 16px}.eyebrow,.masthead p{color:#333}.mark,.page-top,.buttons,.review-tools,.wizard-tools,.text-button,footer,#notice,#storage-warning,#general-notes,#copy-fallback{display:none!important}main{padding:20px 0}.card{border:0;box-shadow:none;padding:0}.answer-card{break-inside:avoid}.answer-top{padding:10px;background:#f4f4f4}.answer-body{padding:10px}.callout{break-inside:avoid}.print-notes{display:block}}
+  </style>
+</head>
+<body>
+  <header><div class="shell masthead"><div><div class="eyebrow">Sportcafé Hippo · Organisatie</div><h1>Kerst Vedettencup 2026</h1><p>De actuele vragen voor Robin · toernooi op 20 december</p></div><div class="mark" aria-hidden="true"><span>8</span></div></div></header>
+  <noscript>Schakel JavaScript in om de vragenlijst in te vullen. Er is geen account of installatie nodig.</noscript>
+  <main class="shell">
+    <div class="page-top"><span>Versie 8 december 2026 · 10 onderwerpen</span><span class="save-status"><span class="dot" aria-hidden="true"></span><span id="save-status">Voortgang op dit apparaat</span></span></div>
+    <div id="storage-warning" class="callout" role="status" hidden></div>
+    <section id="intro" class="card" aria-labelledby="intro-title">
+      <span class="tag">Voor Robin en de organisatie</span>
+      <h2 id="intro-title" tabindex="-1">De laatste keuzes voor een goede toernooidag</h2>
+      <p class="intro-copy">Robin, hieronder staan de afspraken die al vastliggen en de keuzes die nog openstaan. Je beantwoordt één onderwerp per scherm. Je kunt iets overslaan en er later op terugkomen.</p>
+      <div class="summary-grid"><div class="summary-tile"><strong>± 35</strong><small>koppels verwacht</small></div><div class="summary-tile"><strong>8 tafels</strong><small>eerste uitgangspunt</small></div><div class="summary-tile"><strong>13.00</strong><small>start · 12.00 aanwezig</small></div></div>
+      <div class="callout"><strong>Bij 35 koppels en acht tafels zijn poules van vijf nodig.</strong> Eén poule per tafel geeft 5 + 5 + 5 + 4 + 4 + 4 + 4 + 4. We vragen in R2 welk format daarvoor geldt. De gelijkstandregel wordt op verzoek opnieuw voorgelegd in R5.</div>
+      <div class="accordions">
+        <details><summary>Wat is al afgesproken?</summary><div class="detail-body">
+          <ul>
+            <li><strong>Omvang:</strong> ongeveer 35 koppels; voorlopig maximaal 36. Het ontwerp moet varianten voor 25–36 koppels controleren. Ronde 1: 6–10 tafels instelbaar, met acht als eerste uitgangspunt. Acht tablets beschikbaar.</li>
+            <li><strong>Poules:</strong> in ronde 1 én de tussenronde precies één poule per ingeroosterde tafel. De poule blijft de hele ronde op die tafel. Bij drie koppels heen en terug; bij vier eenmaal tegen elkaar met laggen voor de break. Het format voor vijf is nog open.</li>
+            <li><strong>Punten:</strong> standaard 2 voor winst, 0 voor verlies en maximaal 1 extra punt per koppel voor een gecallde, gelukte bankshot, ook bij verlies. Winstpunten en bankshotbonus per fase instelbaar. Iedere ronde begint op nul.</li>
+            <li><strong>Tussenronde:</strong> iedereen gaat door. De nummers 1 en 2 vormen samen de bovenste groep; alle overige koppels worden apart heringedeeld. Eventuele extra plaatsen zijn een aparte keuze, ook nul is mogelijk.</li>
+            <li><strong>Kwartfinale:</strong> acht winnaars van de acht tussenpoules. Geen achtste finale; daarna halve finale en finale. Frames per knock-outronde instelbaar.</li>
+            <li><strong>Uitslagen:</strong> een vaste tafelverantwoordelijke voert in en bevestigt eenmaal, onder toezicht van de deelnemers. Geen dubbele digitale goedkeuring. Correcties onder hetzelfde toezicht, met een wijzigingslog.</li>
+            <li><strong>Tablet:</strong> gewenste werking is één keer koppelen via QR; daarna geen extra pincode aan die tafel. Beheer beslist welke tafels worden vrijgegeven voor verhuur.</li>
+            <li><strong>Uitval:</strong> niet kunnen spelen betekent verlies. Wat er met eerder gespeelde uitslagen gebeurt, staat in R6.</li>
+          </ul>
+          <p>Vaststaande koppels blijven behouden. De keuze voor loten of importeren staat in R1, R3 en R10. Eerder koos Robin bij gelijke punten een beslissingswedstrijd. Dat blijft voorlopig het uitgangspunt; R5 vraagt of dat voor deze editie zo blijft of een andere volgorde wordt gekozen.</p>
+        </div></details>
+        <details><summary>Wat is al geregeld in de app?</summary><div class="detail-body">
+          <div class="state-good"><strong>Al aanwezig in de lokale versie</strong><br>Spelers en koppels invoeren, import van vaste koppels, A+B-loting, basispoules, punten en bankshots registreren, instelbare frames in de knock-out, JSON-back-up en tafelweergaven met kerstthema’s.</div>
+          <div class="state-pending"><strong>Nog af te maken en te bewijzen</strong><br>De app kan de nieuwe opzet met 35 koppels en acht tafels nog niet zelf betrouwbaar aanmaken en tot de finale doorzetten. Het testbestand bevat een speelbare eerste ronde, inclusief poules van vijf. De eigen indelingsmotor, volledige gelijkstandregels, variantenvergelijking en volgordevaste import moeten nog worden aangepast.</div>
+          <p><strong>Acht tablets samen:</strong> de huidige HTML bewaart gegevens per browser. Gedeelde opslag, eenmalige QR-koppeling en gelijktijdige invoer op echte tablets zijn nog te bouwen en te testen.</p>
+          <p>Eerst één volledig lokaal toernooi goed laten verlopen; daarna de gedeelde tabletbediening. Deze vragenlijst verzamelt organisatiekeuzes en verandert zelf geen instellingen in de toernooi-app.</p>
+        </div></details>
+        <details><summary>Knelpunten en verwachte speelduur</summary><div class="detail-body">
+          <p>Laurens noemt als praktijkervaring: twintig wedstrijden duren ongeveer van 14.00 tot 18.00 uur. <strong>Als die achter elkaar op één tafel worden gespeeld</strong>, is dat gemiddeld twaalf minuten per wedstrijdslot, inclusief de wissels en eventuele pauzes in die vier uur.</p>
+          <div class="table-wrap"><table><caption class="sr-only">Rekenvoorbeelden voor 35 koppels en acht tafels vanaf 13.00 uur</caption><thead><tr><th>Gemiddeld slot</th><th>Berekende eindtijd</th></tr></thead><tbody><tr><td>12 minuten</td><td>18.00 uur</td></tr><tr><td>13 minuten</td><td>18.23 uur</td></tr><tr><td>14 minuten</td><td>18.46 uur</td></tr><tr><td>15 minuten</td><td>19.09 uur</td></tr></tbody></table></div>
+          <p>Rekenvoorbeeld: enkel spel in beide poulerondes, één frame per knock-outpartij, kwartfinales en halve finales parallel. De drukste tafels hebben 10 + 10 wedstrijden, daarna volgen 3 knock-outslots. Samen 23 slots, plus twee aangenomen faseovergangen van 12 minuten. Geen afzonderlijke reserve voor extra beslispartijen, lange partijen of extra pauzes. Een langere best-of vraagt een nieuwe berekening.</p>
+          <ol>
+            <li><strong>Ongelijke poules:</strong> vier koppels spelen 6 wedstrijden, vijf koppels 10. Bij 12 minuten ontstaat 48 minuten verschil, plus de faseovergang. Alle poules tegelijk starten voorkomt niet alle wachttijd voor deelnemers.</li>
+            <li><strong>Gelijke standen:</strong> kunnen de indeling in bovenste/overige tussenpoules of de kwartfinalisten ophouden. Een beslispartij op een vroeg klaargekomen tafel kan binnen de bestaande tijd passen; op de laatst eindigende tafel kan die vertraging geven.</li>
+            <li><strong>Beste nummers drie:</strong> een vijfkoppelpoule geeft vier scorekansen, een vierkoppelpoule drie. Bij selectie op totaalpunten is dat een verschil. Geen ongekozen correctie of puntenratio toevoegen.</li>
+            <li><strong>Tafels vrijgeven:</strong> na ronde 1 zijn opnieuw acht tafels nodig. In het uitgewerkte tijdvoorbeeld kunnen de eerste vier tafels pas na hun tussenpoules om 16.24 uur definitief vrij, na bevestiging door beheer.</li>
+            <li><strong>App en tablets:</strong> automatische doorstroming, onbesliste standen, correcties en gedeelde gegevens moeten betrouwbaar werken om de beheerlast laag te houden.</li>
+            <li><strong>Ruimte en eindtijd:</strong> 35 koppels zijn 70 spelers; de oude ruimtegrens was 64. Ook de uiterlijke eindtijd en verhuurdeadlines moeten worden afgestemd.</li>
+          </ol>
+          <p>Deze tijden zijn rekenrichttijden, geen vastgestelde eindtijd of garantie.</p>
+        </div></details>
+      </div>
+      <label class="label" for="respondent">Naam invuller / organisatie <span class="help">(optioneel)</span></label>
+      <input id="respondent" type="text" autocomplete="name" maxlength="160" placeholder="Bijvoorbeeld Robin · Vedettencup">
+      <div class="buttons"><button class="primary grow" id="start" type="button">Start vragenlijst →</button><button class="secondary" id="intro-review" type="button">Alle vragen bekijken</button></div>
+      <p class="fine">Je antwoorden blijven op dit apparaat en in deze browser bewaard als lokale opslag beschikbaar is. Er wordt niets automatisch verstuurd. Aan het einde kun je kopiëren, downloaden of zelf delen met Laurens.</p>
+    </section>
+    <section id="wizard" class="card" aria-labelledby="question-title" hidden>
+      <div class="wizard-top"><span id="counter"></span><span id="answered"></span></div>
+      <div class="progress" role="progressbar" aria-label="Positie in de vragenlijst" aria-valuemin="0" aria-valuemax="10" id="progress"><div class="bar" id="bar"></div></div>
+      <div class="wizard-tools"><label class="sr-only" for="jump">Ga naar onderwerp</label><select id="jump"></select><button class="text-button" id="to-intro" type="button">Afspraken bekijken</button></div>
+      <div class="category" id="category"></div>
+      <h2 id="question-title" tabindex="-1"></h2>
+      <p class="question-intro" id="question-intro"></p>
+      <p class="question-note" id="question-note" hidden></p>
+      <form id="question-form" novalidate><div id="fields"></div></form>
+      <div class="question-footer"><div class="buttons"><button class="secondary" id="prev" type="button">← Vorige</button><button class="primary grow" id="next" type="button">Volgende →</button></div><p class="fine">Geen keuze gemaakt? Je kunt doorgaan en later aanvullen. Alleen de keuzes die je zelf invult worden als antwoord opgenomen.</p></div>
+    </section>
+    <section id="review" class="card" aria-labelledby="review-title" hidden>
+      <span class="tag">Controleren en delen</span><h2 id="review-title" tabindex="-1">Je antwoorden op een rij</h2>
+      <p id="review-count" class="intro-copy"></p>
+      <p class="help">“Met invoer” betekent dat er iets bij het onderwerp is ingevuld. Er kunnen nog deelvragen openstaan. Gebruik <strong>Aanpassen</strong> om verder in te vullen.</p>
+      <div class="review-tools"><button class="primary" id="share" type="button" hidden>Delen…</button><button class="primary" id="whatsapp" type="button">Open WhatsApp</button><button class="secondary" id="copy" type="button">Kopieer antwoorden</button><button class="secondary" id="download" type="button">Download tekst</button><button class="secondary" id="download-json" type="button">Download JSON</button></div>
+      <p class="fine">Je kiest zelf de ontvanger en verstuurt het bericht zelf. Is de tekst te lang voor een WhatsApp-link? Kopieer het overzicht of stuur het gedownloade tekstbestand.</p>
+      <div id="copy-fallback" class="callout info" hidden><strong>Selecteer en kopieer de tekst hieronder.</strong><label class="sr-only" for="copy-text">Volledige antwoorden om te kopiëren</label><textarea id="copy-text" class="copy-area" readonly></textarea></div>
+      <div id="summary"></div>
+      <label class="label" for="general-notes">Nog iets toevoegen?</label><textarea id="general-notes" maxlength="10000" placeholder="Andere afspraken, vragen of opmerkingen voor Laurens"></textarea><p id="print-notes" class="print-notes"></p>
+      <div class="buttons"><button class="secondary" id="review-intro" type="button">← Naar het begin</button><button class="secondary" id="print" type="button">Afdrukken / PDF</button></div>
+      <p class="fine">Vragenlijst van 8 december 2026. Gebaseerd op Robins antwoorden van 17 november en de daaropvolgende afspraken met Laurens. Nieuwe antwoorden worden pas na afstemming toernooiregels.</p>
+    </section>
+  </main>
+  <footer>Vedettencup 2026 · Afspraken voor het toernooi van 20 december · Geen account nodig</footer>
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+  <script>
+    'use strict';
+    const EDITION='2026-12-08';
+    const SCHEMA=3;
+    // Separate identity: older questionnaires used numeric indexes for different questions.
+    // Do not migrate those answers automatically into the new R1–R10 topics.
+    const STORAGE_KEY='vedettencup_robin_2026_12_08_v3';
+    const unknown=['unknown','Nader bepalen'];
+    const radio=(id,label,options,help='')=>({id,label,type:'radio',options:[...options,unknown],help});
+    const area=(id,label,help='')=>({id,label,type:'textarea',help});
+    const short=(id,label,help='')=>({id,label,type:'text',help});
+    const QUESTIONS=[
+      {id:'R1',category:'Koppels en voorbereiding',title:'Vaste koppels en de overige spelers',intro:'Welke koppels of voorkeuren staan al vast? Wil je de overige vrije spelers door de app laten loten, of stel je de koppels zelf samen?',note:'Vaststaande koppels blijven behouden. Een handmatig aangeleverde indeling wordt niet alsnog geschud. De betekenis van de lijstvolgorde staat in R10.',fields:[
+        radio('method','Hoe worden de overige koppels samengesteld?',[
+          ['app','De app loot de overige vrije spelers tot A+B-koppels.'],
+          ['manual','Ik stel de overige koppels zelf samen en lever een lijst aan voor import.'],
+          ['fixed','Alle koppels staan al vast; er hoeft niets meer te worden geloot.']]),
+        area('fixed_pairs','Vaststaande koppels en voorkeuren','Noem de koppels of geef aan dat je hiervoor apart een lijst aanlevert.'),
+        area('notes','Toelichting of afwijkende afspraak')
+      ]},
+      {id:'R2',category:'Poulegrootte en spelvorm',title:'Poules van vijf: toestemming en format',intro:'Bij 35 koppels en acht tafels zijn poules van vijf nodig in ronde 1 én de tussenronde. De evenwichtige indeling is drie poules van vijf en vijf poules van vier.',note:'Acht poules van maximaal vier bieden slechts 32 plaatsen. Er komt geen wachtende negende poule. Acht winnaars uit de acht tussenpoules plaatsen zich voor de kwartfinale.',fields:[
+        radio('allow_five','Mogen we poules van vijf in beide poulerondes gebruiken?',[
+          ['yes','Ja, bij 33–36 koppels op acht tafels.'],
+          ['conditional','Ja, onder voorwaarden die ik hieronder beschrijf.'],
+          ['no','Nee; een andere voorwaarde moet dan worden aangepast.']]),
+        radio('format','Welk format geldt in een poule van vijf?',[
+          ['single','Eenmaal tegen iedere tegenstander; laggen voor de break.'],
+          ['double','Tweemaal tegen iedere tegenstander; heen en terug.'],
+          ['other','Een andere spelvorm; ik licht deze hieronder toe.']],'Eenmaal tegen elkaar geeft 10 wedstrijden per vijfkoppelpoule, tweemaal geeft 20.'),
+        area('conditions','Voorwaarden, andere spelvorm of aan te passen uitgangspunt','Als vijf niet mag: wat mag er veranderen aan het deelnemersaantal, het tafelbudget of de toernooiopzet? Geen aanpassing wordt automatisch aangenomen.')
+      ]},
+      {id:'R3',category:'Tussenronde',title:'Aanvullende plaatsen, poules en tafels',intro:'Iedereen gaat door. De nummers 1 en 2 per eerste-rondepoule vormen de bovenste groep; alle overige koppels worden apart heringedeeld. Extra plaatsen in de bovenste groep zijn een afzonderlijke keuze.',note:'Bij 35 koppels zijn bijvoorbeeld 16/19 zonder aanvullingen en 18/17 met twee aanvullingen mogelijk. Twee is geen vaste regel. Ronde 2 begint met acht poules op acht tafels; iedere poule blijft op dezelfde tafel.',fields:[
+        {id:'extra_count',label:'Hoeveel aanvullende plaatsen in de bovenste groep?',type:'number',min:0,max:36,help:'Vul 0 in voor geen aanvullende plaatsen. Laat leeg als dit nog niet vaststaat. De app moet de gekozen variant op haalbaarheid toetsen.'},
+        {...radio('extra_method','Hoe worden die extra koppels gekozen?',[
+          ['points','Beste nummers 3 op totaalpunten.'],
+          ['manual','Handmatig aanwijzen door de wedstrijdleiding.'],
+          ['draw','Via loting.']],'Bij gelijke totaalpunten geldt de aparte keuze uit R5. Er wordt geen puntenratio verondersteld.'),when:{field:'extra_count',greaterThan:0}},
+        radio('pool_method','Hoe verdelen we de koppels binnen de gekozen groepen over de nieuwe poules?',[
+          ['draw','Willekeurig laten loten door de app.'],
+          ['manual','Handmatig indelen; een vooraf gemaakte indeling moet kunnen worden geïmporteerd.'],
+          ['rules','Volgens vaste indelingsregels.']]),
+        radio('table_method','Hoe koppelen we de nieuwe poules aan fysieke tafels?',[
+          ['draw','Willekeurig loten.'],
+          ['order','De aangeleverde lijst- of lotingsvolgorde volgen.'],
+          ['manual','Handmatig aanwijzen.'],
+          ['rules','Volgens vaste regels.']],'Dit mag een andere keuze zijn dan de verdeling over poules.'),
+        radio('former_opponents','Wat doen we met koppels uit dezelfde eerste-rondepoule?',[
+          ['avoid','Waar mogelijk over verschillende tussenpoules verdelen.'],
+          ['together','Waar mogelijk bij elkaar houden binnen de gekozen groep.'],
+          ['free','Geen aparte beperking; de gekozen indelingsmethode is leidend.'],
+          ['other','Anders, zie de toelichting.']]),
+        area('rules','Regels, plaatsingsschema en overige toelichting','Bijvoorbeeld spreiding van nummers 1 en 2, een vaste koppeling aan tafelnummers of een vooraf gemaakte importlijst.')
+      ]},
+      {id:'R4',category:'Knock-out',title:'Wie speelt tegen wie in de kwartfinale?',intro:'De acht winnaars van de tussenpoules gaan naar de kwartfinale. Hoe worden de tegenstanders bepaald?',note:'Geen achtste finale en geen automatische aanvulling met beste nummers twee. Frames blijven per knock-outronde instelbaar.',fields:[
+        radio('method','Hoe worden de acht kwartfinalisten gekoppeld?',[
+          ['draw','Loten.'],
+          ['manual','Handmatig door de wedstrijdleiding.'],
+          ['schedule','Volgens een vooraf vastgelegd schema.']]),
+        radio('rematches','Moeten eerdere ontmoetingen worden vermeden?',[
+          ['yes','Ja, waar mogelijk.'],
+          ['no','Nee; de gekozen loting of het schema is leidend.'],
+          ['specific','Alleen bepaalde eerdere ontmoetingen; zie de toelichting.']]),
+        area('notes','Gewenst schema, uitzonderingen of toelichting')
+      ]},
+      {id:'R5',category:'Heropende keuze · Gelijke standen',title:'Wat beslist bij gelijke poulepunten?',intro:'Je koos op 17 november een beslissingswedstrijd. Laurens legt dit tijdens het testen opnieuw voor: ook gewonnen wedstrijden, onderling resultaat en loting moeten instelbaar zijn. Wat gebruiken we deze editie?',note:'Klassementspunten blijven de eerste vergelijking. Iedereen speelt de tussenronde; plaats 2/3 bepaalt de groep, niet uitschakeling. Ook plaats 3/4 kan relevant zijn voor extra plaatsen. In ronde 2 bepaalt de eerste plaats de kwartfinalist.',fields:[
+        radio('first_criterion','Wat geeft als eerste de doorslag bij gelijke klassementspunten?',[
+          ['playoff','Een beslissingswedstrijd.'],
+          ['wins','Het aantal gewonnen wedstrijden in deze pouleronde.'],
+          ['head_to_head','Het onderlinge resultaat.'],
+          ['draw','Loting.']],'De eerdere beslissingswedstrijd blijft voorlopig het uitgangspunt; deze vragenlijst selecteert geen nieuw antwoord voor je.'),
+        area('criterion_order','Wat geldt als het daarna nog gelijk is?','Geef de vervolgregel of de volledige volgorde. Bijvoorbeeld punten → gewonnen wedstrijden → onderling resultaat → beslissingswedstrijd. Dit is alleen een voorbeeld, geen nieuwe standaard.'),
+        radio('head_to_head_definition','Als onderling resultaat wordt gebruikt: wat vergelijken we?',[
+          ['wins','Gewonnen onderlinge partijen.'],
+          ['points','Punten uit de onderlinge partijen, inclusief de geldende bankshotbonus.'],
+          ['not_used','Onderling resultaat gebruiken we niet.'],
+          ['other','Een andere berekening; zie de toelichting.']],'Bij twee ontmoetingen kan dit opnieuw gelijk zijn. Bij drie of meer koppels kan een kring van uitslagen ontstaan.'),
+        area('multiple_tie','Wat doen we bij drie of meer gelijkstaande koppels?','Beschrijf het beslissingsschema of de onderlinge minitabel, en wat er gebeurt als slechts een deel van de gelijkstand wordt opgelost. Als bankshots in een beslispartij een rol krijgen, leg die rol expliciet vast.'),
+        radio('positions','Welke posities moeten definitief worden beslist?',[
+          ['relevant','Alleen posities die gevolgen hebben voor indeling, plaatsing of aanvullende plaatsen.'],
+          ['all','Alle posities in de poule.']]),
+        radio('rounds','Geldt dezelfde gelijkstandregeling in beide poulerondes?',[
+          ['same','Ja, dezelfde regeling.'],
+          ['different','Nee, ik geef de afwijkingen hieronder aan.']]),
+        area('third_places','Gelijke totaalpunten bij nummers drie uit verschillende poules','Welke vervolgregel geldt bij aanvullende plaatsen? Onderling resultaat is niet toepasbaar als de kandidaten elkaar niet hebben ontmoet. Totaalpunten blijven de eerste vergelijking; de app moet het aantal gespeelde wedstrijden erbij tonen.'),
+        area('notes','Afwijkingen per ronde of overige toelichting')
+      ]},
+      {id:'R6',category:'Uitval',title:'Een koppel stopt tijdens een poule',intro:'Niet kunnen spelen betekent verlies; dat is al afgesproken. Wat gebeurt met eerdere uitslagen als een koppel tijdens een poule stopt?',fields:[
+        radio('method','Welke regeling geldt?',[
+          ['keep','Gespeelde uitslagen blijven geldig; de resterende wedstrijden zijn verlies voor dit koppel en winst voor de tegenstanders.'],
+          ['remove','Alle resultaten van dit koppel in deze poule vervallen; de stand wordt opnieuw berekend.'],
+          ['other','Een andere regeling; zie de toelichting.']]),
+        area('notes','Toelichting of afwijkende regeling')
+      ]},
+      {id:'R7',category:'Locatie en capaciteit',title:'Is er ruimte voor maximaal 72 spelers?',intro:'Bij 35 koppels zijn er 70 spelers; bij het voorlopige maximum van 36 zijn dat er 72. Eerder noemde je vanwege de ruimte een grens van 64 spelers.',fields:[
+        radio('capacity','Is maximaal 36 koppels / 72 spelers praktisch haalbaar?',[
+          ['yes','Ja.'],
+          ['conditional','Ja, met aanvullende voorwaarden.'],
+          ['no','Nee; we moeten een lagere grens afspreken.']]),
+        area('conditions','Voorwaarden voor wachten, zitten en tafelgebruik','Bij een poule van vijf horen tien spelers bij de tafel. Noem ook een eventueel ander maximum.')
+      ]},
+      {id:'R8',category:'Tafels en verhuur',title:'Wanneer moeten tafels terug naar de verhuur?',intro:'Moeten vanaf een bepaald tijdstip tafels beschikbaar komen voor andere bezoekers? Of beslist de wedstrijdleiding zodra er geen huidige of latere wedstrijd meer op staat?',note:'Na ronde 1 zijn opnieuw acht tafels nodig voor de tussenronde. Een tafel die tijdelijk klaar is, is dus niet automatisch definitief vrij. Beheer bevestigt de vrijgave.',fields:[
+        radio('deadline_type','Welke afspraak geldt voor verhuur?',[
+          ['none','Geen harde tijd; de wedstrijdleiding geeft vrij zodra de planning dit toelaat.'],
+          ['hard','Er zijn harde tijdstippen en aantallen.'],
+          ['target','Er zijn gewenste tijdstippen, maar die zijn flexibel.']]),
+        area('schedule','Hoeveel tafels, welke tafels en vanaf hoe laat?','Bijvoorbeeld: vanaf 17.00 uur twee tafels beschikbaar. Laat leeg als er geen deadline is.'),
+        area('notes','Overige voorwaarden of prioriteiten')
+      ]},
+      {id:'R9',category:'Speelduur en planning',title:'Wat is de gewenste uiterlijke eindtijd?',intro:'Aanwezig om 12.00 uur en wedstrijdstart om 13.00 uur staan vast. Is er een harde eindtijd of alleen een richttijd?',note:'Praktijkreferentie: twintig opeenvolgende wedstrijden op één tafel in vier uur betekent gemiddeld 12 minuten per slot. Het 35/8-voorbeeld komt dan rond 18.00 uur uit: enkel spel, één frame per KO-partij en twee overgangen van 12 minuten. Bij 15 minuten per slot wordt dat 19.09 uur. Dit is geen garantie en bevat geen extra reserve voor beslispartijen.',fields:[
+        radio('deadline_type','Hoe strikt is de eindtijd?',[
+          ['hard','Een harde uiterlijke eindtijd.'],
+          ['target','Een richttijd; enige uitloop is mogelijk.'],
+          ['none','Geen vaste eindtijd afgesproken.']]),
+        {id:'end_time',label:'Gewenste eindtijd',type:'time',help:'Laat leeg als er nog geen tijd is gekozen.'},
+        area('notes','Ruimte voor uitloop, pauzes of andere planningsafspraken','Een langere best-of in de knock-out of extra pauzes vraagt om een aangepaste tijdsinschatting.')
+      ]},
+      {id:'R10',category:'Ronde 1 · Loting en import',title:'Poule- en tafelindeling en de lijstvolgorde',intro:'Mag de app de indeling loten, moet die de aangeleverde lijstvolgorde volgen, of levert de organisatie een vooraf gemaakte indeling aan?',note:'Een koppellijst legt niet vanzelf de volledige wedstrijdvolgorde vast. Een complete handmatige poule-, tafel- of wedstrijdindeling moet via import worden gevolgd, zonder nieuwe loting eroverheen.',fields:[
+        radio('pool_method','Hoe wordt de poule-indeling in ronde 1 bepaald?',[
+          ['app_draw','De app loot de koppels over de poules.'],
+          ['list_order','De volgorde op de aangeleverde deelnemers- of koppellijst bepaalt de indeling.'],
+          ['external_draw','We loten vooraf zelf; de app volgt die lotingsvolgorde.'],
+          ['manual','We leveren een volledige handmatige indeling aan.']]),
+        radio('table_method','Hoe worden de poules aan tafelnummers gekoppeld?',[
+          ['app_draw','De app loot de tafels.'],
+          ['list_order','Volgens de aangeleverde lijstvolgorde.'],
+          ['external_draw','Volgens onze vooraf uitgevoerde loting.'],
+          ['manual','Handmatig volgens de aangeleverde indeling.']],'Dit is een aparte keuze: poule-indeling en tafeltoewijzing hoeven niet op dezelfde manier te gebeuren.'),
+        radio('import_contents','Wat bevat de lijst die je wilt importeren?',[
+          ['pairs','Alleen koppels in een bepaalde volgorde.'],
+          ['positions','Koppels met poule, tafel en positie in de poule.'],
+          ['schedule','Een volledig wedstrijdschema met tegenstanders, tafel en speelvolgorde.'],
+          ['none','Geen vooraf gemaakte indeling; de app maakt de indeling.']]),
+        area('schedule_rule','Hoe moet de wedstrijdvolgorde uit de lijst worden afgeleid?','Beschrijf een vaste regel of verwijs naar een voorbeeldlijst of schema dat je apart aanlevert. Bij een volledig wedstrijdschema wordt de opgegeven volgorde gevolgd.'),
+        area('notes','Overige toelichting')
+      ]}
+    ];
+    const $=id=>document.getElementById(id);
+    const blankState=()=>({schema:SCHEMA,edition:EDITION,respondent:'',answers:{},notes:'',index:0,view:'intro',updatedAt:null});
+    let state=blankState(),noticeTimer=null,storageWorks=true;
+    function cleanText(value,max=10000){return typeof value==='string'?value.slice(0,max):'';}
+    function sanitize(raw){
+      const clean=blankState();if(!raw||typeof raw!=='object'||raw.schema!==SCHEMA||raw.edition!==EDITION)return clean;
+      clean.respondent=cleanText(raw.respondent,160);clean.notes=cleanText(raw.notes);
+      clean.index=Number.isInteger(raw.index)?Math.max(0,Math.min(QUESTIONS.length-1,raw.index)):0;
+      clean.view=['intro','wizard','review'].includes(raw.view)?raw.view:'intro';
+      clean.updatedAt=typeof raw.updatedAt==='string'?raw.updatedAt:null;
+      for(const q of QUESTIONS){
+        const saved=raw.answers?.[q.id];if(!saved||typeof saved!=='object')continue;
+        const target={};for(const f of q.fields){const value=cleanText(saved[f.id]);if(f.type==='radio'&&!f.options.some(o=>o[0]===value))continue;if(value)target[f.id]=value;}
+        if(Object.keys(target).length)clean.answers[q.id]=target;
+      }return clean;
+    }
+    function storageFailure(message){storageWorks=false;$('save-status').textContent='Niet op dit apparaat opgeslagen';$('storage-warning').hidden=false;$('storage-warning').textContent=message;}
+    try{const saved=localStorage.getItem(STORAGE_KEY);if(saved)state=sanitize(JSON.parse(saved));}
+    catch(error){storageFailure('Lokale voortgang kon niet worden geladen. Je kunt invullen; download je antwoorden voordat je dit tabblad sluit.');}
+    function save(){
+      state.updatedAt=new Date().toISOString();
+      try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));storageWorks=true;$('save-status').textContent='Op dit apparaat opgeslagen';$('storage-warning').hidden=true;}
+      catch(error){storageFailure('Opslaan op dit apparaat lukt niet. Je antwoorden staan nu alleen in dit open tabblad. Download of kopieer ze voordat je dit tabblad sluit.');}
+    }
+    function answer(q,f){return state.answers[q.id]?.[f.id]||'';}
+    function isVisible(q,f){if(!f.when)return true;const value=state.answers[q.id]?.[f.when.field];return value!==undefined&&value!==''&&Number(value)>f.when.greaterThan;}
+    function hasAnswer(q){return q.fields.some(f=>isVisible(q,f)&&answer(q,f).trim());}
+    function answeredCount(){return QUESTIONS.filter(hasAnswer).length;}
+    function answerLabel(f,value){return f.type==='radio'?(f.options.find(o=>o[0]===value)?.[1]||'Niet ingevuld'):value;}
+    function notify(message){clearTimeout(noticeTimer);$('notice').textContent=message;$('notice').hidden=false;noticeTimer=setTimeout(()=>{$('notice').hidden=true;},6500);}
+    function showView(name,focus=true){
+      state.view=name;for(const id of ['intro','wizard','review'])$(id).hidden=id!==name;
+      if(name==='intro')$('respondent').value=state.respondent;
+      if(focus){window.scrollTo({top:0,behavior:'auto'});const heading=$(name==='wizard'?'question-title':name==='review'?'review-title':'intro-title');heading.focus({preventScroll:true});}
+    }
+    function updateCount(){const count=answeredCount();$('answered').textContent=`${count}/${QUESTIONS.length} met invoer`;}
+    function writeAnswer(q,f,value){if(!state.answers[q.id])state.answers[q.id]={};state.answers[q.id][f.id]=value;save();updateCount();}
+    function renderQuestion(focus=true){
+      const q=QUESTIONS[state.index];$('counter').textContent=`Onderwerp ${state.index+1} van ${QUESTIONS.length}`;updateCount();
+      $('bar').style.width=`${(state.index+1)/QUESTIONS.length*100}%`;$('progress').setAttribute('aria-valuenow',String(state.index+1));
+      $('category').textContent=`${q.id} · ${q.category}`;$('question-title').textContent=q.title;$('question-intro').textContent=q.intro;
+      $('question-note').hidden=!q.note;$('question-note').textContent=q.note||'';$('jump').value=q.id;$('fields').replaceChildren();
+      for(const f of q.fields){
+        const group=document.createElement(f.type==='radio'?'fieldset':'div');group.className='field';group.id=`field-${q.id}-${f.id}`;group.hidden=!isVisible(q,f);
+        if(['number','time'].includes(f.type))group.classList.add('small-field');
+        const label=document.createElement(f.type==='radio'?'legend':'label');label.textContent=f.label;if(f.type!=='radio'){label.className='label';label.htmlFor=`input-${q.id}-${f.id}`;}group.append(label);
+        const helpId=`help-${q.id}-${f.id}`;
+        if(f.help){const help=document.createElement('p');help.className='field-help';help.id=helpId;help.textContent=f.help;group.append(help);}
+        if(f.type==='radio'){
+          const options=document.createElement('div');options.className='options';
+          for(const [value,title]of f.options){const option=document.createElement('label');option.className='opt';const input=document.createElement('input');input.type='radio';input.name=`${q.id}-${f.id}`;input.value=value;input.checked=answer(q,f)===value;if(f.help)input.setAttribute('aria-describedby',helpId);input.addEventListener('change',()=>{writeAnswer(q,f,value);});const text=document.createElement('span');text.textContent=title;option.append(input,text);options.append(option);}group.append(options);
+        }else{
+          const input=document.createElement(f.type==='textarea'?'textarea':'input');if(f.type!=='textarea')input.type=f.type;input.id=`input-${q.id}-${f.id}`;input.name=`${q.id}-${f.id}`;input.value=answer(q,f);if(f.help)input.setAttribute('aria-describedby',helpId);
+          if(f.type==='number'){input.min=String(f.min);input.max=String(f.max);input.step='1';input.inputMode='numeric';input.placeholder='Nog niet ingevuld';}else if(f.type==='textarea'||f.type==='text'){input.maxLength=10000;input.placeholder='Je antwoord of toelichting…';}
+          input.addEventListener('input',()=>{writeAnswer(q,f,input.value);for(const candidate of q.fields)if(candidate.when)$(`field-${q.id}-${candidate.id}`).hidden=!isVisible(q,candidate);});group.append(input);
+        }$('fields').append(group);
+      }
+      $('prev').textContent=state.index===0?'← Begin':'← Vorige';$('next').textContent=state.index===QUESTIONS.length-1?'Controleer antwoorden →':'Volgende →';showView('wizard',focus);
+    }
+    function validCurrent(){return $('question-form').reportValidity();}
+    function openQuestion(index){state.index=index;renderQuestion();save();}
+    function ensureValidAnswers(){
+      for(const [index,q]of QUESTIONS.entries())for(const f of q.fields){
+        const value=answer(q,f).trim();if(!value||!isVisible(q,f))continue;
+        const badNumber=f.type==='number'&&(!/^\d+$/.test(value)||Number(value)<f.min||Number(value)>f.max);
+        const badTime=f.type==='time'&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+        if(badNumber||badTime){openQuestion(index);const input=$(`input-${q.id}-${f.id}`);input.focus();notify(badNumber?`${q.id}: vul een heel aantal tussen ${f.min} en ${f.max} in, of laat het veld leeg.`:`${q.id}: vul een geldige tijd in, of laat het veld leeg.`);return false;}
+      }return true;
+    }
+    function openReview(focus=true){
+      if(!ensureValidAnswers())return;
+      $('summary').replaceChildren();$('review-count').textContent=`${answeredCount()} van de ${QUESTIONS.length} onderwerpen met invoer${state.respondent?' · '+state.respondent:''}.`;
+      for(const [index,q]of QUESTIONS.entries()){
+        const card=document.createElement('article');card.className='answer-card';const top=document.createElement('div');top.className='answer-top';const h=document.createElement('h3');h.textContent=`${q.id} · ${q.title}`;
+        const edit=document.createElement('button');edit.type='button';edit.className='text-button';edit.textContent='Aanpassen';edit.setAttribute('aria-label',`${q.id} aanpassen`);edit.addEventListener('click',()=>openQuestion(index));top.append(h,edit);
+        const body=document.createElement('div');body.className='answer-body';
+        for(const f of q.fields){if(!isVisible(q,f))continue;const p=document.createElement('p');const b=document.createElement('b');b.textContent=f.label;const value=answer(q,f).trim();const text=document.createElement('span');text.textContent=value?answerLabel(f,value):'Niet ingevuld';if(!value)text.className='unanswered';p.append(b,text);body.append(p);}
+        card.append(top,body);$('summary').append(card);
+      }
+      $('general-notes').value=state.notes;$('print-notes').textContent=state.notes.trim()||'Geen aanvullende opmerkingen.';$('copy-fallback').hidden=true;showView('review',focus);
+    }
+    function dateLabel(){return new Intl.DateTimeFormat('nl-NL',{timeZone:'Europe/Amsterdam',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date());}
+    function report(){
+      const lines=['VEDETTENCUP 2026 – ANTWOORDEN ORGANISATIE',`Vragenlijst: ${EDITION} · R1–R10`,`Toernooi: 20-12-2026`,`Ingevuld door: ${state.respondent.trim()||'Niet opgegeven'}`,`Datum overzicht: ${dateLabel()}`,`Onderwerpen met invoer: ${answeredCount()}/${QUESTIONS.length}`,'','Nieuwe antwoorden ter afstemming; onbeantwoorde velden zijn geen besluit.',''];
+      for(const q of QUESTIONS){lines.push(`${q.id}. [${q.category}] ${q.title}`);for(const f of q.fields){if(!isVisible(q,f))continue;const value=answer(q,f).trim();lines.push(`${f.label}\n${value?answerLabel(f,value):'Niet ingevuld'}`);}lines.push('');}
+      lines.push('ALGEMENE OPMERKINGEN',state.notes.trim()||'Geen aanvullende opmerkingen.');return lines.join('\n');
+    }
+    function exportData(){
+      return{type:'vedettencup_robin_questionnaire',schema:SCHEMA,edition:EDITION,tournamentDate:'2026-12-20',exportedAt:new Date().toISOString(),respondent:state.respondent,topics:QUESTIONS.map(q=>({id:q.id,title:q.title,fields:q.fields.filter(f=>isVisible(q,f)).map(f=>({id:f.id,question:f.label,value:answer(q,f),answer:answer(q,f).trim()?answerLabel(f,answer(q,f)):'Niet ingevuld'}))})),notes:state.notes};
+    }
+    function download(filename,text,type){const url=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+    async function copyAnswers(){
+      if(!ensureValidAnswers())return;save();const text=report();try{await navigator.clipboard.writeText(text);notify('Alle antwoorden zijn gekopieerd.');}
+      catch(error){$('copy-text').value=text;$('copy-fallback').hidden=false;$('copy-text').focus();$('copy-text').select();notify('Automatisch kopiëren lukt hier niet. Kopieer de geselecteerde tekst.');}
+    }
+    function openWhatsApp(){
+      if(!ensureValidAnswers())return;save();const url='https://wa.me/?text='+encodeURIComponent(report());
+      if(url.length>7500){notify('Dit overzicht is te lang voor een betrouwbare WhatsApp-link. Gebruik Kopieer antwoorden of Download tekst.');$('copy').focus();return;}
+      const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';document.body.append(a);a.click();a.remove();
+    }
+    for(const q of QUESTIONS){const option=document.createElement('option');option.value=q.id;option.textContent=`${q.id} · ${q.title}`;$('jump').append(option);}
+    $('respondent').value=state.respondent;$('respondent').addEventListener('input',()=>{state.respondent=$('respondent').value;save();});
+    $('general-notes').addEventListener('input',()=>{state.notes=$('general-notes').value;$('print-notes').textContent=state.notes.trim()||'Geen aanvullende opmerkingen.';save();});
+    $('question-form').addEventListener('submit',event=>event.preventDefault());
+    $('start').addEventListener('click',()=>{renderQuestion();save();});
+    $('intro-review').addEventListener('click',()=>{openReview();save();});
+    $('jump').addEventListener('change',()=>{if(!validCurrent()){$('jump').value=QUESTIONS[state.index].id;return;}openQuestion(QUESTIONS.findIndex(q=>q.id===$('jump').value));});
+    $('prev').addEventListener('click',()=>{if(state.index===0){showView('intro');save();}else openQuestion(state.index-1);});
+    $('next').addEventListener('click',()=>{if(!validCurrent())return;if(state.index===QUESTIONS.length-1){openReview();save();}else openQuestion(state.index+1);});
+    $('to-intro').addEventListener('click',()=>{showView('intro');save();});
+    $('review-intro').addEventListener('click',()=>{showView('intro');save();});
+    $('copy').addEventListener('click',copyAnswers);$('whatsapp').addEventListener('click',openWhatsApp);
+    $('download').addEventListener('click',()=>{if(!ensureValidAnswers())return;save();download('Vedettencup_antwoorden_Robin.txt',report(),'text/plain;charset=utf-8');notify('Het tekstbestand is klaargezet om te downloaden.');});
+    $('download-json').addEventListener('click',()=>{if(!ensureValidAnswers())return;save();download('Vedettencup_antwoorden_Robin.json',JSON.stringify(exportData(),null,2),'application/json;charset=utf-8');notify('Het JSON-bestand is klaargezet om te downloaden.');});
+    $('print').addEventListener('click',()=>{save();window.print();});
+    if(typeof navigator.share==='function'){$('share').hidden=false;$('share').addEventListener('click',async()=>{if(!ensureValidAnswers())return;save();try{await navigator.share({title:'Vedettencup 2026 – antwoorden Robin',text:report()});}catch(error){if(error.name!=='AbortError')notify('Delen lukt hier niet. Kopieer de antwoorden of download het tekstbestand.');}});}
+    if(state.view==='wizard')renderQuestion(false);else if(state.view==='review')openReview(false);
+    if(state.respondent||Object.keys(state.answers).length||state.notes)$('start').textContent='Verder invullen →';
+    if(storageWorks&&state.updatedAt)$('save-status').textContent='Eerder opgeslagen op dit apparaat';
+  </script>
+</body>
+</html>
