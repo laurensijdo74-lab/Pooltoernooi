@@ -6,7 +6,10 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
-<meta name="pool-release" content="2026.12.06-tvheight.3">
+<meta name="pool-release" content="2026.12.12-tv.1">
+<!-- Changelog 2026.12.12-tv.1 | Bron 2026.12.06-tvheight.3, SHA256 1d82ce9189d3fa2eaf20ff21cf2cee1f527b5185a1beab364c16a089cccf8596
+     TV: grotere, iets vettere wedstrijdnamen binnen dezelfde rijen. Karroesel: bordeauxrode pauzebalk met goudoranje rand.
+     Functieregister: fitTvMatchRows (naam per beschikbare ruimte), tvheight-release (TV-opmaak). -->
 <!-- Changelog 2026.12.05-recap.3: recap 10s per onderdeel; volledige speeldag fade 1.2s uit / 1.6s in. Bron SHA256 b72b3a190e5fda6884aee3244e24a68385128b94a9df3f991c73e1f5671cd73e -->
 <meta name="theme-color" content="#17613f">
 <link rel="manifest" href="./manifest.webmanifest?v=pool-red-1">
@@ -1848,7 +1851,7 @@ html.viewer-tv .finale-tv-matches .game .pl .nm{font-size:clamp(16px,min(1.55vw,
 </style>
 <!-- Changelog 2026.12.06-tvplayoff.1: finale-play-off TV: compacte stand, grotere wedstrijdregels via bestaande viewport-fit. Bron SHA256 c3d1d0b847908a2fc0bc59790eb2b525b9fcac29340bdac69de03d034f04a288 -->
 <style id="tvscore-release">
-html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl:first-child .nm{padding-left:.65em}
+html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl:first-child .nm{padding-left:min(.65em,calc(.65 * var(--tv-match-font,24px)))}
 html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl:first-child{position:relative}
 html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl:first-child:before{content:'';position:absolute;left:5px;top:50%;transform:translateY(-50%);width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0008}
 html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl:last-child{grid-template-columns:1.7em minmax(0,1fr)}
@@ -1866,8 +1869,14 @@ html.viewer-tv.viewer-singles:not(.viewer-compact) .viewer-day-cols .viewer-stan
  html.viewer-tv:not(.viewer-compact) #main.wrap{padding-bottom:0!important}
  html.viewer-tv:not(.viewer-compact) .viewer-day-cols:has(.tv-readable-list){align-items:stretch!important}
  html.viewer-tv:not(.viewer-compact) .viewer-day-cols:has(.tv-readable-list)>.stack:last-child>.sect:first-child{flex:1}
- html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl .nm{font-weight:750!important}
- html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game.actief .pl .nm{font-weight:850!important}
+ html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl .nm{font-weight:800!important}
+ html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game.actief .pl .nm{font-weight:900!important}
+ html.viewer-tv[data-theme="karroesel"]:not(.viewer-compact) .viewer-day-cols .games.public-match-list>.pauze{
+   background:linear-gradient(180deg,#841329,#590719 60%,#700d1d)!important;
+   color:#fff3d6!important;
+   box-shadow:inset 0 0 0 2px #ffad38,inset 0 0 10px #ff680055;
+   font-weight:800;
+ }
  html.viewer-tv.viewer-singles:not(.viewer-compact) .viewer-day-cols .viewer-stand-table .viewer-team-inner strong{font-size:clamp(17px,min(2.2vw,3.8vh),42px)!important}
 }
 </style>
@@ -4115,7 +4124,7 @@ function poolLiveSwitcherHtml(){
     '<div class="pool-live-menu-title">Kies een openbaar toernooi</div>'+
     item('__auto__','Automatisch',auto?'Actueel: '+auto.naam:'Kies het actuele toernooi')+
     poolLiveToernooien.map(t=>item(t.id,t.naam,(t.locatieNaam&&t.locatieNaam!==t.naam)?t.locatieNaam:'')).join('')+
-    '<div class="pool-live-menu-title">Versie 2026.12.06-tvheight.3 · Beeldvullend TV-scorebord</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
+    '<div class="pool-live-menu-title">Versie 2026.12.12-tv.1 · Grotere TV-namen en Karroesel-pauzebalk</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
 }
 function poolLiveFout(bericht){
   document.title='POOL LIVE – openbare toernooien';
@@ -4487,12 +4496,13 @@ function fitTvMatchRows(){
   list.dataset.tvFitSignature=signature;
   list.style.setProperty('--tv-match-row',row+'px');
   list.style.setProperty('--tv-match-font',font+'px');
-  // For long names, decrease only that name rather than letting it collide with its score.
+  // Alleen de naam groeit. Houd bij regelhoogte 1,12 ruimte voor de scheidingslijn.
+  const nameFont=Math.min(Math.round(font*1.15),Math.floor((row-1)/1.12));
   for(const el of rows){
    for(const name of el.querySelectorAll('.nm')){
-    name.style.removeProperty('--tv-name-fit');
-    let size=font;
-    while(name.scrollWidth>name.clientWidth+1&&size>11){name.style.setProperty('--tv-name-fit',(--size)+'px');}
+    let size=nameFont;
+    name.style.setProperty('--tv-name-fit',size+'px');
+    while(name.scrollWidth>name.clientWidth&&size>11){name.style.setProperty('--tv-name-fit',(--size)+'px');}
    }
   }
  }
