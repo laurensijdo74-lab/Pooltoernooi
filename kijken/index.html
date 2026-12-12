@@ -6,7 +6,10 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
-<meta name="pool-release" content="2026.12.12-tv.4">
+<meta name="pool-release" content="2026.12.12-tv.5">
+<!-- Changelog en functieregister 2026.12.12-tv.5 · tvPouleStap, tvPouleGames, applyTvHalf, fitTvMatchRows
+     Een poule-play-off vervangt pas na de start in Beheer het reguliere schema op TV.
+     Bron 2026.12.12-tv.4 SHA256 a6bb8623483b81ac6b548b68a81aed9ea24859ad97402bb811bebf0fbc506320 -->
 <!-- Changelog en functieregister 2026.12.12-tv.4 · tvscore-release
      TV-wedstrijdoverzicht voor enkel- en dubbelspel met beide namen gecentreerd in de eigen kolom.
      Puntjes en inspringing verwijderd. Break, scorekolommen en rijhoogte blijven gelijk.
@@ -4196,7 +4199,7 @@ function poolLiveSwitcherHtml(){
     poolLiveToernooien.filter(t=>!t.test).map(t=>item(t.id,t.naam,t.locatieNaam!==t.naam?t.locatieNaam:'')).join('')+
     (tests.length?'<div class="pool-live-menu-title">Testtoernooien · pincode vereist</div>'+
       tests.map(t=>item(t.id,poolLiveTestLabel(t),t.locatieNaam,true)).join(''):'')+
-    '<div class="pool-live-menu-title">Versie 2026.12.12-tv.4 · Gecentreerde namen op TV</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
+    '<div class="pool-live-menu-title">Versie 2026.12.12-tv.5 · Poule-play-offs op TV</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
 }
 function poolLiveFout(bericht){
   document.title='POOL LIVE – openbare toernooien';
@@ -4429,6 +4432,8 @@ function updatePublicDayStatus(){
  const el=document.getElementById('publicDayStatus');
  if(!el||!UI.viewer||!UI.dag)return;
  const st=dagStatus(UI.dag.key,UI.dag.nr);
+ const po=document.querySelector('.tv-poule-games');
+ if(po){el.textContent=po.dataset.titel;el.classList.add('is-active');return;}
  const target=countdownTarget();
  const live=!!(st.code!=='klaar' && target && target.ms<=Date.now() && target.d.ronde===UI.dag.key && target.d.poule===UI.dag.nr && st.code!=='klaar');
  el.textContent=recapEnabled()?(recapCursor.upcoming?'Binnenkort':'Recap · '+st.tekst):st.code==='klaar'?'Gespeeld':live?'● Nu bezig':st.tekst;
@@ -4565,7 +4570,8 @@ function fitTvMatchRows(){
  const visible=el=>el.getClientRects().length&&getComputedStyle(el).display!=='none';
  for(const list of lists){
   if(!visible(list))continue;
-  const rows=Array.from(list.children).filter(el=>el.classList.contains('viewer-game')&&visible(el));
+  const poulePlayoff=list.classList.contains('tv-poule-games');
+  let rows=Array.from(list.children).filter(el=>el.classList.contains('viewer-game')&&(poulePlayoff||visible(el)));
   if(!rows.length)continue;
   const top=list.getBoundingClientRect().top+window.scrollY;
   const footer=list.closest('.finale-tv-matches,.tv-po-matches');
@@ -4586,6 +4592,14 @@ function fitTvMatchRows(){
   for(const child of list.children)if(!child.classList.contains('game')&&visible(child))chrome+=child.offsetHeight;
   // Preserve a strip of the billiard background, while using more of the empty height.
   const bottom=h-Math.max(8,Math.round(h*.02));
+  if(poulePlayoff){
+   // Houd in een lang schema de partij aan tafel in beeld, ook na een vensterwijziging.
+   const aantal=Math.max(1,Math.floor((bottom-top-reserve-chrome-12)/24));
+   const index=rows.findIndex(el=>el.classList.contains('actief'));
+   const vanaf=Math.max(0,Math.min(rows.length-aantal,Math.floor(Math.max(0,index)/aantal)*aantal));
+   rows.forEach((el,i)=>el.classList.toggle('tv-half-hidden',i<vanaf||i>=vanaf+aantal));
+   rows=rows.slice(vanaf,vanaf+aantal);
+  }
   const row=Math.max(22,Math.min(180,Math.floor((bottom-top-reserve-chrome-12)/rows.length)));
   const single=viewerSingles();
    const font=Math.max(12,Math.min(single?64:44,Math.floor(row*(single ? .76 : .62)),Math.floor(w*(single ? .036 : .025)),Math.floor(rectWidth*(single ? .065 : .045))));
@@ -4620,6 +4634,11 @@ function applyTvHalf(){
  const games=document.querySelector('.viewer-day-cols .games.public-match-list');
  const badge=document.getElementById('tvHalfIndicator');
  if(!games){stopTvReviewTransition();if(badge)badge.style.display='none';return;}
+ if(games.classList.contains('tv-poule-games')){
+   stopTvReviewTransition();tvReviewStarted=0;tvReviewDay='';tvReviewLastPhase=null;
+   if(badge)badge.style.display='none';
+   fitTvMatchRows();return;
+ }
  if(tvReviewTransitionNode&&tvReviewTransitionNode!==games)stopTvReviewTransition();
  const rows=Array.from(games.children).filter(el=>el.classList.contains('game')&&!el.classList.contains('tv-weekend-game'));
  let state=enabled?tvPauseState():{phase:'first'};
@@ -5312,7 +5331,23 @@ function verslagBlokHtml(soort, key, nr) {
 }
 
 /* ---------- play-offs ---------- */
-function tvPlayoffStandingHtml(ids,wins,games){
+function tvPouleStap(p){
+  if(!p.pp||p.pp.voltooid||p.ppLater||p.ppOvergeslagen||!P.reguliereKlaar(p))return null;
+  const stappen=p.pp.stappen;
+  const s=stappen[stappen.length-1];
+  // Een opgeslagen uitslag ondersteunt ook play-offs uit oudere versies van Beheer.
+  if(s&&(s.tvGestart===true||s.games.some(g=>g.w)))return s;
+  // Blijf bij een extra beslissingsronde op de zojuist gespeelde serie staan.
+  return stappen.length>1?stappen[stappen.length-2]:null;
+}
+function tvPouleGames(p,s){
+  const games=s.games.filter(g=>P.ppGameNodig(s,g));
+  const actief=games.find(g=>!g.w);
+  const titel=(s===p.pp.stappen[0]?'Play-off':'Extra play-off')+' · '+s.formaat;
+  return '<div class="games public-match-list tv-poule-games" data-titel="'+esc(titel)+'">'+gameKopHtml()+
+    games.map(g=>gameRijHtml(g,()=>0,{locked:true,actief:g===actief})).join('')+'</div>';
+}
+function tvPlayoffStandingHtml(ids,wins,games,plekken=1){
   const played=(games||[]).filter(g=>!!g.w).length;
   const total=(games||[]).length;
   const target=ids.length===2?Math.floor(total/2)+1:0;
@@ -5323,13 +5358,13 @@ function tvPlayoffStandingHtml(ids,wins,games){
     const playedFor=(games||[]).filter(g=>g.w&&(g.a===id||g.b===id)).length;
     const remaining=(games||[]).filter(g=>!g.w&&(g.a===id||g.b===id)).length;
     const max=winner?points:Math.min(target||total,points+remaining);
-    const eliminated=!winner&&max<Math.max(...ids.map(x=>wins[x]||0));
+    const eliminated=!winner&&ids.filter(x=>(wins[x]||0)>max).length>=plekken;
     const status=winner?(id===winner?'Door':'Uit'):(eliminated?'Uit':'In de race');
     const cls=winner?(id===winner?'door':'uit'):(eliminated?'uit':'po');
     const chip=winner?(id===winner?'ok':'bad'):(eliminated?'bad':'warn');
     return '<tr class="'+cls+'"><td class="viewer-team"><span class="viewer-team-inner">'+ball(i+1)+'<strong>'+esc(spelerNaam(id))+'</strong></span></td><td class="num"><b>'+points+'</b></td><td class="num">'+playedFor+'</td><td class="num">'+max+'</td><td class="viewer-status"><span class="chip '+chip+'">'+status+'</span></td></tr>';
   }).join('');
-  return '<div class="tv-po-standing sect"><header><h3>Stand Playoff</h3><span class="muted small">'+played+' van '+total+' gespeeld</span></header><div class="body stack"><div class="viewer-stand-scroll"><table class="t stand viewer-stand-table"><thead><tr><th>Speler</th><th class="num" title="Punten">Ptn</th><th class="num" title="Gespeeld">Ges</th><th class="num">Max</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div></div></div>';
+  return '<div class="tv-po-standing sect"><header><h3>Stand play-off</h3><span class="muted small">'+played+' van '+total+' gespeeld</span></header><div class="body stack"><div class="viewer-stand-scroll"><table class="t stand viewer-stand-table"><thead><tr><th>Speler</th><th class="num" title="Punten">Ptn</th><th class="num" title="Gespeeld">Ges</th><th class="num">Max</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div></div></div>';
 }
 
 function ppBlokHtml(key, p) {
@@ -5473,7 +5508,7 @@ function derdeBlokkenVoorPoule(key, p) {
 
 /* ---------- testhulp ---------- */
 function testHulpHtml(key, p) {
-  if (!T.instellingen.testmodus) return '';
+  if (UI.viewer || !T.instellingen.testmodus) return '';
   const opts = PATRONEN.filter(x => p.spelers.length === 5).map((x, i) => '<option value="' + i + '"' + (String(UI.testPatroon) === String(i) ? ' selected' : '') + '>' + esc(x.pat + ' – ' + x.cat) + '</option>').join('');
   return '<div class="sect noprint"><header><h3>Testhulp</h3><span class="chip warn">Alleen voor testen</span></header><div class="body stack"><div class="row">' +
     '<button class="btn sec sm" data-act="t-speel" data-key="' + key + '" data-nr="' + p.nr + '">Speel deze poule willekeurig</button>' +
@@ -5554,10 +5589,13 @@ function dagDetailHtml(key, nr) {
     (wachtPh ? '<div class="note warn">Eén van de spelers is nog niet bekend: de play-off voor deze plek moet eerst worden gespeeld (zie hieronder).</div>' : '');
   const uitleg = UI.viewer ? '' : '<div class="row between noprint" style="margin-bottom:8px"><span class="muted small">Tik op de winnaar van elke wedstrijd. De speler links heeft de break. Sneltoetsen: <kbd>1</kbd> of ← links wint, <kbd>2</kbd> of → rechts wint, <kbd>Backspace</kbd> herstelt de vorige.</span><button class="btn sec sm" data-act="herstel" data-key="' + key + '" data-nr="' + nr + '"' + (kanHerstel && !vast ? '' : ' disabled') + '>Herstel vorige wedstrijd</button></div>';
   const finalTv=UI.viewer&&!mobielWeergave()&&key==='FIN'&&P.reguliereKlaar(p)&&p.pp&&!p.pp.voltooid;
-  const links = finalTv?'<div>'+finaleTvMatches(key,p)+'</div>':'<div>' + uitleg + gamesHtml(key, p) + (UI.viewer && refereeName(key,nr)?'<div class="referee-day"><span>Scheidsrechter(s): </span><strong>'+esc(refereeName(key,nr))+'</strong></div>':'') + '</div>';
+  const pouleTv=UI.viewer&&!mobielWeergave()&&key!=='FIN'&&!wachtPh;
+  const tvStap=pouleTv?tvPouleStap(p):null;
+  const links = finalTv?'<div>'+finaleTvMatches(key,p)+'</div>':'<div>' + uitleg + (tvStap?tvPouleGames(p,tvStap):gamesHtml(key,p)) + (UI.viewer && refereeName(key,nr)?'<div class="referee-day"><span>Scheidsrechter(s): </span><strong>'+esc(refereeName(key,nr))+'</strong></div>':'') + '</div>';
   const derdePp = UI.viewer && !mobielWeergave() ? '' : derdeBlokkenVoorPoule(key, p);
-  const rechts = '<div class="stack"><div class="sect"><header><h3>' + esc(UI.viewer && !mobielWeergave() ? (s.code === 'klaar' ? 'Eindstand - ' : p.schema.some(g => g.w) ? 'Stand - ' : '') + rondeNaam(key) : 'Stand') + '</h3><span class="muted small">' + p.schema.filter(g => g.w).length + ' van ' + p.schema.length + ' gespeeld</span></header><div class="body stack">' + standHtml(key, p) + (UI.viewer ? '' : pouleSamenvatting(key, p)) + (!UI.viewer && actief && actief.soort === 'reg' ? '<div class="small muted" id="viewerNextMatch">Nu aan tafel: <b>' + esc(spelerNaam(actief.g.a)) + '</b> (break) tegen <b>' + esc(spelerNaam(actief.g.b)) + '</b></div>' : '') + '</div></div>' + brPaneel(key,nr) + testHulpHtml(key, p) + '</div>';
-  const playoffs = (finalTv || (UI.viewer && !mobielWeergave() && key==='FIN' && P.pouleAfgerond(T,p)) || UI.viewer && wachtPh ? '' : ppBlokHtml(key, p) + derdePp);
+  const rechts = tvStap?'<div class="stack">'+tvPlayoffStandingHtml(tvStap.groep,P.ppWins(tvStap),tvStap.games,tvStap.plekken)+'</div>':
+    '<div class="stack"><div class="sect"><header><h3>' + esc(UI.viewer && !mobielWeergave() ? (s.code === 'klaar' ? 'Eindstand - ' : p.schema.some(g => g.w) ? 'Stand - ' : '') + rondeNaam(key) : 'Stand') + '</h3><span class="muted small">' + p.schema.filter(g => g.w).length + ' van ' + p.schema.length + ' gespeeld</span></header><div class="body stack">' + standHtml(key, p) + (UI.viewer ? '' : pouleSamenvatting(key, p)) + (!UI.viewer && actief && actief.soort === 'reg' ? '<div class="small muted" id="viewerNextMatch">Nu aan tafel: <b>' + esc(spelerNaam(actief.g.a)) + '</b> (break) tegen <b>' + esc(spelerNaam(actief.g.b)) + '</b></div>' : '') + '</div></div>' + brPaneel(key,nr) + testHulpHtml(key, p) + '</div>';
+  const playoffs = (pouleTv || finalTv || (UI.viewer && !mobielWeergave() && key==='FIN' && P.pouleAfgerond(T,p)) || UI.viewer && wachtPh ? '' : ppBlokHtml(key, p) + derdePp);
   const earlyPlayoff = wachtPh && viewerPlayoffEarly(key,p);
   const tvPlayoffHtml = UI.viewer && wachtPh && (!earlyPlayoff || d.datum === poolLiveVandaag()) ? tvPlayoffScreenHtml(key,p) : '';
   const tvPlayoffOnly = !!tvPlayoffHtml;
