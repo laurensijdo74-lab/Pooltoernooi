@@ -6,7 +6,11 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
-<meta name="pool-release" content="2026.12.12-tv.3">
+<meta name="pool-release" content="2026.12.12-tv.4">
+<!-- Changelog en functieregister 2026.12.12-tv.4 · tvscore-release
+     TV-wedstrijdoverzicht voor enkel- en dubbelspel met beide namen gecentreerd in de eigen kolom.
+     Puntjes en inspringing verwijderd. Break, scorekolommen en rijhoogte blijven gelijk.
+     Bron 2026.12.12-tv.3 SHA256 ec385388c97319923924763a9f9f81dfc2fd371c59829af19a1a1fbfe5060ed0 -->
 <!-- Changelog en functieregister 2026.12.12-tv.3 · listPublicTournaments, poolLiveSwitcherHtml, poolLiveStartKeuze.
      Test met kijklink handmatig kiezen met pincode, ook als er alleen tests zijn. Geen automatische keuze of lotingnieuws.
      Bron 2026.12.12-tv.2 SHA256 9ffd081cf26eae940de77dbbc0239b82ebb896a5af070d9034b04387649d2616 -->
@@ -1857,9 +1861,7 @@ html.viewer-tv .finale-tv-matches .game .pl .nm{font-size:clamp(16px,min(1.55vw,
 </style>
 <!-- Changelog 2026.12.06-tvplayoff.1: finale-play-off TV: compacte stand, grotere wedstrijdregels via bestaande viewport-fit. Bron SHA256 c3d1d0b847908a2fc0bc59790eb2b525b9fcac29340bdac69de03d034f04a288 -->
 <style id="tvscore-release">
-html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl:first-child .nm{padding-left:min(.65em,calc(.65 * var(--tv-match-font,24px)))}
-html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl:first-child{position:relative}
-html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl:first-child:before{content:'';position:absolute;left:5px;top:50%;transform:translateY(-50%);width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0008}
+html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl .nm{text-align:center}
 html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl:last-child{grid-template-columns:1.7em minmax(0,1fr)}
 html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl:last-child .sc{grid-column:1;grid-row:1}
 html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game .pl:last-child .nm{grid-column:2;grid-row:1}
@@ -4194,7 +4196,7 @@ function poolLiveSwitcherHtml(){
     poolLiveToernooien.filter(t=>!t.test).map(t=>item(t.id,t.naam,t.locatieNaam!==t.naam?t.locatieNaam:'')).join('')+
     (tests.length?'<div class="pool-live-menu-title">Testtoernooien · pincode vereist</div>'+
       tests.map(t=>item(t.id,poolLiveTestLabel(t),t.locatieNaam,true)).join(''):'')+
-    '<div class="pool-live-menu-title">Versie 2026.12.12-tv.3 · Testtoernooien in het menu</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
+    '<div class="pool-live-menu-title">Versie 2026.12.12-tv.4 · Gecentreerde namen op TV</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
 }
 function poolLiveFout(bericht){
   document.title='POOL LIVE – openbare toernooien';
