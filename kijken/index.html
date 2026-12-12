@@ -6,7 +6,10 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
-<meta name="pool-release" content="2026.12.12-tv.2">
+<meta name="pool-release" content="2026.12.12-tv.3">
+<!-- Changelog en functieregister 2026.12.12-tv.3 · listPublicTournaments, poolLiveSwitcherHtml, poolLiveStartKeuze.
+     Test met kijklink handmatig kiezen met pincode, ook als er alleen tests zijn. Geen automatische keuze of lotingnieuws.
+     Bron 2026.12.12-tv.2 SHA256 9ffd081cf26eae940de77dbbc0239b82ebb896a5af070d9034b04387649d2616 -->
 <!-- Changelog en functieregister 2026.12.12-tv.2 · testSlot v1 voor directe kijklinks en TV.
      Geen testtoernooien in automatische selectie, toernooimenu of lotingnieuws.
      Bron 2026.12.12-tv.1 SHA256 7cae22b1b632719fe4e87f230828802c4be77bc0bc2ea96a20cd308a4a825ddd -->
@@ -3528,9 +3531,11 @@ const testSlot = (() => {
             html:'<p>Voer de pincode van dit testtoernooi in.</p>'+
               (fout?'<p role="alert" class="note bad">De pincode klopt niet. Probeer opnieuw.</p>':'')+
               '<label class="f"><span>Pincode</span><input type="password" id="testPin" inputmode="numeric" autocomplete="off" maxlength="12" style="font-size:18px"></label>',
-            klaar:ov=>ov.querySelector('#testPin').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ov.querySelector(".df button:last-child").click();}},
-            lees:ov=>{const p=ov.querySelector('#testPin').value; if(!/^\d{8,12}$/.test(p)){toast('Vul 8 tot 12 cijfers in.',true);return false;}return p;}});
-          if(!pin)throw Error('Ontgrendelen geannuleerd.');
+            klaar:ov=>{ov.style.zIndex='350';const input=ov.querySelector('#testPin');
+              input.oninput=()=>input.setCustomValidity('');
+              input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ov.querySelector(".df button:last-child").click();}};},
+            lees:ov=>{const input=ov.querySelector('#testPin');if(!/^\d{8,12}$/.test(input.value)){input.setCustomValidity('Vul 8 tot 12 cijfers in.');input.reportValidity();return false;}return input.value;}});
+          if(!pin)throw Object.assign(Error('Ontgrendelen geannuleerd.'),{code:'pin-cancel'});
           const key=await sleutel(pin,slot.salt);
           try{await crypto.subtle.decrypt(params(id,slot.salt,bytes(slot.iv)),key,bytes(slot.data));}
           catch(e){if(e.name!=='OperationError')throw e;fout=true;continue;}
@@ -3544,7 +3549,7 @@ const testSlot = (() => {
     if(data.id!==id || data.instellingen?.testSalt!==slot.salt || !data.instellingen.testtoernooi)throw Error('Ongeldige testgegevens.');
     return data;
   }
-  function vergeet(){keys.clear();}
+  function vergeet(t){if(t?.instellingen?.testSalt)keys.delete(tag(t.id,t.instellingen.testSalt));else keys.clear();}
   return {isTest,lees,vergeet};
 })();
 let T = null;
@@ -4113,17 +4118,17 @@ async function poolLiveNieuwsBekijken(){
   render();
 }
 async function poolLiveNieuwsControle(){
-  if(testSlot.isTest(T))return;
+  if(testSlot.isTest(T)&&!poolLiveMenuOpen)return;
   if(!UI.combined||!window.POOL_ONLINE||poolLiveNieuwsControleBezig||document.hidden||navigator.onLine===false)return;
   poolLiveNieuwsControleBezig=true;
   try{
     const items=await window.POOL_ONLINE.listPublicTournaments();
     poolLiveNieuwsLaatst=Date.now();
-    if(Array.isArray(items)&&items.length){
-      // Directe toernooilink blijft bereikbaar wanneer deze niet in de lijst staat.
-      const huidig=T&&T.id&&!items.some(x=>x.id===T.id)?poolLiveToernooien.find(x=>x.id===T.id):null;
-      poolLiveToernooien=huidig?items.concat(huidig):items;
-      poolLiveNieuwsVerwerkLijst(poolLiveToernooien);
+    if(Array.isArray(items)){
+      const vernieuw=poolLiveMenuOpen&&JSON.stringify(poolLiveToernooien)!==JSON.stringify(items);
+      poolLiveToernooien=items;
+      if(!testSlot.isTest(T))poolLiveNieuwsVerwerkLijst(items,!vernieuw);
+      if(vernieuw&&T)render();
     }
   }catch(e){console.warn('POOL LIVE: controle nieuwe loting niet beschikbaar',e);}
   finally{poolLiveNieuwsControleBezig=false;}
@@ -4174,17 +4179,22 @@ function poolLiveVoorStart(){
   const vandaag=poolLiveVandaag();
   return vandaag<poolLivePlusDagen(dagen[0],-1);
 }
+function poolLiveTestLabel(t){
+  return '🔒 TEST · '+(t.naam.replace(/\s*\(test\)$/i,'').trim()||'Testtoernooi');
+}
 function poolLiveSwitcherHtml(){
   if(!UI.combined||!poolLiveMenuOpen)return '';
   const direct=new URLSearchParams(location.search).get('tournament');
   const chosen=direct&&poolLiveToernooien.some(t=>t.id===direct)?direct:'__auto__';
   const auto=poolLiveKiesAutomatisch(poolLiveToernooien,poolLiveVandaag());
-  const item=(id,label,subtitle)=>'<button type="button" data-act="pool-live-pick" data-tournament="'+esc(id)+'" aria-current="'+String(chosen===id)+'"'+(poolLiveBezig?' disabled':'')+'><span class="pool-live-new-title">'+esc(label)+(poolLiveLotingNieuws&&poolLiveLotingNieuws.id===id?'<span class="pool-live-new-tag">Nieuw: loting</span>':'')+'</span>'+(subtitle?'<small>'+esc(subtitle)+'</small>':'')+'</button>';
-  return '<div class="pool-live-switch noprint" id="poolLiveMenu" role="group" aria-label="Kies een openbaar toernooi">'+
-    '<div class="pool-live-menu-title">Kies een openbaar toernooi</div>'+
-    item('__auto__','Automatisch',auto?'Actueel: '+auto.naam:'Kies het actuele toernooi')+
-    poolLiveToernooien.map(t=>item(t.id,t.naam,(t.locatieNaam&&t.locatieNaam!==t.naam)?t.locatieNaam:'')).join('')+
-    '<div class="pool-live-menu-title">Versie 2026.12.12-tv.2 · Testtoernooien met pincode</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
+  const tests=poolLiveToernooien.filter(t=>t.test);
+  const item=(id,label,subtitle,test=false)=>'<button type="button" data-act="pool-live-pick" data-tournament="'+esc(id)+'" aria-current="'+String(chosen===id)+'"'+(poolLiveBezig?' disabled':'')+'><span class="pool-live-new-title">'+esc(label)+(!test&&poolLiveLotingNieuws?.id===id?'<span class="pool-live-new-tag">Nieuw: loting</span>':'')+'</span>'+(subtitle?'<small>'+esc(subtitle)+'</small>':'')+'</button>';
+  return '<div class="pool-live-switch noprint" id="poolLiveMenu" role="group" aria-label="Kies een toernooi">'+
+    (auto?'<div class="pool-live-menu-title">Kies een openbaar toernooi</div>'+item('__auto__','Automatisch','Actueel: '+auto.naam):'')+
+    poolLiveToernooien.filter(t=>!t.test).map(t=>item(t.id,t.naam,t.locatieNaam!==t.naam?t.locatieNaam:'')).join('')+
+    (tests.length?'<div class="pool-live-menu-title">Testtoernooien · pincode vereist</div>'+
+      tests.map(t=>item(t.id,poolLiveTestLabel(t),t.locatieNaam,true)).join(''):'')+
+    '<div class="pool-live-menu-title">Versie 2026.12.12-tv.3 · Testtoernooien in het menu</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
 }
 function poolLiveFout(bericht){
   document.title='POOL LIVE – openbare toernooien';
@@ -4192,18 +4202,17 @@ function poolLiveFout(bericht){
   app.innerHTML='<main style="max-width:570px;margin:11vh auto;padding:22px;font:16px/1.5 system-ui,Arial,sans-serif"><h1>🎱 POOL LIVE</h1><p>'+esc(bericht)+'</p><button type="button" id="poolLiveRetry" style="padding:12px 18px;border:0;border-radius:8px;background:#17613f;color:white;font-weight:700;cursor:pointer">Opnieuw proberen</button></main>';
   const retry=document.getElementById('poolLiveRetry');if(retry)retry.onclick=()=>location.reload();
 }
-async function poolLiveOpen(id, wijzigUrl){
+async function poolLiveOpen(id, wijzigUrl, handmatig=true){
   if(poolLiveBezig)return false;
   const o=window.POOL_ONLINE;
   if(!o||!id)return false;
   poolLiveBezig=true;const nummer=++poolLiveWisselTeller;
   const oldT=T;
   try{
-    const remote=await o.loadTournament(id,{public:true,direct:!wijzigUrl});
+    const remote=await o.loadTournament(id,{public:true,direct:handmatig});
     if(nummer!==poolLiveWisselTeller)return false;
     if(!remote||!remote.plan||!Array.isArray(remote.locaties))throw new Error('Dit toernooi is niet openbaar beschikbaar.');
     if(publiekeFirestoreUnsub){publiekeFirestoreUnsub();publiekeFirestoreUnsub=null;}
-    if(testSlot.isTest(oldT)&&oldT.id!==id)testSlot.vergeet();
     T=herstelOpenPlayoffsPubliek(remote);
     UI.viewer=true;UI.combined=true;poolLiveMenuOpen=false;UI.tab='dag';UI.dag=null;UI.stand=null;UI.scorebord=false;UI.lotingPreview=false;
     UI.dagLijst=!mobielWeergave();
@@ -4215,10 +4224,16 @@ async function poolLiveOpen(id, wijzigUrl){
     if(d)UI.dag={key:d.ronde,nr:d.poule};
     if(wijzigUrl){const url=new URL(location.href);if(wijzigUrl==='auto')url.searchParams.delete('tournament');else url.searchParams.set('tournament',id);history.replaceState(null,'',url.pathname+url.search+url.hash);}
     UI.publicLink=location.href;UI.resetScroll=true;
+    if(testSlot.isTest(oldT)&&!testSlot.isTest(T))poolLiveNieuwsVerwerkLijst(poolLiveToernooien,false);
     poolLiveNieuwsBijToernooi(T);render();startPubliekeVerversing();
+    if(testSlot.isTest(oldT)&&oldT.id!==id)testSlot.vergeet(oldT);
     window.dispatchEvent(new CustomEvent('pool-live-analytics-tournament'));
     return true;
   }catch(e){
+    if(e.code==='pin-cancel'){
+      if(T)render();else poolLiveStartKeuze();
+      return false;
+    }
     T=oldT;
     if(oldT){render();startPubliekeVerversing();toast('Toernooi wisselen mislukt: '+String(e.message||e),true);}else poolLiveFout('Openbare toernooigegevens konden niet worden geladen. Controleer de internetverbinding en de openbare instellingen.');
     return false;
@@ -4226,12 +4241,31 @@ async function poolLiveOpen(id, wijzigUrl){
 }
 async function poolLiveWissel(value){
   poolLiveMenuOpen=false;
+  document.getElementById('poolLiveMenu')?.remove();
   const auto=value==='__auto__';
   const entry=auto?poolLiveKiesAutomatisch(poolLiveToernooien,poolLiveVandaag()):poolLiveToernooien.find(x=>x.id===value);
   if(!entry)return;
   // Ook als dezelfde competitie open is, kan de automatische/directe URL-keuze veranderen.
   if(T&&T.id===entry.id){const u=new URL(location.href);if(auto)u.searchParams.delete('tournament');else u.searchParams.set('tournament',entry.id);history.replaceState(null,'',u.pathname+u.search+u.hash);render();return;}
-  await poolLiveOpen(entry.id,auto?'auto':'direct');
+  await poolLiveOpen(entry.id,auto?'auto':'direct',!auto);
+}
+function poolLiveStartKeuze(){
+  const app=document.getElementById('app');
+  if(!app)return;
+  if(!poolLiveToernooien.length){poolLiveFout('Geen toernooien beschikbaar.');return;}
+  app.innerHTML='<main class="wrap" style="max-width:560px;margin:9vh auto;padding:18px"><h1>🎱 POOL LIVE</h1>'+
+    '<section class="sect"><div class="body" id="poolLiveStartKeuze" style="display:grid;gap:12px"><h2>Kies een toernooi</h2>'+
+    '<p>Voor een testtoernooi heb je de pincode van de beheerder nodig.</p>'+
+    poolLiveToernooien.map(t=>'<button type="button" class="btn sec" style="height:auto;white-space:normal" data-start-id="'+esc(t.id)+'">'+
+      esc([t.test?poolLiveTestLabel(t):t.naam,t.locatieNaam].filter(Boolean).join(' · '))+'</button>').join('')+'</div></section></main>';
+  document.getElementById('poolLiveStartKeuze').onclick=async e=>{
+    const b=e.target.closest('[data-start-id]');
+    if(!b||poolLiveBezig)return;
+    if(await poolLiveOpen(b.dataset.startId,'direct')){
+      if(!testSlot.isTest(T))poolLiveNieuwsVerwerkLijst(poolLiveToernooien);
+      poolLiveNieuwsLaatst=Date.now();koppelEvents();
+    }
+  };
 }
 async function poolLiveStart(){
   UI.viewer = true; UI.combined = true;
@@ -4246,7 +4280,7 @@ async function poolLiveStart(){
       try { poolLiveToernooien = await api.listPublicTournaments(); }
       catch (e) { console.warn('POOL LIVE: toernooilijst niet beschikbaar; directe link blijft werken',e); }
       const ok = await poolLiveOpen(direct,false);
-      if (!ok) { poolLiveFout('Dit toernooi is niet openbaar beschikbaar of de verbinding werkt niet.');return; }
+      if (!ok) return;
       if(testSlot.isTest(T)){poolLiveLotingNieuws=null;koppelEvents();return;}
       if (!poolLiveToernooien.some(t => t.id === direct)) {
         const ds=(T.plan&&T.plan.dagen||[]).map(d=>d.datum).filter(Boolean).sort();
@@ -4261,8 +4295,8 @@ async function poolLiveStart(){
     poolLiveToernooien = await api.listPublicTournaments();
     if (!poolLiveToernooien.length) {poolLiveFout('Er zijn momenteel geen openbare toernooien gepubliceerd.');return;}
     const gekozen = poolLiveKiesAutomatisch(poolLiveToernooien,poolLiveVandaag());
-    if (!gekozen) {poolLiveFout('Er is geen openbaar toernooi beschikbaar.');return;}
-    if (await poolLiveOpen(gekozen.id,false)) {poolLiveNieuwsVerwerkLijst(poolLiveToernooien);poolLiveNieuwsLaatst=Date.now();koppelEvents();}
+    if (!gekozen) {poolLiveStartKeuze();return;}
+    if (await poolLiveOpen(gekozen.id,false,false)) {poolLiveNieuwsVerwerkLijst(poolLiveToernooien);poolLiveNieuwsLaatst=Date.now();koppelEvents();}
   } catch (e) {
     console.warn('POOL LIVE: openbaar toernooi niet bereikbaar',e);
     poolLiveFout('De openbare toernooigegevens konden niet worden geladen. Controleer de verbinding en probeer opnieuw.');
@@ -6381,7 +6415,7 @@ const ACT = {
   'viewer-fullscreen'() { toggleViewerFullscreen(); },
   'viewer-tv'() { toggleViewerTv(); },
   'viewer-compact'() { if(UI.viewer&&!mobielWeergave()){document.documentElement.classList.toggle('viewer-compact');updateViewerCompactButton();applyTvHalf();} },
-  'pool-live-menu'(){ if(!UI.combined)return;poolLiveMenuOpen=!poolLiveMenuOpen;render(); },
+  'pool-live-menu'(){ if(!UI.combined||poolLiveBezig)return;poolLiveMenuOpen=!poolLiveMenuOpen;render();if(poolLiveMenuOpen)poolLiveNieuwsControle(); },
   'pool-live-pick'(b){ if(!UI.combined)return;
     if(poolLiveLotingNieuws&&b.dataset.tournament===poolLiveLotingNieuws.id){poolLiveNieuwsBekijken();return;}
     poolLiveWissel(b.dataset.tournament); },
@@ -7169,14 +7203,16 @@ async function loadTournament(id, options) {
     const snap = await getDoc(doc(db, 'tournaments', String(id)));
     if (!snap.exists()) return null;
     if (publicRead && snap.data().toegang !== 'openbaar') return null;
+    const raw=snap.data().state;
+    if(testSlot.isTest(raw)&&!options?.direct&&!options?.refresh)return null;
+    let toernooi;
+    try{toernooi=firestoreHerstelToernooi(await testSlot.lees(String(id),raw,!!options?.direct));}
+    catch(e){if(options?.refresh){sluitTestbeeld(id);return null;}throw e;}
     state.remoteId = String(id);
     state.lastRemoteRead = Date.now();
     notify();
-    const raw=snap.data().state;
-    if(testSlot.isTest(raw)&&!options?.direct&&!options?.refresh)return null;
-    try{return firestoreHerstelToernooi(await testSlot.lees(String(id),raw,!!options?.direct));}
-    catch(e){if(options?.refresh){sluitTestbeeld(id);return null;}throw e;}
-  } catch (e) { return fail('Online laden mislukt', e); }
+    return toernooi;
+  } catch (e) { if(e.code==='pin-cancel')throw e;return fail('Online laden mislukt', e); }
 }
 
 async function listPublicTournaments() {
@@ -7188,7 +7224,15 @@ async function listPublicTournaments() {
   const out=[];
   snap.forEach(item=>{
     const d=item.data()||{},t=firestoreHerstelToernooi(d.state||{});
-    if(testSlot.isTest(t)||d.toegang!=='openbaar'||!t.plan||!Array.isArray(t.plan.dagen))return;
+    if(d.toegang!=='openbaar')return;
+    if(testSlot.isTest(t)){
+      const slot=t.testSlot;
+      if(slot?.v===1&&slot.data&&slot.iv&&slot.salt&&t.id===item.id)
+        out.push({id:String(item.id),naam:String(d.naam||'Testtoernooi'),locatieNaam:String(slot.locatieNaam||''),
+          startdatum:String(slot.startdatum||''),test:true,lotingKenmerk:'',afgerond:false});
+      return;
+    }
+    if(!t.plan||!Array.isArray(t.plan.dagen))return;
     const ds=t.plan.dagen.map(x=>String(x.datum||'')).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)).sort();
     const rounds=(t.plan.rondes||[]),last=rounds[rounds.length-1];
     const first=rounds[0],firstDraw=first&&(t.rondes||{})[first.key];
