@@ -6,7 +6,10 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
-<meta name="pool-release" content="2026.12.12-tv.5">
+<meta name="pool-release" content="2026.12.12-tv.6">
+<!-- Changelog en functieregister 2026.12.12-tv.6 · fitTvMatchRows en tv-playoff-style
+     Alleen op TV bij play-offs kleinere wedstrijdnamen, grotere namen in de play-offstand en zachtere achtergrond bij In de race.
+     Bron 2026.12.12-tv.5 SHA256 d00bd9976f8ff8e273338e3a628aa4d18f65901dfc7407489f193177f776244d -->
 <!-- Changelog en functieregister 2026.12.12-tv.5 · tvPouleStap, tvPouleGames, applyTvHalf, fitTvMatchRows
      Een poule-play-off vervangt pas na de start in Beheer het reguliere schema op TV.
      Bron 2026.12.12-tv.4 SHA256 a6bb8623483b81ac6b548b68a81aed9ea24859ad97402bb811bebf0fbc506320 -->
@@ -1892,6 +1895,41 @@ html.viewer-tv.viewer-singles:not(.viewer-compact) .viewer-day-cols .viewer-stan
 }
 </style>
 <!-- Changelog 2026.12.06-tvheight.3: TV benut hoogte tot circa 2% ondermarge; grotere namen en scores, gelijke onderlijn. Bron SHA256 8fad9f79072db0e2768ef270e7cce8f5f43030fcdcafd4f4462a1c7eee7b1968 -->
+<style id="tv-playoff-style">
+@media screen {
+  /* Dezelfde basis als de bestaande TV-stand. Laat de cijferkolommen ongemoeid. */
+  html.viewer-tv:not(.viewer-compact) .viewer-day-cols .tv-po-standing {
+    --po-naam:clamp(15px,min(1.6vw,2.85vh),29px);
+  }
+  html.viewer-tv.viewer-singles:not(.viewer-compact) .viewer-day-cols .tv-po-standing {
+    --po-naam:clamp(17px,min(2.2vw,3.8vh),42px);
+  }
+  html.viewer-tv:not(.viewer-compact) .viewer-playoff-top .tv-po-standing {
+    --po-naam:clamp(17px,1.4vw,24px);
+  }
+  html.viewer-tv:not(.viewer-compact) .tv-po-standing .viewer-stand-table td.viewer-team .viewer-team-inner strong {
+    font-size:calc(var(--po-naam,17px) * 1.1)!important;
+    line-height:1.09;
+    min-width:0;
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
+  html.viewer-tv:not(.viewer-compact) .tv-po-standing .viewer-stand-table tbody tr.po td {
+    background:rgba(207,146,45,.075)!important;
+  }
+  html.viewer-tv[data-theme="karroesel"]:not(.viewer-compact) .tv-po-standing .viewer-stand-table tbody tr.po td {
+    background:rgba(49,20,30,.54)!important;
+  }
+  html.viewer-tv[data-mode="dark"]:not(.viewer-compact) .tv-po-standing tr.po .viewer-status .chip.warn {
+    background:transparent;
+    color:#f3d392;
+  }
+  /* Bij meerdere gelijktijdige series wordt de rijhoogte niet via fitTvMatchRows bepaald. */
+  html.viewer-tv:not(.viewer-compact) .tv-po-matches .games:not(.tv-readable-list) .game.viewer-game .pl .nm {
+    font-size:clamp(14.45px,1.1475vw,20.4px);
+  }
+}
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -4199,7 +4237,7 @@ function poolLiveSwitcherHtml(){
     poolLiveToernooien.filter(t=>!t.test).map(t=>item(t.id,t.naam,t.locatieNaam!==t.naam?t.locatieNaam:'')).join('')+
     (tests.length?'<div class="pool-live-menu-title">Testtoernooien · pincode vereist</div>'+
       tests.map(t=>item(t.id,poolLiveTestLabel(t),t.locatieNaam,true)).join(''):'')+
-    '<div class="pool-live-menu-title">Versie 2026.12.12-tv.5 · Poule-play-offs op TV</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
+    '<div class="pool-live-menu-title">Versie 2026.12.12-tv.6 · Rustigere play-offweergave op TV</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
 }
 function poolLiveFout(bericht){
   document.title='POOL LIVE – openbare toernooien';
@@ -4603,13 +4641,15 @@ function fitTvMatchRows(){
   const row=Math.max(22,Math.min(180,Math.floor((bottom-top-reserve-chrome-12)/rows.length)));
   const single=viewerSingles();
    const font=Math.max(12,Math.min(single?64:44,Math.floor(row*(single ? .76 : .62)),Math.floor(w*(single ? .036 : .025)),Math.floor(rectWidth*(single ? .065 : .045))));
-  const signature=[row,font,Math.round(rectWidth),rows.map(el=>Array.from(el.querySelectorAll('.nm,.sc')).map(n=>n.textContent).join(':')+el.className).join('|')].join(':');
+  const playoff=poulePlayoff||!!wrapper;
+  const signature=[row,font,playoff,Math.round(rectWidth),rows.map(el=>Array.from(el.querySelectorAll('.nm,.sc')).map(n=>n.textContent).join(':')+el.className).join('|')].join(':');
   if(list.dataset.tvFitSignature===signature)continue;
   list.dataset.tvFitSignature=signature;
   list.style.setProperty('--tv-match-row',row+'px');
   list.style.setProperty('--tv-match-font',font+'px');
-  // Alleen de naam groeit. Houd bij regelhoogte 1,12 ruimte voor de scheidingslijn.
-  const nameFont=Math.min(Math.round(font*1.15),Math.floor((row-1)/1.12));
+  // De play-off gebruikt dezelfde rij- en scorematen. Verklein alleen de wedstrijdnamen.
+  const basisNaam=Math.min(Math.round(font*1.15),Math.floor((row-1)/1.12));
+  const nameFont=playoff?Math.max(11,Math.round(basisNaam*.85)):basisNaam;
   for(const el of rows){
    for(const name of el.querySelectorAll('.nm')){
     let size=nameFont;
