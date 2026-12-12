@@ -6,7 +6,10 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
-<meta name="pool-release" content="2026.12.12-mobile.1">
+<meta name="pool-release" content="2026.12.12-mobile.2">
+<!-- Changelog en functieregister 2026.12.12-mobile.2 · mobielStand, mobielRij, mobielDag, mobielBrActief, mobielBrStats.
+     Ptn / Ges / Max, vs en een vaststaande live-stand. Break & Run per actieve partij en per toernooi in Statistieken.
+     Bron 2026.12.12-mobile.1 SHA256 f26b70c3900370d4bc12c8fb1635ab43425f5b665599f4e6d20ebc432e1321c6 -->
 <!-- Changelog en functieregister 2026.12.12-mobile.1 · mobielBalk, mobielDag, mobielSchema, mobielKeuze.
      Toeschouwers op mobiel: vaste onderbalk, dagkiezer, livekaart, eindstand, filter en lokale favoriet.
      Bron 2026.12.12-tv.9 SHA256 c4bf17342b1a381967c218edf8df7932c5fea7ab98eeff2e5a85886e3f23de6b -->
@@ -2010,7 +2013,9 @@ html.viewer-tv.viewer-singles:not(.viewer-compact) .viewer-day-cols .viewer-stan
  .m-table .m-name span:last-child{min-width:0}
  .pool-mobile .m-table{table-layout:fixed}
  .pool-mobile .m-table .m-status,.pool-mobile .m-table th.m-status{width:21%}
- .pool-mobile .m-table th:last-child:not(.m-status){width:11%}
+ .pool-mobile .m-table th.m-pts,.pool-mobile .m-table th:last-child:not(.m-status){width:10.5%}
+ .pool-mobile .m-table .m-pts{color:var(--ink);font-weight:850}
+ .pool-mobile .m-table .m-first .m-pts{color:var(--warn)}
  .pool-mobile .m-table .chip{display:inline-block;max-width:100%;overflow-wrap:anywhere}
  .m-day button,.m-dialog button{background:none;border:none;color:inherit;font:inherit;cursor:pointer}
  .m-day button:active,.m-dialog button:active,.m-tabs button:active{opacity:.66}
@@ -2052,11 +2057,28 @@ html.viewer-tv.viewer-singles:not(.viewer-compact) .viewer-day-cols .viewer-stan
  .m-cup svg{width:100%;height:100%}
  .m-name em,.m-first .m-name,.m-first .m-pts{font-style:normal;color:var(--warn)}
  .m-first{background:#e2a93b16}
- .pool-mobile #viewerFrozenStand{padding:3px 10px 6px}
- #viewerFrozenStand .m-table .m-name{min-height:22px;font-size:.84rem}
- #viewerFrozenStand .m-table td{padding-top:2px;padding-bottom:2px}
- #viewerFrozenStand .m-ranking{pointer-events:auto}
- #m-schema{scroll-margin-top:24vh}
+ /* De pagina is de scrollcontainer. overflow-x:hidden op een voorouder blokkeert sticky. */
+ html.pool-mobile body,.pool-mobile #app{overflow-x:visible;overflow-x:clip}
+ .pool-mobile .m-pin{--m-kop:42px;position:sticky;top:calc(-1 * var(--m-kop));z-index:60;background:var(--bg);padding-bottom:4px;box-shadow:0 6px 10px -8px #0009}
+ .pool-mobile .m-pin .m-ranking>header{height:var(--m-kop);box-sizing:border-box;padding:5px 10px}
+ .pool-mobile .m-pin .m-ranking{margin:0}
+ .pool-mobile .m-pin .m-scroll{max-height:min(37vh,320px);max-height:min(37dvh,320px);overflow-y:auto;scrollbar-width:thin}
+ .m-pin .m-table th{position:sticky;top:0;z-index:2;background:var(--surface2);padding-block:5px}
+ .m-pin .m-table td{padding-block:2px}
+ .m-pin .m-table .m-name{min-height:28px;font-size:clamp(13px,3.55vw,16px)}
+ .m-pin .m-table .m-status .chip{padding:2px;font-size:.68rem}
+ .m-pin .m-table .m-cup,.m-pin .m-table .ball{width:20px;height:20px}
+ #m-schema{scroll-margin-top:8px}
+ .m-has-pin #m-schema{scroll-margin-top:calc(min(37vh,320px) + 10px);scroll-margin-top:calc(min(37dvh,320px) + 10px)}
+ .m-br-live{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.88rem;margin-top:8px;color:var(--ink)}
+ .m-br-live b{font-size:.8rem;color:var(--accent)}
+ .m-br-stats{margin-top:12px}
+ .m-br-stats summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;cursor:pointer;font-weight:750}
+ .m-br-stats summary span{color:var(--accent);font-size:.9rem}
+ .m-br-stats summary span:after{content:" ＋"}
+ .m-br-stats[open] summary span:after{content:" −"}
+ .m-br-stats .m-brr{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-top:1px solid var(--line);gap:10px;overflow-wrap:anywhere}
+ .m-br-stats .m-brr b{font-variant-numeric:tabular-nums;color:var(--accent)}
  #m-schema .m-between button,.m-dialog .m-option{color:var(--accent);display:flex;align-items:center;gap:6px;font-size:.88rem;min-height:44px;font-weight:700;max-width:60%;overflow-wrap:anywhere;padding:0}
  #m-schema .m-between svg{width:18px;flex:none}
  .m-hint{margin:-3px 0 5px}
@@ -3812,7 +3834,30 @@ function brRanking(){
   })));
   return Object.entries(totals).map(([id,aantal])=>({id,aantal,naam:P.naamVan(T,id)})).sort((a,b)=>b.aantal-a.aantal||a.naam.localeCompare(b.naam,'nl'));
 }
-function brVoetnoot(){const r=brRanking();return r.length?'<div class="br-foot"><b>🎱 Break & Run:</b> '+r.map(x=>esc(x.naam)+' ('+x.aantal+')').join(' · ')+'</div>':'';}
+function mobielBrActief(key,p,actief,pauze){
+  if(!T.instellingen.breakRun||!actief?.g||actief.g.w||pauze?.phase==='pause'||pauze?.phase==='waiting')return '';
+  const bron=actief.pkey||key;
+  const nr=actief.soort==='derde'?T.rondes[bron]?.poules?.[actief.i*2]?.nr:(actief.pnr||p.nr);
+  // Gebruik de partij zelf, want de twee koppels kunnen elkaar meermaals treffen.
+  const g=actief.g, partijen=brMatches(bron,nr).filter(m=>m.g===g);
+  const regels=[];
+  for(const id of [g.a,g.b]){
+    if(P.isPh(id)||!P.spelerById(T,id))continue;
+    const n=partijen.reduce((som,m)=>som+(Number(T.breakRuns?.[m.id]?.[id])||0),0);
+    if(Number.isSafeInteger(n)&&n>0)regels.push(esc(spelerNaam(id))+(n>1?' × '+n:''));
+  }
+  return regels.length?'<div class="m-br-live"><b>🎱 Break &amp; Run</b><span>'+regels.join(' · ')+'</span></div>':'';
+}
+function mobielBrStats(){
+  if(!UI.viewer||!mobielWeergave()||!T.instellingen.breakRun)return '';
+  const lijst=brRanking(),som=lijst.reduce((n,r)=>n+r.aantal,0);
+  const inhoud=lijst.map(r=>'<div class="m-brr"><span>'+esc(r.naam)+'</span><b>'+r.aantal+'</b></div>').join('');
+  return '<details class="sect m-br-stats"'+(UI.brStatsOpen===T.id?' open':'')+'><summary>🎱 Break &amp; Run<span>'+som+' totaal</span></summary>'+
+    (inhoud||'<div class="m-brr muted">Nog geen Break &amp; Runs geregistreerd.</div>')+'</details>';
+}
+document.addEventListener('toggle',e=>{
+  if(e.target.matches?.('details.m-br-stats')&&e.target.isConnected&&T)UI.brStatsOpen=e.target.open?T.id:null;
+},true);
 
 // Volg dezelfde deelnemer door alle rondes, ook als de stand van volgorde wisselt.
 function tvBrStand(ids){
@@ -4468,7 +4513,7 @@ function poolLiveSwitcherHtml(){
     poolLiveToernooien.filter(t=>!t.test).map(t=>item(t.id,t.naam,t.locatieNaam!==t.naam?t.locatieNaam:'')).join('')+
     (tests.length?'<div class="pool-live-menu-title">Testtoernooien · pincode vereist</div>'+
       tests.map(t=>item(t.id,poolLiveTestLabel(t),t.locatieNaam,true)).join(''):'')+
-    (mobielWeergave()?'<div class="pool-live-menu-title">2026.12.12-mobile.1 · Nieuwe speeldag en favoriet</div><details><summary>Hoe volg ik een koppel of speler?</summary>Tik op een naam in de stand voor de wedstrijden. Met de ster kies je een favoriet voor dit toernooi op dit apparaat. Tik op de datum voor alle speeldagen.</details>':'<div class="pool-live-menu-title">Versie 2026.12.12-tv.9 · Pauze van 15 minuten en wisselende beelden bij Karroesel</div>')+'<div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
+    (mobielWeergave()?'<div class="pool-live-menu-title">2026.12.12-mobile.2 · Vaste tussenstand en punten vooraan</div><details><summary>Hoe volg ik een koppel of speler?</summary>Tik op een naam in de stand voor de wedstrijden. Met de ster kies je een favoriet voor dit toernooi op dit apparaat. Tik op de datum voor alle speeldagen. Tijdens het spelen blijft de stand boven de wedstrijden staan.</details>'+(T.instellingen.breakRun?'<details><summary>Waar vind ik Break &amp; Run?</summary>Op de speeldag zie je de registraties van de actieve wedstrijd. Kijk bij Statistieken voor het hele toernooi.</details>':''):'<div class="pool-live-menu-title">Versie 2026.12.12-tv.9 · Pauze van 15 minuten en wisselende beelden bij Karroesel</div>')+'<div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
 }
 function poolLiveFout(bericht){
   document.title='POOL LIVE – openbare toernooien';
@@ -5900,12 +5945,12 @@ function mobielBalk(open){
 }
 function mobielStand(key,p,rows,volgorde,max,fixed,klaar){
  const fin=key==='FIN',fav=mobielFavoriet();
- const kop='<tr><th>'+(viewerSingles()?'Speler':'Koppel')+'</th><th>Ges</th>'+(fin?'<th title="Gewonnen">W</th><th title="Verloren">V</th>':'')+(max?'<th>Max</th>':'')+'<th>Ptn</th>'+(!fin?'<th class="m-status">Status</th>':'')+'</tr>';
+ const kop='<tr><th>'+(viewerSingles()?'Speler':'Koppel')+'</th><th class="m-pts" title="Punten">Ptn</th><th title="Gespeeld">Ges</th>'+(max?'<th title="Maximaal haalbare punten">Max</th>':'')+(fin?'<th title="Gewonnen">W</th><th title="Verloren">V</th>':'<th class="m-status">Status</th>')+'</tr>';
  return '<table class="m-table"><thead>'+kop+'</thead><tbody>'+volgorde.map((r,i)=>{
    const st=rijStatus(key,p,rows,r,i),ph=P.isPh(r.id),rank=fixed[r.id];
    const ico=rank&&rank<=3?'<span class="m-cup">'+finaleCup(rank)+'</span>':ball(ph?0:i+1,ph?'ph':'');
    const name=ico+'<span>'+esc(spelerNaam(r.id))+(fav===r.id?' <em>★</em>':'')+'</span>';
-   return '<tr class="'+st.cls+(fin&&klaar&&!i?' m-first':'')+'"><td>'+(ph?'<span class="m-name">'+name+'</span>':'<button class="m-name" data-m="team" data-id="'+esc(r.id)+'">'+name+'</button>')+'</td><td>'+r.gespeeld+'</td>'+(fin?'<td>'+r.punten+'</td><td>'+(r.gespeeld-r.punten)+'</td>':'')+(max?'<td>'+r.max+'</td>':'')+'<td class="m-pts">'+r.punten+'</td>'+(!fin?'<td class="m-status">'+st.chip+'</td>':'')+'</tr>';
+   return '<tr class="'+st.cls+(fin&&klaar&&!i?' m-first':'')+'"><td>'+(ph?'<span class="m-name">'+name+'</span>':'<button class="m-name" data-m="team" data-id="'+esc(r.id)+'">'+name+'</button>')+'</td><td class="m-pts">'+r.punten+'</td><td>'+r.gespeeld+'</td>'+(max?'<td>'+r.max+'</td>':'')+(fin?'<td>'+r.punten+'</td><td>'+(r.gespeeld-r.punten)+'</td>':'<td class="m-status">'+st.chip+'</td>')+'</tr>';
  }).join('')+'</tbody></table>';
 }
 function mobielKaart(key,p,s,actief){
@@ -5922,7 +5967,7 @@ function mobielKaart(key,p,s,actief){
  const label=reg?'Wedstrijd '+g.nr+' van '+p.schema.length:'Play-off';
  const na=next?'<div class="m-next"><b>'+(g.nr===split?'Na de pauze':'Straks')+'</b> '+esc(spelerNaam(next.a))+' – '+esc(spelerNaam(next.b))+'</div>':'';
  const clock=pauze.phase==='pause'?'<span data-m-clock="'+pauze.end+'">Pauze · '+pauseClock(pauze.remaining)+'</span>':'';
- return '<div class="m-live"><div class="m-between">'+(clock||'<span id="publicDayStatus">'+esc(s.tekst)+'</span>')+'<span>'+label+'</span></div><div class="m-pair"><strong>'+esc(spelerNaam(g.a))+'</strong><span>Break</span></div><strong>'+esc(spelerNaam(g.b))+'</strong>'+na+'</div>';
+ return '<div class="m-live"><div class="m-between">'+(clock||'<span id="publicDayStatus">'+esc(s.tekst)+'</span>')+'<span>'+label+'</span></div><div class="m-pair"><strong>'+esc(spelerNaam(g.a))+'</strong><span>Break</span></div><strong>'+esc(spelerNaam(g.b))+'</strong>'+mobielBrActief(key,p,actief,pauze)+na+'</div>';
 }
 function mobielKlok(){
  const clock=$('[data-m-clock]');
@@ -5934,7 +5979,7 @@ function mobielKlok(){
 }
 function mobielRij(g,nu=false){
  const name=id=>'<span class="'+(g.w===id?'m-win':g.w?'m-loss':'')+'">'+esc(spelerNaam(id))+'</span>';
- return '<div class="m-game'+(nu?' m-now':'')+'">'+name(g.a)+'<b>'+(g.w?'<span class="'+(g.w===g.a?'m-good':'')+'">'+(g.w===g.a?1:0)+'</span> – <span class="'+(g.w===g.b?'m-good':'')+'">'+(g.w===g.b?1:0)+'</span>':'<small>'+g.nr+'</small>')+'</b>'+name(g.b)+'</div>';
+ return '<div class="m-game'+(nu?' m-now':'')+'">'+name(g.a)+'<b>'+(g.w?'<span class="'+(g.w===g.a?'m-good':'')+'">'+(g.w===g.a?1:0)+'</span> – <span class="'+(g.w===g.b?'m-good':'')+'">'+(g.w===g.b?1:0)+'</span>':'<small>vs</small>')+'</b>'+name(g.b)+'</div>';
 }
 function mobielDagId(){return JSON.stringify([T.id,UI.dag?.key,UI.dag?.nr])}
 function mobielSchema(p,actief){
@@ -5952,11 +5997,11 @@ function mobielDag({key,nr,p,s,d,vorige,volgendeOpenbaar,actief,playoffs,wachtPh
  const nav='<div class="m-days"><button data-act="dag-nav" data-d="-1" aria-label="Vorige speeldag" '+(!vorige?'disabled':'')+'>'+mobielIcoon('links')+'</button><button data-m="dagen"><b>'+esc(mobielRonde(key,nr))+mobielIcoon('neer')+'</b>'+esc(P.datumLang(d.datum))+'</button><button data-act="dag-nav" data-d="1" aria-label="Volgende speeldag" '+(!volgendeOpenbaar?'disabled':'')+'>'+mobielIcoon('rechts')+'</button></div>';
  const gespeeld=p.schema.filter(g=>g.w).length,klaar=P.pouleAfgerond(T,p);
  const ref=refereeName(key,nr);
- const stand='<div class="sect m-ranking"><header><h3>'+(klaar?'Eindstand':gespeeld?'Tussenstand':'Stand')+'</h3><span>'+gespeeld+' van '+p.schema.length+' gespeeld</span></header>'+standHtml(key,p,false,true)+'</div>';
+ const stand='<div class="sect m-ranking"><header><h3>'+(klaar?'Eindstand':gespeeld?'Tussenstand':'Stand')+'</h3><span>'+gespeeld+' van '+p.schema.length+' gespeeld</span></header><div class="m-scroll">'+standHtml(key,p,false,true)+'</div></div>';
  const po=playoffs?'<div class="playoff-fullwidth">'+playoffs+'</div>':'';
  return '<div class="m-day'+(earlyPlayoff?' viewer-early-playoff':'')+'">'+nav+countdownHtml()+(earlyPlayoff?'':mobielKaart(key,p,s,actief))+
  (wachtPh?'<div class="viewer-playoff-mobile">'+vorigePlayoffsHtml(key,p)+'</div>':'')+
- '<div class="viewer-day-cols"><div>'+(!klaar?po:'')+mobielSchema(p,actief)+(ref?'<div class="referee-day">Scheidsrechter(s) · '+esc(ref)+'</div>':'')+(klaar?po:'')+'</div><div>'+stand+'</div></div>'+brVoetnoot()+verslagen+'</div>';
+ '<div class="viewer-day-cols'+(!klaar&&actief&&s.code!=='klaar'&&!earlyPlayoff?' m-running':'')+'"><div>'+(!klaar?po:'')+mobielSchema(p,actief)+(ref?'<div class="referee-day">Scheidsrechter(s) · '+esc(ref)+'</div>':'')+(klaar?po:'')+'</div><div class="m-holder">'+stand+'</div></div>'+verslagen+'</div>';
 }
 function mobielKeuze(titel,inhoud){
  const el=document.createElement('dialog');el.className='m-dialog';el.setAttribute('aria-label',titel);
@@ -6055,7 +6100,7 @@ function dagDetailHtml(key, nr) {
   const tvPlayoffMode = (earlyPlayoff ? ' viewer-early-playoff' : '') + (tvPlayoffOnly ? ' viewer-pending-playoff' : '');
   const verslagen = verslagBlokHtml('poule', key, nr) + verslagBlokHtml('weekend', key, nr);
   if(UI.viewer && mobielWeergave()) return mobielDag({key,nr,p,s,d,vorige,volgendeOpenbaar,actief,playoffs,wachtPh,verslagen,earlyPlayoff});
-  return '<div class="stack-l dag-detail-stack' + tvPlayoffMode + '">' + kop + waarschuw + (wachtPh ? '<div class="viewer-playoff-mobile">' + vorigePlayoffsHtml(key, p) + '</div>' + tvPlayoffHtml : '') + '<div class="printtitle"><h2>' + esc(T.naam) + ' – ' + esc(rondePoule(key, nr)) + ' – ' + esc(P.datumLang(d.datum)) + ' – ' + esc(locNaam(dagLocatie(key, nr))) + '</h2></div><div class="cols' + (UI.viewer ? ' viewer-day-cols' : '') + '">' + links + rechts + '</div>' + (playoffs ? '<div class="playoff-fullwidth">' + playoffs + '</div>' : '') + (UI.viewer && mobielWeergave() ? brVoetnoot() : '') + verslagen + '</div>';
+  return '<div class="stack-l dag-detail-stack' + tvPlayoffMode + '">' + kop + waarschuw + (wachtPh ? '<div class="viewer-playoff-mobile">' + vorigePlayoffsHtml(key, p) + '</div>' + tvPlayoffHtml : '') + '<div class="printtitle"><h2>' + esc(T.naam) + ' – ' + esc(rondePoule(key, nr)) + ' – ' + esc(P.datumLang(d.datum)) + ' – ' + esc(locNaam(dagLocatie(key, nr))) + '</h2></div><div class="cols' + (UI.viewer ? ' viewer-day-cols' : '') + '">' + links + rechts + '</div>' + (playoffs ? '<div class="playoff-fullwidth">' + playoffs + '</div>' : '') + verslagen + '</div>';
 }
 function updateTvPlayoffPhase(){
  const root=document.querySelector('.viewer-pending-playoff');
@@ -6426,7 +6471,7 @@ function viewStatistieken(){
   const rows=toernooiStatistieken();
   const totals=rows.reduce((n,r)=>n+r.gewonnen,0);
   const uitleg='<details class="stats-help"><summary aria-label="Uitleg statistieken">? Uitleg kolommen</summary><div class="small muted"><b>Ges</b> = alle gespeelde wedstrijden, inclusief play-offs. <b>Gew</b> = alle gewonnen wedstrijden, inclusief play-offs (bepaalt de ranglijst). <b>Ver</b> = alle verloren wedstrijden. <b>EB</b> = gewonnen wedstrijden met eigen break (deelnemer links), inclusief play-offs. De ranglijst sorteert op Gew, daarna EB en vervolgens het minste aantal verloren wedstrijden. Walk-overs zonder gespeelde partij tellen niet mee. <b>In/Uit</b> = nog in het toernooi of uitgeschakeld.</div></details>';
-  return '<div class="sect stats-card"><header><h3>Statistieken · hele toernooi</h3><span class="muted small">'+totals+' wedstrijden gespeeld (incl. play-offs)</span></header><div class="body">'+uitleg+
+  return mobielBrStats()+'<div class="sect stats-card"><header><h3>Statistieken · hele toernooi</h3><span class="muted small">'+totals+' wedstrijden gespeeld (incl. play-offs)</span></header><div class="body">'+uitleg+
     '<table class="t stats-table"><thead><tr><th>Deelnemer</th><th class="num" title="Alle gespeelde wedstrijden">Ges</th><th class="num" title="Alle gewonnen wedstrijden">Gew</th><th class="num" title="Alle verloren wedstrijden">Ver</th><th class="num" title="Winst eigen break">EB</th><th>Status</th></tr></thead><tbody>'+
     (rows.length?rows.map((r,i)=>'<tr class="'+(r.actief?'stats-in':'stats-out')+'"><td><span class="stats-name">'+ball(i+1)+'<strong>'+esc(r.naam)+'</strong></span></td><td class="num">'+r.gespeeld+'</td><td class="num"><b>'+r.gewonnen+'</b></td><td class="num">'+r.verloren+'</td><td class="num">'+r.eigenBreak+'</td><td class="stats-status">'+(r.actief?'<span class="chip ok">In</span>':'<span class="chip bad">Uit</span>')+'</td></tr>').join(''):'<tr><td colspan="6">Nog geen deelnemers.</td></tr>')+
     '</tbody></table></div></div>';
@@ -6595,39 +6640,17 @@ function fitViewerStandNames(){
 /* Toon de stand als vast blok zodra de gewone stand boven het scherm verdwijnt.
    Stop zodra de wedstrijdlijst voorbij is; gebruik een kloon om de bestaande
    pagina, wedstrijdindeling en realtime updates ongemoeid te laten. */
- function updateViewerFrozenStand(){
-  const old=document.getElementById('viewerFrozenStand');
-  // Alleen op de geselecteerde, actuele speeldag en pas na de eerste reguliere uitslag.
-  // De wedstrijdstarttijd is geen voorwaarde: de eerste score is leidend.
-  const current=UI.viewer && UI.tab==='dag' && UI.dag && mobielWeergave()
-    ? publiekeActueleSpeeldag() : null;
-  const sameDay=!!(current && UI.dag.key===current.ronde && UI.dag.nr===current.poule);
-  const p=sameDay ? P.zoekPoule(T,UI.dag.key,UI.dag.nr) : null;
-  const active=!!(p && p.schema && p.schema.some(g=>!!g.w) &&
-    !P.reguliereKlaar(p) && dagStatus(UI.dag.key,UI.dag.nr).code!=='klaar');
-  if(!active){if(old)old.remove();return;}
-  const cols=document.querySelector('.viewer-day-cols');
-  const stand=cols&&cols.lastElementChild&&cols.lastElementChild.querySelector('.sect');
-  const games=cols&&cols.firstElementChild;
-  if(!stand||!games){if(old)old.remove();return;}
-  const sr=stand.getBoundingClientRect(),gr=games.getBoundingClientRect();
-  const visible=sr.bottom<=0 && gr.bottom>Math.min(window.innerHeight*.35,250);
-  if(!visible){if(old)old.remove();return;}
-  if(old){
-    // Bij een nieuwe Firebase-uitslag moet ook de vastgezette stand verversen.
-    if(old.firstElementChild && old.firstElementChild.outerHTML!==stand.outerHTML){
-      const scroll=old.firstElementChild.scrollTop;
-      old.replaceChildren(stand.cloneNode(true));
-      old.firstElementChild.scrollTop=scroll;
-    }
-    return;
-  }
-  const frozen=document.createElement('div');frozen.id='viewerFrozenStand';
-  frozen.setAttribute('aria-label','Vastgezette actuele stand');
-  frozen.appendChild(stand.cloneNode(true));
-  document.body.appendChild(frozen);
- }
-window.addEventListener('scroll',updateViewerFrozenStand,{passive:true});
+function updateViewerFrozenStand(){
+  // Eén tabel, geen kloon. De sticky begrenzing volgt de lengte van de wedstrijdlijst.
+  if(!UI.viewer||UI.tab!=='dag'||!UI.dag||!mobielWeergave())return;
+  const cols=$('.m-day .m-running');
+  if(!cols)return;
+  const houder=$('.m-holder',cols),p=P.zoekPoule(T,UI.dag.key,UI.dag.nr);
+  if(!houder||!p)return;
+  const gestart=p.schema.some(g=>g.w)||!!$('.m-br-live',cols.parentElement)||!!$('#publicDayStatus.is-active');
+  houder.classList.toggle('m-pin',gestart);
+  cols.classList.toggle('m-has-pin',gestart);
+}
 window.addEventListener('resize',updateViewerFrozenStand,{passive:true});
 window.matchMedia('(max-width: 980px) and (hover: none) and (pointer: coarse)').addEventListener('change',()=>{if(UI.viewer&&T){UI.dagLijst=!mobielWeergave();render();}});
 let poolLiveLotingTopObserver = null;
