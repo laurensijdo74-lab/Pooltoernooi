@@ -6,7 +6,10 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
-<meta name="pool-release" content="2026.12.12-tv.6">
+<meta name="pool-release" content="2026.12.12-tv.7">
+<!-- Changelog en functieregister 2026.12.12-tv.7 · tvBrStand, fitTvBrStand, updateTvBrStands, standHtml, tvPlayoffStandingHtml, dagDetailHtml, fitTvMatchRows
+     TV: één kleine 8-bal per Break & Run achter de naam, legenda alleen bij zichtbare registraties. Mobiele voetnoot blijft.
+     Bron 2026.12.12-tv.6 SHA256 acc6c4dbac8a197ac41cb0f195dcb84e811b68c3b34347ad965f2e858630b276 -->
 <!-- Changelog en functieregister 2026.12.12-tv.6 · fitTvMatchRows en tv-playoff-style
      Alleen op TV bij play-offs kleinere wedstrijdnamen, grotere namen in de play-offstand en zachtere achtergrond bij In de race.
      Bron 2026.12.12-tv.5 SHA256 d00bd9976f8ff8e273338e3a628aa4d18f65901dfc7407489f193177f776244d -->
@@ -1930,6 +1933,32 @@ html.viewer-tv.viewer-singles:not(.viewer-compact) .viewer-day-cols .viewer-stan
   }
 }
 </style>
+<style id="tv-break-run">
+/* De symbolen en legenda tellen niet mee bij het bepalen van rij- of blokhoogtes. */
+.tv-br-balls,.tv-br-legend{display:none}
+@media screen {
+ html.viewer-tv .tv-br-anchor{position:relative}
+ html.viewer-tv .tv-br-balls,html.viewer-tv .tv-br-legend{
+   position:absolute;display:flex;align-items:center;justify-content:center;margin:0;
+   line-height:1;white-space:nowrap;pointer-events:none;visibility:hidden;
+ }
+ html.viewer-tv .tv-br-balls{gap:.14em;transform:translateY(-50%)}
+ html.viewer-tv .tv-br-legend{
+   left:0;right:0;gap:.45em;font-weight:650;color:var(--ink);
+   background:var(--surface2);border-radius:var(--radius);
+ }
+ html.viewer-tv .tv-br-legend.tv-br-small{background:none}
+ .tv-br-eight{
+   display:inline-grid;place-items:center;flex:none;width:1em;height:1em;border-radius:50%;
+   background:radial-gradient(circle at 29% 15%,#eee 0%,#636876 9%,#181922 27%,#030305 70%,#272a34);
+   box-shadow:inset 0 0 0 1px #ffffff66,0 1px 2px #0006;
+ }
+ .tv-br-eight::before{
+   content:"8";display:grid;place-items:center;width:1.04em;height:1.04em;
+   font:900 .59em/1 Arial,sans-serif;letter-spacing:0;border-radius:50%;background:#fafafa;color:#111;
+ }
+}
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -3657,6 +3686,81 @@ function brRanking(){
   return Object.entries(totals).map(([id,aantal])=>({id,aantal,naam:P.naamVan(T,id)})).sort((a,b)=>b.aantal-a.aantal||a.naam.localeCompare(b.naam,'nl'));
 }
 function brVoetnoot(){const r=brRanking();return r.length?'<div class="br-foot"><b>🎱 Break & Run:</b> '+r.map(x=>esc(x.naam)+' ('+x.aantal+')').join(' · ')+'</div>':'';}
+
+// Volg dezelfde deelnemer door alle rondes, ook als de stand van volgorde wisselt.
+function tvBrStand(ids){
+  if(!UI.viewer||mobielWeergave()||!T.instellingen.breakRun)return null;
+  const counts=new Map();
+  for(const {id,aantal} of brRanking()){
+    if(ids.includes(id)&&Number.isSafeInteger(aantal)&&aantal>0)counts.set(id,aantal);
+  }
+  if(!counts.size)return null;
+  const eight='<span aria-hidden="true" class="tv-br-eight"></span>';
+  return {
+    badges(id){
+      const n=counts.get(id);
+      if(!n)return '';
+      const label=n+(n===1?' Break & Run':' Break & Runs');
+      return '<span class="tv-br-balls" role="img" aria-label="'+label+'">'+eight.repeat(n)+'</span>';
+    },
+    legend:'<div class="tv-br-legend">'+eight+'Break &amp; Run</div>'
+  };
+}
+
+// Meet de laatste tekstregel. Bij lange namen blijven de symbolen binnen de spelerskolom.
+function fitTvBrStand(legend){
+  const body=legend.parentElement, table=body.querySelector('.viewer-stand-scroll');
+  if(!table||!body.clientWidth)return;
+  body.classList.add('tv-br-anchor');
+  for(const badges of table.querySelectorAll('.tv-br-balls')){
+    const name=badges.previousElementSibling, row=badges.parentElement;
+    row.classList.add('tv-br-anchor');
+    name.style.transform='';
+    const range=document.createRange();
+    range.selectNodeContents(name);
+    const lines=range.getClientRects(), line=lines[lines.length-1]||name.getBoundingClientRect();
+    const box=row.getBoundingClientRect(), left=name.getBoundingClientRect().left;
+    const space=box.right-left, count=badges.childElementCount;
+    if(space<=0||!count)continue;
+    const rank=row.querySelector('.ball');
+    const preferred=Math.min(line.height*.83,rank?rank.getBoundingClientRect().width*.77:28);
+    const units=count*1.14-.14;
+    // Gebruik bij lange namen eerst kleinere balletjes voordat de naam smaller wordt.
+    const desired=Math.max(Math.min(preferred,14)*units,space-(line.right-left)-9);
+    const size=Math.min(preferred,space*.52/units,desired/units);
+    const gap=Math.min(8,size*.32), textWidth=Math.max(1,line.right-left);
+    const scale=Math.min(1,(space-size*units-gap-1)/textWidth);
+    if(scale<1){
+      name.style.transformOrigin='left center';
+      name.style.transform='scaleX('+Math.max(0,scale)+')';
+    }
+    Object.assign(badges.style,{fontSize:size+'px',left:(left-box.left+textWidth*scale+gap)+'px',
+      top:((line.top+line.bottom)/2-box.top)+'px',visibility:'visible'});
+  }
+  const top=table.offsetTop+table.offsetHeight, room=Math.max(0,body.clientHeight-top);
+  const height=Math.min(room,Math.max(30,Math.min(56,window.innerHeight*.05)));
+  const gap=Math.min(10,(room-height)/2);
+  legend.classList.toggle('tv-br-small',height<26);
+  Object.assign(legend.style,{top:(top+gap)+'px',height:height+'px',
+    fontSize:Math.min(height*.88,Math.max(16,height*.52))+'px',visibility:'visible'});
+}
+const tvBrObserver=typeof ResizeObserver==='undefined'?null:new ResizeObserver(entries=>{
+  for(const entry of entries){
+    const legend=entry.target.closest('.body')?.querySelector('.tv-br-legend');
+    if(legend)fitTvBrStand(legend);
+  }
+});
+function updateTvBrStands(){
+  if(tvBrObserver)tvBrObserver.disconnect();
+  for(const legend of document.querySelectorAll('.tv-br-legend')){
+    fitTvBrStand(legend);
+    if(tvBrObserver){
+      tvBrObserver.observe(legend.parentElement);
+      tvBrObserver.observe(legend.previousElementSibling);
+    }
+  }
+}
+
 function brPaneel(key,nr){
  if(UI.viewer||!T.instellingen.breakRun)return '';
  const matches=brMatches(key,nr), selected=matches.find(m=>m.id===UI.brSelected)||matches[0];
@@ -4237,7 +4341,7 @@ function poolLiveSwitcherHtml(){
     poolLiveToernooien.filter(t=>!t.test).map(t=>item(t.id,t.naam,t.locatieNaam!==t.naam?t.locatieNaam:'')).join('')+
     (tests.length?'<div class="pool-live-menu-title">Testtoernooien · pincode vereist</div>'+
       tests.map(t=>item(t.id,poolLiveTestLabel(t),t.locatieNaam,true)).join(''):'')+
-    '<div class="pool-live-menu-title">Versie 2026.12.12-tv.6 · Rustigere play-offweergave op TV</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
+    '<div class="pool-live-menu-title">Versie 2026.12.12-tv.7 · Break &amp; Run in de TV-stand</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
 }
 function poolLiveFout(bericht){
   document.title='POOL LIVE – openbare toernooien';
@@ -4623,7 +4727,7 @@ function fitTvMatchRows(){
    const score=wrapper.querySelector('.finale-tv-score');if(score&&visible(score))reserve+=score.offsetHeight+30;
   }
   const ref=list.parentElement.querySelector('.referee-day');if(ref&&visible(ref))reserve+=ref.offsetHeight+12;
-  const extras=Array.from(document.querySelectorAll('.dag-detail-stack>.playoff-fullwidth,.dag-detail-stack>.br-foot,.dag-detail-stack>.verslagblok')).filter(visible);
+  const extras=Array.from(document.querySelectorAll('.dag-detail-stack>.playoff-fullwidth,.dag-detail-stack>.verslagblok')).filter(visible);
   for(const el of extras)reserve+=el.offsetHeight+12;
   list.classList.add('tv-readable-list');
   let chrome=2;
@@ -4659,7 +4763,7 @@ function fitTvMatchRows(){
   }
  }
 }
-window.addEventListener('resize',()=>requestAnimationFrame(fitTvMatchRows),{passive:true});
+window.addEventListener('resize',()=>requestAnimationFrame(()=>{fitTvMatchRows();updateTvBrStands();}),{passive:true});
 document.addEventListener('fullscreenchange',()=>requestAnimationFrame(fitTvMatchRows));
 function tvWeekendReviewPlayoff(key,p){
  const pr=P.planRonde(T,key), next=P.volgendeKey(T,key);
@@ -5168,18 +5272,19 @@ function standHtml(key, p, compact) {
   }
   const posFn = id => p.spelers.indexOf(id) + 1;
   if (UI.viewer) {
+    const br=compact?null:tvBrStand(p.spelers);
     const showMax = !compact && p.schema.some(g => g.w) && !P.reguliereKlaar(p);
     const final=key==='FIN', fixed=final?finaleVastePlaatsen(p):{};
     const tr = volgorde.map((r, i) => {
       const st = rijStatus(key, p, rows, r, i);
-      return '<tr class="'+st.cls+'"><td class="viewer-team"><span class="viewer-team-inner">'+(fixed[r.id]&&fixed[r.id]<=3?'<span class="finale-mini-cup">'+finaleCup(fixed[r.id])+'</span>':ball(P.isPh(r.id)?0:i+1,P.isPh(r.id)?'ph':''))+'<strong>'+(P.isPh(r.id)&&!compact?esc(spelerNaam(r.id)).split(' / ').join('<span class="viewer-ph-break"> / </span>'):esc(spelerNaam(r.id)))+'</strong></span></td>'+
+      return '<tr class="'+st.cls+'"><td class="viewer-team"><span class="viewer-team-inner">'+(fixed[r.id]&&fixed[r.id]<=3?'<span class="finale-mini-cup">'+finaleCup(fixed[r.id])+'</span>':ball(P.isPh(r.id)?0:i+1,P.isPh(r.id)?'ph':''))+'<strong>'+(P.isPh(r.id)&&!compact?esc(spelerNaam(r.id)).split(' / ').join('<span class="viewer-ph-break"> / </span>'):esc(spelerNaam(r.id)))+'</strong>'+(br?br.badges(r.id):'')+'</span></td>'+
         '<td class="num"><b>'+r.punten+'</b></td>'+
         (compact?'':'<td class="num">'+r.gespeeld+'</td>')+(showMax?'<td class="num">'+r.max+'</td>':'')+
         (final?'':'<td class="viewer-status">'+st.chip+'</td>')+'</tr>';
     }).join('');
     return '<div class="viewer-stand-scroll"><table class="t stand viewer-stand-table'+(final?' finale-no-status':'')+(!compact&&!showMax?' viewer-no-max':'')+'"><thead><tr><th>Speler</th><th class="num" title="Punten">'+(showMax?'Ptn':compact?'Punten':'<span class="day-long">Punten</span><span class="day-short">Ptn</span>')+'</th>'+
       (compact?'':'<th class="num" title="Gespeeld">'+(showMax?'Ges':'<span class="day-long">Gespeeld</span><span class="day-short">Ges</span>')+'</th>')+(showMax?'<th class="num">Max</th>':'')+
-      (final?'':'<th>Status</th>')+'</tr></thead><tbody>'+tr+'</tbody></table></div>';
+      (final?'':'<th>Status</th>')+'</tr></thead><tbody>'+tr+'</tbody></table></div>'+(br?br.legend:'');
   }
   const tr = volgorde.map((r, i) => {
     const s = rijStatus(key, p, rows, r, i);
@@ -5388,6 +5493,7 @@ function tvPouleGames(p,s){
     games.map(g=>gameRijHtml(g,()=>0,{locked:true,actief:g===actief})).join('')+'</div>';
 }
 function tvPlayoffStandingHtml(ids,wins,games,plekken=1){
+  const br=tvBrStand(ids);
   const played=(games||[]).filter(g=>!!g.w).length;
   const total=(games||[]).length;
   const target=ids.length===2?Math.floor(total/2)+1:0;
@@ -5402,9 +5508,9 @@ function tvPlayoffStandingHtml(ids,wins,games,plekken=1){
     const status=winner?(id===winner?'Door':'Uit'):(eliminated?'Uit':'In de race');
     const cls=winner?(id===winner?'door':'uit'):(eliminated?'uit':'po');
     const chip=winner?(id===winner?'ok':'bad'):(eliminated?'bad':'warn');
-    return '<tr class="'+cls+'"><td class="viewer-team"><span class="viewer-team-inner">'+ball(i+1)+'<strong>'+esc(spelerNaam(id))+'</strong></span></td><td class="num"><b>'+points+'</b></td><td class="num">'+playedFor+'</td><td class="num">'+max+'</td><td class="viewer-status"><span class="chip '+chip+'">'+status+'</span></td></tr>';
+    return '<tr class="'+cls+'"><td class="viewer-team"><span class="viewer-team-inner">'+ball(i+1)+'<strong>'+esc(spelerNaam(id))+'</strong>'+(br?br.badges(id):'')+'</span></td><td class="num"><b>'+points+'</b></td><td class="num">'+playedFor+'</td><td class="num">'+max+'</td><td class="viewer-status"><span class="chip '+chip+'">'+status+'</span></td></tr>';
   }).join('');
-  return '<div class="tv-po-standing sect"><header><h3>Stand play-off</h3><span class="muted small">'+played+' van '+total+' gespeeld</span></header><div class="body stack"><div class="viewer-stand-scroll"><table class="t stand viewer-stand-table"><thead><tr><th>Speler</th><th class="num" title="Punten">Ptn</th><th class="num" title="Gespeeld">Ges</th><th class="num">Max</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div></div></div>';
+  return '<div class="tv-po-standing sect"><header><h3>Stand play-off</h3><span class="muted small">'+played+' van '+total+' gespeeld</span></header><div class="body stack"><div class="viewer-stand-scroll"><table class="t stand viewer-stand-table"><thead><tr><th>Speler</th><th class="num" title="Punten">Ptn</th><th class="num" title="Gespeeld">Ges</th><th class="num">Max</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(br?br.legend:'')+'</div></div>';
 }
 
 function ppBlokHtml(key, p) {
@@ -5641,7 +5747,7 @@ function dagDetailHtml(key, nr) {
   const tvPlayoffOnly = !!tvPlayoffHtml;
   const tvPlayoffMode = (earlyPlayoff ? ' viewer-early-playoff' : '') + (tvPlayoffOnly ? ' viewer-pending-playoff' : '');
   const verslagen = verslagBlokHtml('poule', key, nr) + verslagBlokHtml('weekend', key, nr);
-  return '<div class="stack-l dag-detail-stack' + tvPlayoffMode + '">' + kop + waarschuw + (wachtPh ? '<div class="viewer-playoff-mobile">' + vorigePlayoffsHtml(key, p) + '</div>' + tvPlayoffHtml : '') + '<div class="printtitle"><h2>' + esc(T.naam) + ' – ' + esc(rondePoule(key, nr)) + ' – ' + esc(P.datumLang(d.datum)) + ' – ' + esc(locNaam(dagLocatie(key, nr))) + '</h2></div><div class="cols' + (UI.viewer ? ' viewer-day-cols' : '') + '">' + links + rechts + '</div>' + (playoffs ? '<div class="playoff-fullwidth">' + playoffs + '</div>' : '') + (UI.viewer ? brVoetnoot() : '') + verslagen + '</div>';
+  return '<div class="stack-l dag-detail-stack' + tvPlayoffMode + '">' + kop + waarschuw + (wachtPh ? '<div class="viewer-playoff-mobile">' + vorigePlayoffsHtml(key, p) + '</div>' + tvPlayoffHtml : '') + '<div class="printtitle"><h2>' + esc(T.naam) + ' – ' + esc(rondePoule(key, nr)) + ' – ' + esc(P.datumLang(d.datum)) + ' – ' + esc(locNaam(dagLocatie(key, nr))) + '</h2></div><div class="cols' + (UI.viewer ? ' viewer-day-cols' : '') + '">' + links + rechts + '</div>' + (playoffs ? '<div class="playoff-fullwidth">' + playoffs + '</div>' : '') + (UI.viewer && mobielWeergave() ? brVoetnoot() : '') + verslagen + '</div>';
 }
 function updateTvPlayoffPhase(){
  const root=document.querySelector('.viewer-pending-playoff');
@@ -6308,6 +6414,7 @@ function render() {
   updateViewerFrozenStand();
   updateTvPlayoffPhase();
   fitTvMatchRows();
+  updateTvBrStands();
   updateFinalePodium();
   /* Standnamen mogen op meerdere regels, niet kleiner worden gemaakt. */
   ververscScorebordVenster();
