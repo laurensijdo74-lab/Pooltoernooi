@@ -6,8 +6,9 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>Pooltoernooi Beheer</title>
-<meta name="pool-build" content="2026.12.12.1">
-<meta name="pool-source-build" content="2026.12.08.1"><meta name="pool-source-sha256" content="a197513ab0b3b4d8ef6e0b50ae5709cbc316b87a734b99f798a7f777ea04c07c">
+<meta name="pool-build" content="2026.12.12.2">
+<meta name="pool-source-build" content="2026.12.12.1"><meta name="pool-source-sha256" content="7a36499180253c5a7fa0046ad1e39b9da8b0e1ffa677d80a204f72fc51d08e77">
+<!-- Functieregister 2026.12.12.2 · adminOverzicht, adminLoad, testSlot v1, testkopie en pincode. -->
 <!-- Functieregister beheer 2026.12.12.1 (desktop en mobiel)
      Loting: kiesSpeler → bevestigSpelerWijziging → P.wissel. Bevestigen vereist, annuleren zonder opslag.
      Updates: startBeheerUpdates vergelijkt pool-build. Alleen de beheerder kan herladen. -->
@@ -3076,6 +3077,73 @@ const PATRONEN=[{"cat": "3 gedeeld eerste", "pat": "6–6–6–2–0", "n": 3, 
    ================================================================ */
 'use strict';
 const P = window.POOL;
+/* Testtoernooi v1. De sleutel bestaat alleen in dit venster en hoort bij één ID en salt. */
+const testSlot = (() => {
+  const keys = new Map(), pending = new Map(), enc = new TextEncoder();
+  const bytes = s => Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  function base64(buf) {
+    const b = new Uint8Array(buf); let s = '';
+    for (let i=0;i<b.length;i+=8192) s+=String.fromCharCode(...b.subarray(i,i+8192));
+    return btoa(s);
+  }
+  const random = n => crypto.getRandomValues(new Uint8Array(n));
+  const tag = (id,salt) => 'POOL-test-v1/'+id+'/'+salt;
+  const isTest = t => !!(t?.testSlot || t?.instellingen?.testtoernooi || t?.instellingen?.testSalt);
+  async function sleutel(pin,salt) {
+    if (!globalThis.crypto?.subtle) throw Error('Open de app via HTTPS om de pincode te gebruiken.');
+    const invoer=await crypto.subtle.importKey('raw',enc.encode(pin),'PBKDF2',false,['deriveKey']);
+    return crypto.subtle.deriveKey({name:'PBKDF2',salt:bytes(salt),iterations:600000,hash:'SHA-256'},invoer,
+      {name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  }
+  const params = (id,salt,iv) => ({name:'AES-GCM',iv,additionalData:enc.encode(tag(id,salt))});
+  async function lees(id,t,vragen=true) {
+    if(!isTest(t))return t;
+    const slot=t.testSlot;
+    if(!slot || slot.v!==1 || t.id!==id || !slot.salt || !slot.data || !slot.iv)
+      throw Error('Testtoernooi niet beschikbaar. Laat de beheerder de pincode opnieuw instellen.');
+    const k=tag(id,slot.salt);
+    if (!keys.has(k)) {
+      if(!vragen)throw Error('Voer de nieuwe pincode in.');
+      if(!pending.has(k))pending.set(k,(async()=>{
+        let fout=false;
+        while(true){
+          const pin=await dialoog({titel:'🔒 Testtoernooi',ok:'Ontgrendelen',nee:'Annuleren',
+            html:'<p>Voer de pincode van dit testtoernooi in.</p>'+
+              (fout?'<p role="alert" class="note bad">De pincode klopt niet. Probeer opnieuw.</p>':'')+
+              '<label class="f"><span>Pincode</span><input type="password" id="testPin" inputmode="numeric" autocomplete="off" maxlength="12" style="font-size:18px"></label>',
+            klaar:ov=>ov.querySelector('#testPin').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ov.querySelector(".df button:last-child").click();}},
+            lees:ov=>{const p=ov.querySelector('#testPin').value; if(!/^\d{8,12}$/.test(p)){toast('Vul 8 tot 12 cijfers in.',true);return false;}return p;}});
+          if(!pin)throw Error('Ontgrendelen geannuleerd.');
+          const key=await sleutel(pin,slot.salt);
+          try{await crypto.subtle.decrypt(params(id,slot.salt,bytes(slot.iv)),key,bytes(slot.data));}
+          catch(e){if(e.name!=='OperationError')throw e;fout=true;continue;}
+          keys.set(k,key);return;
+        }
+      })().finally(()=>pending.delete(k)));
+      await pending.get(k);
+    }
+    const raw=await crypto.subtle.decrypt(params(id,slot.salt,bytes(slot.iv)),keys.get(k),bytes(slot.data));
+    const data=JSON.parse(new TextDecoder().decode(raw));
+    if(data.id!==id || data.instellingen?.testSalt!==slot.salt || !data.instellingen.testtoernooi)throw Error('Ongeldige testgegevens.');
+    return data;
+  }
+  function vergeet(){keys.clear();}
+  async function stelIn(id,pin) {
+    if(!/^\d{8,12}$/.test(pin))throw Error('Kies 8 tot 12 cijfers.');
+    const salt=base64(random(16));
+    keys.set(tag(id,salt),await sleutel(pin,salt));
+    return salt;
+  }
+  async function sluit(t) {
+    const id=t.id,salt=t.instellingen?.testSalt,key=keys.get(tag(id,salt));
+    if(!key||!t.instellingen.testtoernooi)throw Error('Open het testtoernooi met pincode of stel bij Instellingen een nieuwe pincode in.');
+    const iv=random(12),status=adminTournamentStatus(t);
+    const data=await crypto.subtle.encrypt(params(id,salt,iv),key,enc.encode(JSON.stringify(t)));
+    return {id,locatieId:t.locatieId,testSlot:{v:1,salt,iv:base64(iv),data:base64(data),status,
+      locatieNaam:t.locaties.find(l=>l.id===t.locatieId)?.naam||'',startdatum:t.instellingen.startdatum||''}};
+  }
+  return {isTest,lees,vergeet,stelIn,sluit};
+})();
 const BEHEER_VERSIE = document.querySelector('meta[name="pool-build"]').content;
 let T = null;
 const UI = {
@@ -3099,6 +3167,7 @@ function standaardPubliekeToernooiUrl(id) {
 }
 function publiekeToernooiUrl(id, toernooi) {
   const bron = toernooi || (T && String(T.id) === String(id) ? T : null);
+  if(testSlot.isTest(bron)||bron?.test)return standaardPubliekeToernooiUrl(id);
   const eigen = String(bron?.instellingen?.kijklinkEigen || '').trim();
   // Een TinyURL of andere handmatig ingestelde kijklink mag de standaardlink vervangen.
   return /^https:\/\/[^\s/]+(?:\/[^\s]*)?$/i.test(eigen) ? eigen : standaardPubliekeToernooiUrl(id);
@@ -3314,7 +3383,7 @@ function startOnlineSynchronisatie() {
     const remoteTime = Date.parse(remote.gewijzigd || '') || 0;
     const localTime = Date.parse(T.gewijzigd || '') || 0;
     // Never discard local edits that are still waiting to be uploaded.
-    if (onlineSaveTimer) return;
+    if (onlineSaveTimer || beheerSchrijft || testWijzigingen.has(T.id)) return;
     // Equal timestamps can occur with imported snapshots. Avoid a pointless rerender.
     if (remoteTime < localTime) return;
     if (remoteTime === localTime && JSON.stringify(remote.rondes) === JSON.stringify(T.rondes) &&
@@ -3341,7 +3410,9 @@ async function synchroniseerOnlineNu() {
   if (!onlineActief()) return false;
   beheerSchrijft++;
   try {
+    const bron=T;
     await o.saveTournament(T, { status: 'actief', toegang: T.online.toegang || 'besloten' });
+    if(T!==bron)return true;
     T.laatsteOnline = new Date().toISOString();
     bewaarNu();
     startOnlineSynchronisatie();
@@ -3725,7 +3796,7 @@ function heroHtml() {
   const o = window.POOL_ONLINE, os = o && o.state || {};
   const onlineChip = UI.viewer || !o ? '' : '<button class="chip admin-online-label ' + (os.user ? 'ok' : (os.status === 'fout' ? 'bad' : 'warn')) + '" data-act="ga-gegevens" title="Naar Instellingen → Online versie">' + (os.user ? '✓ Online aangemeld' : (os.status === 'initialiseren' ? 'Online laden…' : 'Niet aangemeld')) + '</button><button class="admin-online-dot ' + (os.user ? 'is-online' : (os.status === 'fout' ? 'is-error' : '')) + '" data-act="ga-gegevens" title="' + (os.user ? 'Online aangemeld' : (os.status === 'fout' ? 'Verbindingsprobleem' : 'Niet online aangemeld')) + '" aria-label="' + (os.user ? 'Online aangemeld' : (os.status === 'fout' ? 'Verbindingsprobleem' : 'Niet online aangemeld')) + '"></button>';
   const status = UI.viewer ? '' : '<div class="row" style="gap:8px;flex-wrap:wrap;justify-content:flex-end">' + onlineChip + '<button id="statchip" class="chip ' + st.cls + '" data-act="ga-gegevens" title="Naar opslag en back-up">' + (UI.opslag.ok ? '✓ ' : '! ') + esc(st.tekst) + '</button></div>';
-  return '<div class="hero' + (UI.viewer ? ' hero-public' : '') + '"><div class="hero-in">' + logo + viewerBreakHtml() + '<div><div class="hero-title-row"><h1>' + esc(loc.naam) + '</h1><div class="hero-tournament">' + esc(T.naam) + '</div></div>' + (loc.adres ? '<div class="sub">' + esc(loc.adres) + '</div>' : '') + '</div>' +
+  return '<div class="hero' + (UI.viewer ? ' hero-public' : '') + '"><div class="hero-in">' + logo + viewerBreakHtml() + '<div><div class="hero-title-row"><h1>' + esc(loc.naam) + '</h1><div class="hero-tournament">' + (testSlot.isTest(T)?'🔒 TEST · ':'') + esc(T.naam) + '</div></div>' + (loc.adres ? '<div class="sub">' + esc(loc.adres) + '</div>' : '') + '</div>' +
     (status ? '<div class="meta noprint">' + status + '</div>' : '') + countdownHtml() + '</div></div><div class="rail"></div>';
 }
 function tabsVoorWeergave() {
@@ -4858,7 +4929,7 @@ function instToernooi() {
     '<label class="f"><span>Naam van het toernooi</span><input type="text" data-chg="inst-naam" value="' + esc(T.naam) + '"></label>' +
     '<label class="f"><span>Tekst op flyers (grote titel)</span><input type="text" maxlength="80" data-chg="inst-flyertekst" value="' + esc(i.flyerTekst || '') + '" placeholder="' + esc(flyerKoptekst(T)) + '"><span class="hint">Bijvoorbeeld SINGLE TOERNOOI of DOUBLE TOERNOOI. Leeg = automatisch op basis van de deelnemersvorm. Geldt voor alle flyers van dit toernooi; hoofdletters en regelverdeling worden automatisch opgemaakt.</span></label>' +
     '<div class="f"><span>Toeschouwerslink voor deze editie (POOL LIVE)</span><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><a href="' + esc(standaardPubliekeToernooiUrl(T.id)) + '" target="_blank" rel="noopener noreferrer" style="word-break:break-all;flex:1;min-width:210px">' + esc(standaardPubliekeToernooiUrl(T.id)) + '</a><button class="btn sec sm" data-act="copy-standard-public-link">Kopieer standaardlink</button></div><span class="hint">Iedere editie heeft automatisch een eigen link via de unieke toernooi-ID. Deze standaardlink blijft geldig als je hieronder een eigen korte link instelt.</span></div>' +
-    '<label class="f"><span>Eigen kijklink (optioneel)</span><input type="url" maxlength="500" data-chg="inst-kijklink-eigen" value="' + esc(i.kijklinkEigen || '') + '" placeholder="https://tinyurl.com/jouw-toernooi"><span class="hint">Bijvoorbeeld een TinyURL die naar de standaardlink hierboven verwijst. Leeg = standaardlink gebruiken in alle overzichten en bij delen. Stel per nieuwe editie een nieuwe korte link in.</span></label>' +
+    (testSlot.isTest(T)?'':'<label class="f"><span>Eigen kijklink (optioneel)</span><input type="url" maxlength="500" data-chg="inst-kijklink-eigen" value="' + esc(i.kijklinkEigen || '') + '" placeholder="https://tinyurl.com/jouw-toernooi"><span class="hint">Bijvoorbeeld een TinyURL die naar de standaardlink hierboven verwijst. Leeg = standaardlink gebruiken in alle overzichten en bij delen. Stel per nieuwe editie een nieuwe korte link in.</span></label>') +
     '<div class="grid2"><label class="f"><span>Eerste speeldag</span><input type="date" data-chg="inst-start" value="' + esc(i.startdatum) + '"' + (vrij ? '' : ' disabled') + '><span class="hint">' + esc(P.hoofd(P.dagNaam(i.startdatum))) + ' en ' + esc(P.dagNaam(P.plusDagen(i.startdatum, 1))) + ' vormen samen een weekend.</span></label>' +
     '<label class="f"><span>Extra weken tussen rondes</span><input type="number" min="0" max="6" data-chg="inst-tussen" value="' + (i.wekenTussen || 0) + '"' + (vrij ? '' : ' disabled') + '></label></div>' +
     '<label class="f"><span>Manier van loten</span><select data-chg="inst-loting-methode"><option value="app"' + ((i.lotingMethode || 'app') === 'app' ? ' selected' : '') + '>Automatisch via de app</option><option value="handmatig"' + (i.lotingMethode === 'handmatig' ? ' selected' : '') + '>Handmatig (uploaden of zelf indelen)</option></select><span class="hint">Bepaalt welke lotingsknoppen zichtbaar zijn. Kan ook na eerdere rondes worden aangepast.</span></label>' +
@@ -4868,7 +4939,8 @@ function instToernooi() {
     (derdenSel ? '<div><div class="small" style="font-weight:600;margin-bottom:6px">Beste nummer 3 per weekend meenemen?</div><div class="grid2">' + derdenSel + '</div><div class="hint muted small">“Automatisch” kiest wat het beste uitkomt met poules van 4–5 spelers. Bij 50 spelers is dat dezelfde opzet als in het Excel-bestand.</div></div>' : '') +
     '<label class="row" style="gap:8px"><input type="checkbox" data-chg="inst-volgorde"' + (i.strikteVolgorde === false ? '' : ' checked') + '> <span><b>Speeldagen op volgorde afwerken</b><br><span class="muted small">Uitslagen invoeren kan pas als alle eerdere speeldagen zijn afgerond. Zet dit uit als een speeldag bijvoorbeeld niet doorgaat.</span></span></label>' +
     '<label class="row" style="gap:8px"><input type="checkbox" data-chg="inst-breakrun"' + (i.breakRun ? ' checked' : '') + '> <span><b>Break & Run bijhouden</b><br><span class="muted small">Registreer per wedstrijd en toon een individuele ranking als voetnoot voor toeschouwers.</span></span></label>' +
-    '<label class="row" style="gap:8px"><input type="checkbox" data-chg="inst-test"' + (i.testmodus ? ' checked' : '') + '> <span><b>Testmodus</b><br><span class="muted small">Toont testhulp bij de speeldagen (willekeurige uitslagen, gedwongen gelijke standen).</span></span></label>' +
+    testOpties(T) +
+    '<label class="row" style="gap:8px"><input type="checkbox" data-chg="inst-test"' + (i.testmodus ? ' checked' : '') + '> <span><b>Testhulp voor uitslagen</b><br><span class="muted small">Toont testhulp bij de speeldagen (willekeurige uitslagen, gedwongen gelijke standen).</span></span></label>' +
     (vrij ? '' : '<div class="note warn small">Ronde 1 is geloot: de opzet is vastgezet. Datums per speeldag pas je aan in Planning.</div>') +
     '</div></div><div class="sect"><header><h3>Opzet bij ' + P.actief(T).length + ' spelers</h3></header><div class="body scroll-x">' + preview + '</div></div></div>';
 }
@@ -4929,10 +5001,10 @@ function onlineHtml() {
     const wisselaar = '<div class="note small"><b>Online toernooi kiezen</b><br><span class="muted">Wissel tussen je opgeslagen toernooien zonder een bestand te openen.</span><div class="row" style="margin-top:8px"><select data-chg="online-kies-toernooi" style="flex:1;min-width:220px"><option value="">Kies een toernooi…</option>' + toernooien.map(x => '<option value="' + esc(x.id) + '"' + (x.id === T.id ? ' selected' : '') + '>' + esc(x.naam) + (x.locatieNaam ? ' · ' + esc(x.locatieNaam) : '') + '</option>').join('') + '</select><button class="btn sec sm" data-act="online-ververs-toernooien">Vernieuwen</button></div>' + (!toernooien.length ? '<div class="muted" style="margin-top:6px">Klik op Vernieuwen om de online toernooien op te halen.</div>' : '') + '</div>';
     const publicBlock = toegang === 'openbaar'
       ? '<div class="note good small"><b>' + esc(publicName) + '</b><br><a href="' + esc(publicUrl) + '" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;word-break:break-all">' + esc(publicUrl) + '</a><br><button class="btn sec sm" data-act="copy-public-link" style="margin-top:6px">Kijklink kopiëren</button></div>'
-      : '<p class="small muted">Zet de toegang op openbaar om een kijklink zonder account te gebruiken.</p>';
+      : '<p class="small muted">'+(testSlot.isTest(T)?'Kies Kijklink met pincode om deze test te bekijken.':'Zet de toegang op openbaar om een kijklink zonder account te gebruiken.')+'</p>';
     return '<div class="sect"><header><h3>Online versie</h3><span class="chip ok">Online aangemeld</span></header><div class="body stack"><p class="small">Aangemeld als <b>' + esc(u.email || u.uid) + '</b>.</p>' +
       wisselaar +
-      '<label class="f"><span>Toegang van dit toernooi</span><select data-chg="online-toegang"><option value="besloten"' + (toegang === 'besloten' ? ' selected' : '') + '>Besloten – alleen bevoegde gebruikers</option><option value="openbaar"' + (toegang === 'openbaar' ? ' selected' : '') + '>Openbaar – iedereen mag bekijken</option></select></label>' +
+      '<label class="f"><span>Toegang van dit toernooi</span><select data-chg="online-toegang"><option value="besloten"' + (toegang === 'besloten' ? ' selected' : '') + '>Besloten – alleen bevoegde gebruikers</option><option value="openbaar"' + (toegang === 'openbaar' ? ' selected' : '') + '>'+(testSlot.isTest(T)?'Kijklink met pincode':'Openbaar – iedereen mag bekijken')+'</option></select></label>' +
       '<label class="row small"><input type="checkbox" data-chg="online-synchroniseren"' + (sync ? ' checked' : '') + '> Automatisch online synchroniseren</label>' +
       '<div class="row"><button class="btn" data-act="online-upload">Nu online bewaren</button><button class="btn sec" data-act="online-laden">Online laden</button><button class="btn sec" data-act="online-logout">Afmelden</button></div>' +
       '<p class="small muted">Laatste online versie: ' + esc(tijdTekst(T.laatsteOnline)) + '.</p>' + publicBlock + (s.error ? '<div class="note bad small">' + esc(s.error) + '</div>' : '') + '</div></div>';
@@ -5252,7 +5324,7 @@ setInterval(()=>{if(!UI.matchMode||UI.tab!=='dag'||!UI.dag||mmBusy)return;const 
 function mobileAdminApp(){if(UI.viewer||!mobielWeergave())return false;try{return localStorage.getItem('pool.admin.mobile.classic')!=='1'}catch(e){return true}}
 function maIcon(name){const paths={home:'<path d="M3 10 12 3l9 7v10H3zM9 20v-7h6v7"/>',play:'<circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/>',shuffle:'<path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c2 0 4-3 5-6m3-4c1-1 2-2 4-2h3m-4-4 4 4-4 4"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 4h2m4 0h2m-8 3h2"/>',trophy:'<path d="M8 3h8v8a4 4 0 0 1-8 0zM8 5H3v3a5 5 0 0 0 5 5m8-8h5v3a5 5 0 0 1-5 5m-4 2v5m-5 0h10"/>',users:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/><circle cx="12" cy="12" r="8"/>',tv:'<rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 22h8m-4-4v4"/>',award:'<circle cx="12" cy="8" r="5"/><path d="m8 12-2 9 6-3 6 3-2-9"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2c-2 1-2 2-2 3m0 3h.01"/>',list:'<path d="M8 5h13M8 12h13M8 19h13M3 5h1m-1 7h1m-1 7h1"/>',pause:'<circle cx="12" cy="12" r="9"/><path d="M9 8v8m6-8v8"/>',chevron:'<path d="m9 5 7 7-7 7"/>'};return '<span class="ma-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(paths[name]||paths.list)+'</svg></span>'}
 function maTarget(){const d=volgendeSpeeldag();if(d)return d;const a=awardState();if(a)return P.planDag(T,'FIN',1)||alleDagen().find(x=>x.ronde==='FIN')||null;return null}
-function maHeader(){const loc=locatieVoorWeergave(),os=window.POOL_ONLINE?.state||{};const on=onlineActief()&&os.status==='online',err=os.status==='fout'||!!os.error;return '<header class="mobile-app-head noprint"><div class="ma-brand"><span class="ma-ball" aria-hidden="true"><b>POOL</b></span><div><div class="ma-wordmark">POOL LIVE</div><small>Beheer</small></div><button class="ma-status '+(err?'is-error':on?'is-online':'')+'" data-act="ga-gegevens"><i></i>'+ (err?'Verbinding controleren':on?'Online aangemeld':os.user?'Synchronisatie uit':os.status==='initialiseren'?'Online laden…':'Niet aangemeld')+'</button></div><button class="ma-tourney" data-act="mobile-tourney-picker" aria-label="Toernooi kiezen"><span><b>'+esc(loc.naam)+'</b><small>'+esc(T.naam)+'</small></span><span class="ma-chevron">⌄</span></button></header>'}
+function maHeader(){const loc=locatieVoorWeergave(),os=window.POOL_ONLINE?.state||{};const on=onlineActief()&&os.status==='online',err=os.status==='fout'||!!os.error;return '<header class="mobile-app-head noprint"><div class="ma-brand"><span class="ma-ball" aria-hidden="true"><b>POOL</b></span><div><div class="ma-wordmark">POOL LIVE</div><small>Beheer</small></div><button class="ma-status '+(err?'is-error':on?'is-online':'')+'" data-act="ga-gegevens"><i></i>'+ (err?'Verbinding controleren':on?'Online aangemeld':os.user?'Synchronisatie uit':os.status==='initialiseren'?'Online laden…':'Niet aangemeld')+'</button></div><button class="ma-tourney" data-act="mobile-tourney-picker" aria-label="Toernooi kiezen"><span><b>'+esc(loc.naam)+'</b><small>'+(testSlot.isTest(T)?'🔒 TEST · ':'')+esc(T.naam)+'</small></span><span class="ma-chevron">⌄</span></button></header>'}
 function maHome(){const d=maTarget(),step=volgendeStap(),award=awardState();let title='Wedstrijdmodus',desc='Direct naar de huidige of eerstvolgende wedstrijd',detail='',act='mobile-match',ico='play',cta='Open wedstrijdmodus';
  if(d){const p=P.zoekPoule(T,d.ronde,d.poule);const st=dagStatus(d.ronde,d.poule);detail=esc(rondePoule(d.ronde,d.poule))+' · '+esc(P.datumLang(d.datum));if(p){const pause=manualPauseState(p);let a=null;try{a=actieveActie(d.ronde,p)}catch(e){}if(pause.phase==='waiting'||pause.phase==='pause'){title='Pauze beheren';ico='pause';desc=pause.phase==='pause'?'Pauze loopt':'Klaar voor de pauze';cta='Open pauzebediening'}else if(a?.g){detail+='<span class="ma-match">'+esc(spelerNaam(a.g.a))+' – '+esc(spelerNaam(a.g.b))+'</span>';if(a.soort!=='reg'){title='Play-off';desc='Direct naar de play-off';cta='Open wedstrijdmodus'}}else detail+='<span class="ma-match">'+esc(st.tekst)+'</span>';}if(award&&!volgendeSpeeldag()){title=T.prijsuitreiking?.rank===1?'Eindstand':T.prijsuitreiking?.rank?'Prijsuitreiking voortzetten':'Prijsuitreiking';desc='De finale is beslist';ico='award';cta='Open eindstand / prijsuitreiking';detail='Eindstand definitief';}}
  else if(step.soort==='spelers'){title='Deelnemers invoeren';desc='Begin met de spelers of koppels';act='tab';ico='users';cta='Open deelnemers'}else if(step.soort==='loot'){title='Loting';desc='Bereid de volgende ronde voor';act='naar-loting';ico='shuffle';cta='Open loting';detail=esc(rondeNaam(step.key))}else{title='Toernooivoortgang';desc='Bekijk het programma en de stand';act='mobile-progress';ico='list';cta='Open overzicht'}
@@ -5586,7 +5658,7 @@ async function kiesSpeler(id) {
 /* ---------- acties ---------- */
 
 /* Beheercentrum en wizard. Toernooien worden per id apart bewaard. */
-const ADMIN_FAQ = [{"title":"Beheer bijwerken","items":[["Hoe krijg ik de nieuwste versie van Beheer?","De online beheerapp controleert bij het openen, bij terugkeer en elke 90 seconden op een nieuwere versie. Tik op Vernieuwen om de pagina opnieuw te laden. Later stelt de melding 15 minuten uit. Gebruik je een los HTML-bestand? Open dan zelf het nieuwe bestand."],["Wordt mijn wedstrijd onderbroken door een update?","De pagina ververst alleen als je zelf op Vernieuwen tikt. De melding blijft buiten beeld in Wedstrijdmodus en bij geopende dialoogvensters. Rond je invoer af en wacht tot het opslaan klaar is. Na het vernieuwen opent het hoofdscherm weer."],["Hoe annuleer ik een spelerswissel?","Kies Annuleren in het bevestigingsvenster of druk op Escape. De oorspronkelijke indeling en de uitslagen blijven behouden. Met Stoppen verlaat je de wisselmodus."]]},{"title":"Flyers","items":[["Hoe maak ik een Karroesel-flyer?","Open Loting en kies Flyer bij een poule. De speeldaglocatie bepaalt automatisch de huisstijl. Bewaar als PNG of deel via WhatsApp."]]},{"title":"Mobiel hoofdmenu","items":[["Hoe open ik direct de huidige wedstrijd?","Tik op Wedstrijdmodus in het hoofdmenu of op Wedstrijd onderaan. De eerstvolgende open speeldag wordt geopend, inclusief noodzakelijke voorafgaande play-offs. Tijdens pauze of na de finale opent dezelfde wedstrijdmodus de toepasselijke bediening. De knop Speeldag in wedstrijdmodus brengt je terug naar het programma. De vaste navigatie Home, Wedstrijd, Speeldag en Hulp blijft zichtbaar. Home en Speeldag annuleren een nog niet bevestigde winnaar."],["Waar zijn de overige functies?","Gebruik de tegels voor Loting, Speeldagen, Standen, Deelnemers, Planning, Instellingen, TV-weergave en Prijsuitreiking. Tik bovenaan op de toernooinaam om direct een ander toernooi te openen. Onder de tegels staat Toernooibeheer voor dupliceren, verwijderen en andere beheeracties; daarnaast nieuw toernooi, thema, regels, opslag, hulp en changelog. Via Hoofdmenu of Home ga je terug. Kies Klassieke beheerweergave om lokaal terug te schakelen; onderaan staat Open mobiel hoofdmenu om terug te keren."]] },{"title":"Scheidsrechters","items":[["Waar deel ik scheidsrechters in?","Open Loting, kies de ronde en scroll onder de poules naar Scheidsrechters. Vul per poule de naam of namen in. Leegmaken verwijdert de vermelding. Wijzigingen worden opgeslagen en bij actieve online synchronisatie gepubliceerd."]]},{"title":"Wedstrijdmodus uitslag bevestigen","items":[["Hoe bevestig ik een winnaar?","Tik eenmaal op de winnaar. Controleer de naam en het vervolg. Kies Bevestigen en doorgaan om de uitslag te verwerken, of Winnaar wijzigen om terug te gaan. Na 10 seconden wordt automatisch bevestigd. Winnaar wijzigen stopt de aftelklok. Dit geldt ook voor play-offframes. Als een eerdere speeldag nog niet is afgerond, verschijnt vóór de aftelklok een waarschuwing. Bij verplichte speelvolgorde wordt de uitslag geblokkeerd; anders kun je bewust doorgaan. Play-offs die volgens de bestaande regels naar de volgende gelote ronde zijn verplaatst, blokkeren niet."]]},{"title":"Play-off herstel","items":[["Hoe herstel ik een weekendplay-off?","Gebruik Gespeelde play-off op de actuele speeldag of het Wedstrijdmodus-winnaarsscherm. Herstel laatste frame of speel opnieuw. Bij afhankelijke uitslagen wordt herstel geblokkeerd."]]},{"title":"Wedstrijdmodus weekendplay-off","items":[["Hoe speel ik de weekendplay-off later?","Tik na de eindstand op Play-off later spelen. De poule blijft afgerond en de play-off blijft beschikbaar voor de volgende ronde. De knop verschijnt alleen voor een nog niet begonnen weekendplay-off."]]},{"title":"Wedstrijdmodus actuele stand","items":[["Hoe bekijk ik de stand tijdens een wedstrijd?","Tik op Bekijk actuele stand en daarna op Terug naar wedstrijd. Er wordt geen uitslag gewijzigd."]]},{"title":"Beste nummer 3","items":[["Wanneer vervalt een play-off om plek 3?","Wanneer de derde plaats geen kwalificatiekans meer biedt op basis van het winstpercentage en alle mogelijke eindstanden van de andere poule."]]},{"title":"Vergrendeling speeldag","items":[["Wanneer wordt een speeldag vergrendeld?","Na alle reguliere wedstrijden en noodzakelijke poule-play-offs. Een vervallen markering van een eerder overgeslagen play-off blokkeert dit niet. Ontgrendel bewust voor correcties."]]},{"title":"Wedstrijdmodus eindstand","items":[["Wat zie ik na de laatste wedstrijd?","Wedstrijdmodus toont de eindstand of voorlopige eindstand in de officiële poulevolgorde inclusief besliste play-offs, met compacte kwalificatiestatus. Kies Naar play-off indien beschikbaar. Na sluiten van een afgeronde poule opent de volgende speeldag. Herstel van een vergrendelde speeldag vereist bevestiging van ontgrendelen en herstellen. Na de definitieve finale blijft de prijsuitreiking beschikbaar."]]},{"title": "Nieuw toernooi en beheer", "items": [["Hoe maak ik een nieuw toernooi?", "Open ☰ → Nieuw toernooi. Doorloop de zes stappen: basisgegevens, deelnemers, speelopzet, planning, uiterlijk en controleren. Klik op Toernooi aanmaken. Daarna vul je eventueel ontbrekende namen aan en voer je de loting uit."], ["Hoe start ik het toernooi?", "Na het aanmaken is er geen aparte startknop nodig. Vul minstens vier deelnemers in, open Loting en kies een lotingsmethode. Daarna kun je via Speeldagen de uitslagen registreren."], ["Kan ik een tweede toernooi voorbereiden?", "Ja. Gebruik ☰ → Nieuw toernooi. Het vorige toernooi wordt afzonderlijk bewaard. Met ☰ → Alle toernooien wissel je tussen toernooien of maak je een kopie."], ["Hoe wissel ik tussen toernooien?", "Open ☰ → Alle toernooien en kies Openen bij het gewenste toernooi. Controleer bovenaan de toernooinaam voordat je uitslagen invoert."], ["Hoe dupliceer ik een toernooi?", "Open ☰ → Alle toernooien en klik Dupliceren. De kopie krijgt een eigen toernooi-ID en staat aanvankelijk op besloten."], ["Kan ik een andere starttijd instellen?", "In de wizard kun je een gewenste starttijd vastleggen. Let op: de publieke aftelklok gebruikt in deze versie nog 14:00 voor reguliere wedstrijden en 13:00 voor play-offs."], ["Hoe sluit ik de aankondiging in Wedstrijdmodus sneller?", "Tik onder de aftelklok op Direct naar wedstrijd. De actieve wedstrijd opent meteen; zonder tik loopt de aftelling normaal af. De TV-weergave verandert hierdoor niet."]]}, {"title": "Deelnemers en reserves", "items": [["Hoe voeg ik spelers of koppels toe?", "Ga naar Spelers, typ een naam en kies Toevoegen. Voor koppels voer je de volledige teamnaam als één deelnemer in."], ["Hoe voer ik veel namen tegelijk in?", "Ga naar Spelers → Namen plakken. Gebruik één naam per regel. Optioneel kun je na een puntkomma of tab een voorkeursdag en verhinderdatum invullen."], ["Hoe maak ik iemand reserve?", "Vink vóór de eerste loting Reserve aan bij de deelnemer. Na de eerste loting worden nieuw toegevoegde deelnemers automatisch reserve."], ["Hoe breng ik een reserve in?", "Open Loting, kies de gelote ronde en klik Speler vervangen. Klik vervolgens op de uitvallende deelnemer in de poulekaart. Tik op de reserve, controleer beide namen en de plek en kies Vervanging bevestigen. Dit kan alleen zolang in die poule nog geen uitslag is ingevoerd."], ["Hoe wissel ik spelers uit twee poules?", "Ga naar Loting en kies de juiste ronde. Klik Wissel spelers, selecteer een deelnemer in de eerste poule en daarna een deelnemer in de tweede poule. Controleer in het venster de twee namen en de nieuwe plekken. Kies Wissel bevestigen of Annuleren. Je kunt ook twee posities binnen dezelfde poule omwisselen. In de halve finale mag alleen de plaatshouder van een echte play-off om beste nummer 3 worden gewisseld. Een uitgestelde play-off om derde te worden binnen een oorspronkelijke poule is niet wisselbaar. De wedstrijdschema’s worden opnieuw opgebouwd; er mogen nog geen uitslagen in de betrokken poules staan."], ["Hoe laat ik een uitgeschakelde speler uit ronde 1 opnieuw instromen in ronde 2?", "Open Loting → Speler vervangen en selecteer de uitvaller. De app toont een voorstel uit hetzelfde oorspronkelijke weekend en alternatieven, waaronder beschikbare nummers 3 of deelnemers uit de oorspronkelijke poule. Tik op de vervanger en kies Vervanging bevestigen. Vervangen kan niet als de betreffende poule al scores heeft."], ["Kan ik een naam na de loting corrigeren?", "Ja. Pas de naam aan op het tabblad Spelers. De bestaande deelnemer-ID blijft behouden."], ["Waarom kan ik een speler niet wisselen?", "Wisselen wordt geblokkeerd zodra een betrokken poule een score heeft. In de halve finale kun je een plaatshouder van de play-off om beste nummer 3 binnen of tussen poules wisselen. Een plaatshouder voor een later te spelen play-off om derde te worden binnen een oorspronkelijke poule blijft geblokkeerd. De koppeling met de beste-derde-play-off blijft behouden. Een plaatshouder vervangen door een reserve kan niet."]]}, {"title": "Loting en indeling", "items": [["Hoe doe ik een automatische loting?", "Open Loting, selecteer de ronde en klik Start de loting. De app houdt zo veel mogelijk rekening met dagvoorkeuren en verhinderdatums."], ["Hoe loot ik handmatig?", "Kies Loting → Handmatig loten. Selecteer per positie een speler. Met Rest willekeurig aanvullen kun je open plekken automatisch vullen. Klik daarna Bevestig loting."], ["Hoe deel ik in lijstvolgorde in?", "Kies Loting → Indelen in lijstvolgorde. Poule 1 krijgt de eerste namen uit de deelnemerslijst, poule 2 de volgende, enzovoort. Ook bij Namen plakken kun je deze optie kiezen."], ["Kan ik opnieuw loten?", "Ja, zolang er in de ronde nog geen uitslagen zijn. Kies Loting → Opnieuw loten en bevestig. Let op: ook al gelote latere rondes worden dan teruggezet."], ["Wat als dagvoorkeuren niet haalbaar zijn?", "De app meldt welke dag te veel voorkeuren heeft. Je kunt voorkeuren aanpassen of via Toch loten doorgaan; niet alle voorkeuren worden dan gevolgd."], ["Kan ik een volgende ronde loten voordat alle play-offs klaar zijn?", "Ja, zodra alle reguliere poulewedstrijden van de vorige ronde zijn ingevuld. Openstaande play-offplaatsen worden als tijdelijke A / B-plaats ingeloot. De winnaar neemt die plek later automatisch over."], ["Hoe druk ik de loting af?", "Open de gelote ronde op Loting en klik Afdrukken. Je kunt in de browser afdrukken of opslaan als PDF."], ["Hoe wijzig ik de grote tekst op de flyer?", "Open Instellingen → Toernooi en wijzig Tekst op flyers (grote titel). Bijvoorbeeld SINGLE TOERNOOI of DOUBLE TOERNOOI. De tekst geldt voor alle flyers van het gekozen toernooi."]]}, {"title": "Speeldagen en uitslagen", "items": [["Hoe voer ik een uitslag in?", "Open Speeldagen en kies de poule. Tik op de naam van de winnaar. De stand wordt direct bijgewerkt. De speler links breekt."], ["Hoe wis ik een foutieve uitslag?", "Tik bij een nog open speeldag opnieuw op de geselecteerde winnaar om die uitslag te wissen. Of gebruik Herstel vorige wedstrijd. Op een toetsenbord werken ook 1 / pijl links, 2 / pijl rechts en Backspace."], ["Waarom kan ik een afgeronde dag niet wijzigen?", "Een afgeronde speeldag wordt automatisch vergrendeld. Klik Ontgrendelen om een correctie mogelijk te maken. Vergrendel daarna opnieuw."], ["Waarom kan ik een latere speeldag niet invoeren?", "Standaard moeten eerdere speeldagen eerst afgerond zijn. Bij Instellingen → Toernooi kun je Speeldagen op volgorde afwerken uitschakelen, bijvoorbeeld als een dag uitvalt."], ["Kan ik een speeldag verplaatsen?", "Ga naar Planning en wijzig de datum van de betreffende speeldag. Zodra in die poule uitslagen zijn ingevoerd, is het datumveld vergrendeld."], ["Hoe wijzig ik de pauze?", "Ga naar Instellingen → Toernooi → Pauze in de speeldag. Kies halverwege, geen pauze of na een bepaald wedstrijdnummer."], ["Hoe toon ik een scorebord op tv?", "Open een speeldag en klik Scorebord in eigen venster. Dat venster kan op een tweede scherm of tv worden getoond."], ["Hoe maak ik een verslag van een speeldag?", "Na de reguliere wedstrijden verschijnt het automatisch samengestelde verslag onder de speeldag. Kies Andere invalshoek voor een andere variant, pas tekst aan en klik Kopieer verslag."]]}, {"title": "Standen, play-offs en doorgaan", "items": [["Hoe worden punten geteld?", "Een gewonnen wedstrijd levert één punt op. Er is geen remise. Iedereen speelt in de reguliere poule twee keer tegen iedere tegenstander; de break wisselt bij de return."], ["Wie gaat door naar de volgende ronde?", "Normaal de beste twee van elke poule. Afhankelijk van de ingestelde opzet gaat ook de beste nummer 3 per weekend door."], ["Wat gebeurt er bij een gelijke stand?", "Als een gelijke stand de doorgangsgrens raakt, maakt de app een play-off aan. Bij twee spelers kun je Best of 1, 3 of 5 kiezen; bij meer spelers een competitievariant. Bij opnieuw gelijk volgt zo nodig een extra play-off."], ["Hoe wordt de beste nummer 3 bepaald?", "De nummers 3 van twee poules in hetzelfde weekend worden op winstpercentage vergeleken. Bij gelijk volgt een onderlinge play-off, standaard Best of 3."], ["Hoe bepaal ik wie breekt in een play-off?", "Gebruik de knop 🎲 Loot wie breekt in het play-offblok voordat uitslagen zijn ingevoerd. De app verdeelt de breaks zo eerlijk mogelijk."], ["Wat als een speler niet kan deelnemen aan een play-off?", "Gebruik Winst wegens verhindering in de play-off. Daarmee krijgt de tegenstander een walk-over. Een foutieve walk-over kun je op Loting bij Geregistreerde walk-overs ongedaan maken."], ["Hoe wijzig ik een play-offvorm?", "Selecteer in het play-offblok bij Formaat de gewenste variant, vóórdat er uitslagen zijn ingevoerd. Als er al scores staan, moet de play-off eerst opnieuw worden opgezet."], ["Hoe wordt de kampioen bepaald?", "In de finale bepaalt de eindvolgorde de kampioen en de plaatsen 2 en 3. Gelijke standen die deze plaatsen raken, worden via play-offs beslist."]]}, {"title": "Break & Run en statistieken", "items": [["Hoe zet ik Break & Run aan?", "Ga naar Instellingen → Toernooi en vink Break & Run bijhouden aan."], ["Hoe registreer ik een Break & Run?", "Open de speeldag en klap 🎱 Break & Run registreren uit. Selecteer de wedstrijd en gebruik + of − bij de juiste deelnemer. De ranking wordt toernooibreed bijgehouden."], ["Hoe corrigeer ik een Break & Run?", "Selecteer dezelfde wedstrijd in het uitklapblok en gebruik de minknop om de registratie te verminderen of te verwijderen."], ["Waar zien toeschouwers de Break & Runs?", "Als de optie is ingeschakeld, verschijnt een samenvatting als voetnoot bij de speeldag. In het beheerdersblok staat de individuele ranking."]]}, {"title": "Toeschouwers en online", "items": [["Hoe maak ik het toernooi openbaar?", "Ga naar ☰ → Instellingen → Opslag en back-up → Online versie. Meld je aan en kies bij Toegang van dit toernooi Openbaar – iedereen mag bekijken."], ["Hoe deel ik de toeschouwerslink?", "Iedere editie heeft een eigen POOL LIVE-link met de unieke toernooi-ID. Je vindt de standaardlink en eventueel een eigen TinyURL via Instellingen → Toernooi. Bij Online versie kun je voor openbare toernooien de kijklink kopiëren en delen."], ["Moeten toeschouwers inloggen?", "Nee. Een openbaar toernooi is via de publieke kijklink zonder beheerdersaccount te bekijken."], ["Hoe ververs ik de stand voor toeschouwers?", "De publieke versie synchroniseert online en heeft daarnaast een knop ↻ Vernieuwen. Controleer bij problemen of het juiste toernooi openbaar staat en online is opgeslagen."], ["Kunnen twee beheerders tegelijk werken?", "Met online synchronisatie kunnen bevoegde beheerders hetzelfde toernooi openen. Voorkom dat twee beheerders tegelijkertijd dezelfde uitslag aanpassen."]]}, {"title": "Opslag, herstel en problemen", "items": [["Waar wordt de voortgang bewaard?", "De app bewaart automatisch in de huidige browser en kan online synchroniseren. Maak daarnaast geregeld een back-up via Bewaar als bestand."], ["Hoe maak ik een back-up?", "Ga naar Overzicht → Voortgang veilig stellen → Bewaar als bestand, of naar Instellingen → Opslag en back-up."], ["Hoe herstel ik een eerdere versie?", "Ga naar Instellingen → Opslag en back-up → Herstelpunten. Kies het gewenste herstelpunt en klik Terugzetten. Controleer vooraf wat je daarmee overschrijft."], ["Kan ik automatisch in een lokaal bestand bewaren?", "Ja, op ondersteunde versies van Chrome en Edge via Instellingen → Opslag en back-up → Koppel een bestand. Na heropenen kan opnieuw toestemming nodig zijn."], ["Hoe laad ik een opgeslagen bestand?", "Gebruik Open bestand… bij Overzicht of Opslag en back-up en selecteer het eerder opgeslagen JSON-bestand."], ["Wat als de verkeerde loting is uitgevoerd?", "Als er nog geen uitslagen zijn, gebruik Opnieuw loten. Zijn er al uitslagen, controleer dan eerst de beschikbare herstelpunten; voorkom verlies van gespeelde resultaten."], ["Waarom verschijnt een uitslag niet online?", "Controleer de online aanmelding, Automatisch online synchroniseren en de actieve toernooinaam. Gebruik zo nodig Nu online bewaren en ververs de publieke pagina."], ["Hoe test ik het toernooi zonder echte uitslagen?", "Schakel bij Instellingen → Toernooi de Testmodus in. Bij speeldagen verschijnen testhulpen voor willekeurige uitslagen en gelijke standen. Gebruik dit niet tijdens een echt toernooi."], ["Waar vind ik recente wijzigingen in de app?", "Open ☰ → Changelog."]]}];
+const ADMIN_FAQ = [{"title":"Testtoernooien en status","items":[["Hoe maak ik een testkopie?","Open Alle toernooien of Toernooibeheer. Kies Dupliceren → Testkopie met pincode. De kopie krijgt een eigen ID en begint besloten. Deelnemers, loting en uitslagen gaan mee. De oorspronkelijke editie blijft intact."],["Hoe markeer ik een bestaande editie als test?","Ga naar Instellingen → Toernooi → Als test markeren. Kies een eigen pincode van 8 tot 12 cijfers. Als de editie al openbaar is, geldt de pincode na succesvol online opslaan. Wat eerder is gedeeld blijft mogelijk elders beschikbaar. De testhulp voor uitslagen is een aparte optie."],["Hoe bekijk ik een test op mobiel of tv?","Meld je aan in Beheer en zet online synchronisatie aan. Kies Instellingen → Toernooi → Kijken met pincode aanzetten. Wacht tot online opslaan is bevestigd. Kopieer de standaardlink en deel de code apart. Tests staan buiten de openbare keuzelijst en automatische selectie. Ze geven geen nieuwe lotingmelding. Bij opnieuw openen van de link of herladen van de pagina is de code opnieuw nodig."],["Kan ik de pincode wijzigen of uitzetten?","Gebruik Pincode wijzigen. Een verbonden kijker moet na ontvangst van de wijziging opnieuw ontgrendelen. Kijklink uitzetten maakt het toernooi besloten. Testmarkering verwijderen zet de kijklink ook uit. Bewaar de code veilig. Voor het online openen kan Beheer zelf de code vragen. Een lokale beheerback-up bevat leesbare gegevens."],["Hoe worden gegevens van een test beschermd?","Loting, spelers en uitslagen worden versleuteld. Naam, locatie, datum en fase zijn bij een ingeschakelde kijklink openbare technische gegevens. Kies een willekeurige code van 10 of 12 cijfers. De controle gebeurt op het apparaat, zonder centrale limiet op het aantal pogingen. Gebruik fictieve spelers."],["Wat betekent de status bij Alle toernooien?","Concept betekent dat er nog geen loting is. Geloot betekent dat de poules bekend zijn en er nog geen uitslag is. Bezig begint bij de eerste uitslag. Afgerond volgt na de laatste ronde inclusief beslissende play-offs. Het overzicht vergelijkt de laatste wijziging online met de lokale editie. Bij gelijke tijd krijgt de online editie voorrang."]]},{"title":"Beheer bijwerken","items":[["Hoe krijg ik de nieuwste versie van Beheer?","De online beheerapp controleert bij het openen, bij terugkeer en elke 90 seconden op een nieuwere versie. Tik op Vernieuwen om de pagina opnieuw te laden. Later stelt de melding 15 minuten uit. Gebruik je een los HTML-bestand? Open dan zelf het nieuwe bestand."],["Wordt mijn wedstrijd onderbroken door een update?","De pagina ververst alleen als je zelf op Vernieuwen tikt. De melding blijft buiten beeld in Wedstrijdmodus en bij geopende dialoogvensters. Rond je invoer af en wacht tot het opslaan klaar is. Na het vernieuwen opent het hoofdscherm weer."],["Hoe annuleer ik een spelerswissel?","Kies Annuleren in het bevestigingsvenster of druk op Escape. De oorspronkelijke indeling en de uitslagen blijven behouden. Met Stoppen verlaat je de wisselmodus."]]},{"title":"Flyers","items":[["Hoe maak ik een Karroesel-flyer?","Open Loting en kies Flyer bij een poule. De speeldaglocatie bepaalt automatisch de huisstijl. Bewaar als PNG of deel via WhatsApp."]]},{"title":"Mobiel hoofdmenu","items":[["Hoe open ik direct de huidige wedstrijd?","Tik op Wedstrijdmodus in het hoofdmenu of op Wedstrijd onderaan. De eerstvolgende open speeldag wordt geopend, inclusief noodzakelijke voorafgaande play-offs. Tijdens pauze of na de finale opent dezelfde wedstrijdmodus de toepasselijke bediening. De knop Speeldag in wedstrijdmodus brengt je terug naar het programma. De vaste navigatie Home, Wedstrijd, Speeldag en Hulp blijft zichtbaar. Home en Speeldag annuleren een nog niet bevestigde winnaar."],["Waar zijn de overige functies?","Gebruik de tegels voor Loting, Speeldagen, Standen, Deelnemers, Planning, Instellingen, TV-weergave en Prijsuitreiking. Tik bovenaan op de toernooinaam om direct een ander toernooi te openen. Onder de tegels staat Toernooibeheer voor dupliceren, verwijderen en andere beheeracties; daarnaast nieuw toernooi, thema, regels, opslag, hulp en changelog. Via Hoofdmenu of Home ga je terug. Kies Klassieke beheerweergave om lokaal terug te schakelen; onderaan staat Open mobiel hoofdmenu om terug te keren."]] },{"title":"Scheidsrechters","items":[["Waar deel ik scheidsrechters in?","Open Loting, kies de ronde en scroll onder de poules naar Scheidsrechters. Vul per poule de naam of namen in. Leegmaken verwijdert de vermelding. Wijzigingen worden opgeslagen en bij actieve online synchronisatie gepubliceerd."]]},{"title":"Wedstrijdmodus uitslag bevestigen","items":[["Hoe bevestig ik een winnaar?","Tik eenmaal op de winnaar. Controleer de naam en het vervolg. Kies Bevestigen en doorgaan om de uitslag te verwerken, of Winnaar wijzigen om terug te gaan. Na 10 seconden wordt automatisch bevestigd. Winnaar wijzigen stopt de aftelklok. Dit geldt ook voor play-offframes. Als een eerdere speeldag nog niet is afgerond, verschijnt vóór de aftelklok een waarschuwing. Bij verplichte speelvolgorde wordt de uitslag geblokkeerd; anders kun je bewust doorgaan. Play-offs die volgens de bestaande regels naar de volgende gelote ronde zijn verplaatst, blokkeren niet."]]},{"title":"Play-off herstel","items":[["Hoe herstel ik een weekendplay-off?","Gebruik Gespeelde play-off op de actuele speeldag of het Wedstrijdmodus-winnaarsscherm. Herstel laatste frame of speel opnieuw. Bij afhankelijke uitslagen wordt herstel geblokkeerd."]]},{"title":"Wedstrijdmodus weekendplay-off","items":[["Hoe speel ik de weekendplay-off later?","Tik na de eindstand op Play-off later spelen. De poule blijft afgerond en de play-off blijft beschikbaar voor de volgende ronde. De knop verschijnt alleen voor een nog niet begonnen weekendplay-off."]]},{"title":"Wedstrijdmodus actuele stand","items":[["Hoe bekijk ik de stand tijdens een wedstrijd?","Tik op Bekijk actuele stand en daarna op Terug naar wedstrijd. Er wordt geen uitslag gewijzigd."]]},{"title":"Beste nummer 3","items":[["Wanneer vervalt een play-off om plek 3?","Wanneer de derde plaats geen kwalificatiekans meer biedt op basis van het winstpercentage en alle mogelijke eindstanden van de andere poule."]]},{"title":"Vergrendeling speeldag","items":[["Wanneer wordt een speeldag vergrendeld?","Na alle reguliere wedstrijden en noodzakelijke poule-play-offs. Een vervallen markering van een eerder overgeslagen play-off blokkeert dit niet. Ontgrendel bewust voor correcties."]]},{"title":"Wedstrijdmodus eindstand","items":[["Wat zie ik na de laatste wedstrijd?","Wedstrijdmodus toont de eindstand of voorlopige eindstand in de officiële poulevolgorde inclusief besliste play-offs, met compacte kwalificatiestatus. Kies Naar play-off indien beschikbaar. Na sluiten van een afgeronde poule opent de volgende speeldag. Herstel van een vergrendelde speeldag vereist bevestiging van ontgrendelen en herstellen. Na de definitieve finale blijft de prijsuitreiking beschikbaar."]]},{"title": "Nieuw toernooi en beheer", "items": [["Hoe maak ik een nieuw toernooi?", "Open ☰ → Nieuw toernooi. Doorloop de zes stappen: basisgegevens, deelnemers, speelopzet, planning, uiterlijk en controleren. Klik op Toernooi aanmaken. Daarna vul je eventueel ontbrekende namen aan en voer je de loting uit."], ["Hoe start ik het toernooi?", "Na het aanmaken is er geen aparte startknop nodig. Vul minstens vier deelnemers in, open Loting en kies een lotingsmethode. Daarna kun je via Speeldagen de uitslagen registreren."], ["Kan ik een tweede toernooi voorbereiden?", "Ja. Gebruik ☰ → Nieuw toernooi. Het vorige toernooi wordt afzonderlijk bewaard. Met ☰ → Alle toernooien wissel je tussen toernooien of maak je een kopie."], ["Hoe wissel ik tussen toernooien?", "Open ☰ → Alle toernooien en kies Openen bij het gewenste toernooi. Controleer bovenaan de toernooinaam voordat je uitslagen invoert."], ["Hoe dupliceer ik een toernooi?", "Open ☰ → Alle toernooien en klik Dupliceren. Kies een gewone kopie of een testkopie met eigen pincode. De kopie krijgt een eigen toernooi-ID en staat aanvankelijk op besloten."], ["Kan ik een andere starttijd instellen?", "In de wizard kun je een gewenste starttijd vastleggen. Let op: de publieke aftelklok gebruikt in deze versie nog 14:00 voor reguliere wedstrijden en 13:00 voor play-offs."], ["Hoe sluit ik de aankondiging in Wedstrijdmodus sneller?", "Tik onder de aftelklok op Direct naar wedstrijd. De actieve wedstrijd opent meteen; zonder tik loopt de aftelling normaal af. De TV-weergave verandert hierdoor niet."]]}, {"title": "Deelnemers en reserves", "items": [["Hoe voeg ik spelers of koppels toe?", "Ga naar Spelers, typ een naam en kies Toevoegen. Voor koppels voer je de volledige teamnaam als één deelnemer in."], ["Hoe voer ik veel namen tegelijk in?", "Ga naar Spelers → Namen plakken. Gebruik één naam per regel. Optioneel kun je na een puntkomma of tab een voorkeursdag en verhinderdatum invullen."], ["Hoe maak ik iemand reserve?", "Vink vóór de eerste loting Reserve aan bij de deelnemer. Na de eerste loting worden nieuw toegevoegde deelnemers automatisch reserve."], ["Hoe breng ik een reserve in?", "Open Loting, kies de gelote ronde en klik Speler vervangen. Klik vervolgens op de uitvallende deelnemer in de poulekaart. Tik op de reserve, controleer beide namen en de plek en kies Vervanging bevestigen. Dit kan alleen zolang in die poule nog geen uitslag is ingevoerd."], ["Hoe wissel ik spelers uit twee poules?", "Ga naar Loting en kies de juiste ronde. Klik Wissel spelers, selecteer een deelnemer in de eerste poule en daarna een deelnemer in de tweede poule. Controleer in het venster de twee namen en de nieuwe plekken. Kies Wissel bevestigen of Annuleren. Je kunt ook twee posities binnen dezelfde poule omwisselen. In de halve finale mag alleen de plaatshouder van een echte play-off om beste nummer 3 worden gewisseld. Een uitgestelde play-off om derde te worden binnen een oorspronkelijke poule is niet wisselbaar. De wedstrijdschema’s worden opnieuw opgebouwd; er mogen nog geen uitslagen in de betrokken poules staan."], ["Hoe laat ik een uitgeschakelde speler uit ronde 1 opnieuw instromen in ronde 2?", "Open Loting → Speler vervangen en selecteer de uitvaller. De app toont een voorstel uit hetzelfde oorspronkelijke weekend en alternatieven, waaronder beschikbare nummers 3 of deelnemers uit de oorspronkelijke poule. Tik op de vervanger en kies Vervanging bevestigen. Vervangen kan niet als de betreffende poule al scores heeft."], ["Kan ik een naam na de loting corrigeren?", "Ja. Pas de naam aan op het tabblad Spelers. De bestaande deelnemer-ID blijft behouden."], ["Waarom kan ik een speler niet wisselen?", "Wisselen wordt geblokkeerd zodra een betrokken poule een score heeft. In de halve finale kun je een plaatshouder van de play-off om beste nummer 3 binnen of tussen poules wisselen. Een plaatshouder voor een later te spelen play-off om derde te worden binnen een oorspronkelijke poule blijft geblokkeerd. De koppeling met de beste-derde-play-off blijft behouden. Een plaatshouder vervangen door een reserve kan niet."]]}, {"title": "Loting en indeling", "items": [["Hoe doe ik een automatische loting?", "Open Loting, selecteer de ronde en klik Start de loting. De app houdt zo veel mogelijk rekening met dagvoorkeuren en verhinderdatums."], ["Hoe loot ik handmatig?", "Kies Loting → Handmatig loten. Selecteer per positie een speler. Met Rest willekeurig aanvullen kun je open plekken automatisch vullen. Klik daarna Bevestig loting."], ["Hoe deel ik in lijstvolgorde in?", "Kies Loting → Indelen in lijstvolgorde. Poule 1 krijgt de eerste namen uit de deelnemerslijst, poule 2 de volgende, enzovoort. Ook bij Namen plakken kun je deze optie kiezen."], ["Kan ik opnieuw loten?", "Ja, zolang er in de ronde nog geen uitslagen zijn. Kies Loting → Opnieuw loten en bevestig. Let op: ook al gelote latere rondes worden dan teruggezet."], ["Wat als dagvoorkeuren niet haalbaar zijn?", "De app meldt welke dag te veel voorkeuren heeft. Je kunt voorkeuren aanpassen of via Toch loten doorgaan; niet alle voorkeuren worden dan gevolgd."], ["Kan ik een volgende ronde loten voordat alle play-offs klaar zijn?", "Ja, zodra alle reguliere poulewedstrijden van de vorige ronde zijn ingevuld. Openstaande play-offplaatsen worden als tijdelijke A / B-plaats ingeloot. De winnaar neemt die plek later automatisch over."], ["Hoe druk ik de loting af?", "Open de gelote ronde op Loting en klik Afdrukken. Je kunt in de browser afdrukken of opslaan als PDF."], ["Hoe wijzig ik de grote tekst op de flyer?", "Open Instellingen → Toernooi en wijzig Tekst op flyers (grote titel). Bijvoorbeeld SINGLE TOERNOOI of DOUBLE TOERNOOI. De tekst geldt voor alle flyers van het gekozen toernooi."]]}, {"title": "Speeldagen en uitslagen", "items": [["Hoe voer ik een uitslag in?", "Open Speeldagen en kies de poule. Tik op de naam van de winnaar. De stand wordt direct bijgewerkt. De speler links breekt."], ["Hoe wis ik een foutieve uitslag?", "Tik bij een nog open speeldag opnieuw op de geselecteerde winnaar om die uitslag te wissen. Of gebruik Herstel vorige wedstrijd. Op een toetsenbord werken ook 1 / pijl links, 2 / pijl rechts en Backspace."], ["Waarom kan ik een afgeronde dag niet wijzigen?", "Een afgeronde speeldag wordt automatisch vergrendeld. Klik Ontgrendelen om een correctie mogelijk te maken. Vergrendel daarna opnieuw."], ["Waarom kan ik een latere speeldag niet invoeren?", "Standaard moeten eerdere speeldagen eerst afgerond zijn. Bij Instellingen → Toernooi kun je Speeldagen op volgorde afwerken uitschakelen, bijvoorbeeld als een dag uitvalt."], ["Kan ik een speeldag verplaatsen?", "Ga naar Planning en wijzig de datum van de betreffende speeldag. Zodra in die poule uitslagen zijn ingevoerd, is het datumveld vergrendeld."], ["Hoe wijzig ik de pauze?", "Ga naar Instellingen → Toernooi → Pauze in de speeldag. Kies halverwege, geen pauze of na een bepaald wedstrijdnummer."], ["Hoe toon ik een scorebord op tv?", "Open een speeldag en klik Scorebord in eigen venster. Dat venster kan op een tweede scherm of tv worden getoond."], ["Hoe maak ik een verslag van een speeldag?", "Na de reguliere wedstrijden verschijnt het automatisch samengestelde verslag onder de speeldag. Kies Andere invalshoek voor een andere variant, pas tekst aan en klik Kopieer verslag."]]}, {"title": "Standen, play-offs en doorgaan", "items": [["Hoe worden punten geteld?", "Een gewonnen wedstrijd levert één punt op. Er is geen remise. Iedereen speelt in de reguliere poule twee keer tegen iedere tegenstander; de break wisselt bij de return."], ["Wie gaat door naar de volgende ronde?", "Normaal de beste twee van elke poule. Afhankelijk van de ingestelde opzet gaat ook de beste nummer 3 per weekend door."], ["Wat gebeurt er bij een gelijke stand?", "Als een gelijke stand de doorgangsgrens raakt, maakt de app een play-off aan. Bij twee spelers kun je Best of 1, 3 of 5 kiezen; bij meer spelers een competitievariant. Bij opnieuw gelijk volgt zo nodig een extra play-off."], ["Hoe wordt de beste nummer 3 bepaald?", "De nummers 3 van twee poules in hetzelfde weekend worden op winstpercentage vergeleken. Bij gelijk volgt een onderlinge play-off, standaard Best of 3."], ["Hoe bepaal ik wie breekt in een play-off?", "Gebruik de knop 🎲 Loot wie breekt in het play-offblok voordat uitslagen zijn ingevoerd. De app verdeelt de breaks zo eerlijk mogelijk."], ["Wat als een speler niet kan deelnemen aan een play-off?", "Gebruik Winst wegens verhindering in de play-off. Daarmee krijgt de tegenstander een walk-over. Een foutieve walk-over kun je op Loting bij Geregistreerde walk-overs ongedaan maken."], ["Hoe wijzig ik een play-offvorm?", "Selecteer in het play-offblok bij Formaat de gewenste variant, vóórdat er uitslagen zijn ingevoerd. Als er al scores staan, moet de play-off eerst opnieuw worden opgezet."], ["Hoe wordt de kampioen bepaald?", "In de finale bepaalt de eindvolgorde de kampioen en de plaatsen 2 en 3. Gelijke standen die deze plaatsen raken, worden via play-offs beslist."]]}, {"title": "Break & Run en statistieken", "items": [["Hoe zet ik Break & Run aan?", "Ga naar Instellingen → Toernooi en vink Break & Run bijhouden aan."], ["Hoe registreer ik een Break & Run?", "Open de speeldag en klap 🎱 Break & Run registreren uit. Selecteer de wedstrijd en gebruik + of − bij de juiste deelnemer. De ranking wordt toernooibreed bijgehouden."], ["Hoe corrigeer ik een Break & Run?", "Selecteer dezelfde wedstrijd in het uitklapblok en gebruik de minknop om de registratie te verminderen of te verwijderen."], ["Waar zien toeschouwers de Break & Runs?", "Als de optie is ingeschakeld, verschijnt een samenvatting als voetnoot bij de speeldag. In het beheerdersblok staat de individuele ranking."]]}, {"title": "Toeschouwers en online", "items": [["Hoe maak ik het toernooi openbaar?", "Ga naar ☰ → Instellingen → Opslag en back-up → Online versie. Meld je aan en kies bij Toegang van dit toernooi Openbaar – iedereen mag bekijken."], ["Hoe deel ik de toeschouwerslink?", "Iedere editie heeft een eigen POOL LIVE-link met de unieke toernooi-ID. Je vindt de standaardlink en eventueel een eigen TinyURL via Instellingen → Toernooi. Bij Online versie kun je voor openbare toernooien de kijklink kopiëren en delen."], ["Moeten toeschouwers inloggen?", "Nee. Een openbaar toernooi is via de publieke kijklink zonder beheerdersaccount te bekijken."], ["Hoe ververs ik de stand voor toeschouwers?", "De publieke versie synchroniseert online en heeft daarnaast een knop ↻ Vernieuwen. Controleer bij problemen of het juiste toernooi openbaar staat en online is opgeslagen."], ["Kunnen twee beheerders tegelijk werken?", "Met online synchronisatie kunnen bevoegde beheerders hetzelfde toernooi openen. Voorkom dat twee beheerders tegelijkertijd dezelfde uitslag aanpassen."]]}, {"title": "Opslag, herstel en problemen", "items": [["Waar wordt de voortgang bewaard?", "De app bewaart automatisch in de huidige browser en kan online synchroniseren. Maak daarnaast geregeld een back-up via Bewaar als bestand."], ["Hoe maak ik een back-up?", "Ga naar Overzicht → Voortgang veilig stellen → Bewaar als bestand, of naar Instellingen → Opslag en back-up."], ["Hoe herstel ik een eerdere versie?", "Ga naar Instellingen → Opslag en back-up → Herstelpunten. Kies het gewenste herstelpunt en klik Terugzetten. Controleer vooraf wat je daarmee overschrijft."], ["Kan ik automatisch in een lokaal bestand bewaren?", "Ja, op ondersteunde versies van Chrome en Edge via Instellingen → Opslag en back-up → Koppel een bestand. Na heropenen kan opnieuw toestemming nodig zijn."], ["Hoe laad ik een opgeslagen bestand?", "Gebruik Open bestand… bij Overzicht of Opslag en back-up en selecteer het eerder opgeslagen JSON-bestand."], ["Wat als de verkeerde loting is uitgevoerd?", "Als er nog geen uitslagen zijn, gebruik Opnieuw loten. Zijn er al uitslagen, controleer dan eerst de beschikbare herstelpunten; voorkom verlies van gespeelde resultaten."], ["Waarom verschijnt een uitslag niet online?", "Controleer de online aanmelding, Automatisch online synchroniseren en de actieve toernooinaam. Gebruik zo nodig Nu online bewaren en ververs de publieke pagina."], ["Hoe test ik het toernooi zonder echte uitslagen?", "Schakel bij Instellingen → Toernooi de Testhulp voor uitslagen in. Bij speeldagen verschijnen testhulpen voor willekeurige uitslagen en gelijke standen. Gebruik dit niet tijdens een echt toernooi."], ["Waar vind ik recente wijzigingen in de app?", "Open ☰ → Changelog."]]}];
 function adminFaq(){
  adminCloseMenu();
  const overlay=document.createElement('div');overlay.className='overlay admin-faq-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Hulp en FAQ');
@@ -5606,7 +5678,7 @@ function adminFaq(){
  }input.addEventListener('input',draw);overlay.querySelector('#faq-close').onclick=()=>overlay.remove();overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove()});const onKey=e=>{if(e.key==='Escape'){overlay.remove();document.removeEventListener('keydown',onKey)}};document.addEventListener('keydown',onKey);overlay.querySelector('#faq-close').addEventListener('click',()=>document.removeEventListener('keydown',onKey));draw();input.focus();
 }
 const ADMIN_CATALOG_KEY='pooltoernooi.admin.catalog.v1';
-const ADMIN_CHANGELOG=[['2026-12-12','Op desktop en mobiel zie je bij wisselen en vervangen beide namen en plekken vóór bevestiging. De online beheerapp meldt een nieuwe versie met de keuzes Vernieuwen en Later.'],['2026-12-08','Karroesel-flyer met origineel logo en automatische locatiekeuze; Vue-flyer behouden.'],['2026-12-07','Scheidsrechters onderaan Loting; waarschuwing bij eerdere open speeldag vóór winnaarbevestiging, met bestaande play-offuitzonderingen; vaste navigatie ook in wedstrijdmodus; directe toernooikeuze en apart toernooibeheer.'],['2026-12-07','Mobiel hoofdmenu met directe wedstrijdmodus, faseafhankelijke startknop, functietegels, vaste navigatie en klassieke weergave als alternatief. Bestaande wedstrijdlogica behouden.'],['2026-12-07','Scheidsrechters per ronde en poule opnieuw bewerkbaar onder Loting; bestaande opslag behouden.'],['2026-12-05','Wedstrijdmodus: eenmaal winnaar kiezen, vervolg bekijken en handmatig of automatisch na 10 seconden bevestigen.'],['2026-12-05','Weekendplay-off gericht herstellen vanuit actuele speeldag en Wedstrijdmodus; winnaar bevestigen.'],['2026-12-05','Wedstrijdmodus: weekendplay-off later spelen en doorgaan naar de volgende speeldag.'],['2026-12-05','Wedstrijdmodus: actuele stand bekijken en terug naar dezelfde wedstrijd.'],['2026-12-05','Play-off om plek 3 vervalt wanneer kwalificatie mathematisch onmogelijk is.'],['2026-12-05','Vergrendeling: vervallen markering van overgeslagen play-off wordt gewist zodra de actuele stand geen bijbehorende play-off vereist.'],['2026-12-05','Wedstrijdmodus: herstel na vergrendeling vereist expliciete bevestiging; na sluiten van afgeronde poule opent de volgende speeldag.'],['2026-12-05','Wedstrijdmodus gebruikt de officiële poulevolgorde inclusief besliste play-offs, ook bij een voorlopige eindstand. Statuskolom past binnen het scherm.'],['2026-12-05','Wedstrijdmodus toont na de reguliere wedstrijden de poulestand en na de beslissende play-off de eindstand; doorgaan naar play-off of terug naar overzicht.'],['2026-12-05','Versie 2026.12.07.1: Wedstrijdmodus-aankondiging direct sluiten via Direct naar wedstrijd; automatische aftelling en TV blijven ongewijzigd.'],['2026-11-25','Beste-nr.-3-play-offs afzonderlijk herindelen: kandidaten van zaterdag en zondag mogen van tegenstander wisselen, zonder de uitgestelde interne poule-play-off te verplaatsen.'],['2026-11-25','Alleen plaatshouders voor de play-off beste nr. 3 zijn in de halve finale wisselbaar (ook zaterdag/zondag); uitgestelde poule-play-offs om oorspronkelijke plaats 3 blijven geblokkeerd. Maximaal een open play-offplek per speeldag.'],['2026-11-25','Wisselen bij loting: ook posities binnen een poule verwisselen; in de halve finale mogen open play-offplaatshouders meewisselen zonder de bronkoppeling te verliezen. Alleen zolang nog geen uitslagen zijn ingevoerd.'],['2026-11-24','Toernooien veilig verwijderen: hoofdbeheerder kan ook online toernooien wissen na intypen van de exacte naam; Firestore en lokaal worden opgeschoond.'],['2026-11-24','POOL LIVE-kijklinks per editie: unieke directe URL, optionele eigen korte link bij Toernooi-instellingen en correcte links bij Alle toernooien en Online versie.'],['2026-11-24','Vrij instelbare flyerhoofdtekst per toernooi via Instellingen → Toernooi; bij spelers standaard single, bij koppels double.'],['2026-11-08','Karroesel-thema opnieuw toegevoegd aan de themakeuze, inclusief beheer en toeschouwersweergave.'],['2026-11-08','Uitgebreide doorzoekbare Hulp & FAQ voor beheerders toegevoegd.'],['2026-11-07','Beheermenu, toernooiwizard, themawissel en toernooioverzicht toegevoegd.'],['2026-11-07','Mobiele wedstrijdnamen en desktopindeling verbeterd.'],['2026-11-07','LIVE-indicator en mobiele standen verbeterd.'],['2026-11-03','Break & Run registratie en toernooiranglijst toegevoegd.']];
+const ADMIN_CHANGELOG=[['2026-12-12','Versie 2026.12.12.2 · Toernooien tonen de actuele fase en gegevensbron. Dupliceren als test en markeren via Instellingen. Versleutelde kijklink met pincode voor mobiel en TV, zonder lotingmelding.'],['2026-12-12','Op desktop en mobiel zie je bij wisselen en vervangen beide namen en plekken vóór bevestiging. De online beheerapp meldt een nieuwe versie met de keuzes Vernieuwen en Later.'],['2026-12-08','Karroesel-flyer met origineel logo en automatische locatiekeuze; Vue-flyer behouden.'],['2026-12-07','Scheidsrechters onderaan Loting; waarschuwing bij eerdere open speeldag vóór winnaarbevestiging, met bestaande play-offuitzonderingen; vaste navigatie ook in wedstrijdmodus; directe toernooikeuze en apart toernooibeheer.'],['2026-12-07','Mobiel hoofdmenu met directe wedstrijdmodus, faseafhankelijke startknop, functietegels, vaste navigatie en klassieke weergave als alternatief. Bestaande wedstrijdlogica behouden.'],['2026-12-07','Scheidsrechters per ronde en poule opnieuw bewerkbaar onder Loting; bestaande opslag behouden.'],['2026-12-05','Wedstrijdmodus: eenmaal winnaar kiezen, vervolg bekijken en handmatig of automatisch na 10 seconden bevestigen.'],['2026-12-05','Weekendplay-off gericht herstellen vanuit actuele speeldag en Wedstrijdmodus; winnaar bevestigen.'],['2026-12-05','Wedstrijdmodus: weekendplay-off later spelen en doorgaan naar de volgende speeldag.'],['2026-12-05','Wedstrijdmodus: actuele stand bekijken en terug naar dezelfde wedstrijd.'],['2026-12-05','Play-off om plek 3 vervalt wanneer kwalificatie mathematisch onmogelijk is.'],['2026-12-05','Vergrendeling: vervallen markering van overgeslagen play-off wordt gewist zodra de actuele stand geen bijbehorende play-off vereist.'],['2026-12-05','Wedstrijdmodus: herstel na vergrendeling vereist expliciete bevestiging; na sluiten van afgeronde poule opent de volgende speeldag.'],['2026-12-05','Wedstrijdmodus gebruikt de officiële poulevolgorde inclusief besliste play-offs, ook bij een voorlopige eindstand. Statuskolom past binnen het scherm.'],['2026-12-05','Wedstrijdmodus toont na de reguliere wedstrijden de poulestand en na de beslissende play-off de eindstand; doorgaan naar play-off of terug naar overzicht.'],['2026-12-05','Versie 2026.12.07.1: Wedstrijdmodus-aankondiging direct sluiten via Direct naar wedstrijd; automatische aftelling en TV blijven ongewijzigd.'],['2026-11-25','Beste-nr.-3-play-offs afzonderlijk herindelen: kandidaten van zaterdag en zondag mogen van tegenstander wisselen, zonder de uitgestelde interne poule-play-off te verplaatsen.'],['2026-11-25','Alleen plaatshouders voor de play-off beste nr. 3 zijn in de halve finale wisselbaar (ook zaterdag/zondag); uitgestelde poule-play-offs om oorspronkelijke plaats 3 blijven geblokkeerd. Maximaal een open play-offplek per speeldag.'],['2026-11-25','Wisselen bij loting: ook posities binnen een poule verwisselen; in de halve finale mogen open play-offplaatshouders meewisselen zonder de bronkoppeling te verliezen. Alleen zolang nog geen uitslagen zijn ingevoerd.'],['2026-11-24','Toernooien veilig verwijderen: hoofdbeheerder kan ook online toernooien wissen na intypen van de exacte naam; Firestore en lokaal worden opgeschoond.'],['2026-11-24','POOL LIVE-kijklinks per editie: unieke directe URL, optionele eigen korte link bij Toernooi-instellingen en correcte links bij Alle toernooien en Online versie.'],['2026-11-24','Vrij instelbare flyerhoofdtekst per toernooi via Instellingen → Toernooi; bij spelers standaard single, bij koppels double.'],['2026-11-08','Karroesel-thema opnieuw toegevoegd aan de themakeuze, inclusief beheer en toeschouwersweergave.'],['2026-11-08','Uitgebreide doorzoekbare Hulp & FAQ voor beheerders toegevoegd.'],['2026-11-07','Beheermenu, toernooiwizard, themawissel en toernooioverzicht toegevoegd.'],['2026-11-07','Mobiele wedstrijdnamen en desktopindeling verbeterd.'],['2026-11-07','LIVE-indicator en mobiele standen verbeterd.'],['2026-11-03','Break & Run registratie en toernooiranglijst toegevoegd.']];
 function adminCatalog(){try{return JSON.parse(localStorage.getItem(ADMIN_CATALOG_KEY)||'{}')}catch(e){return {}}}
 function adminRemember(){if(!T||!T.id||UI.viewer)return;const all=adminCatalog();all[T.id]={id:T.id,naam:T.naam,datum:T.instellingen.startdatum,gewijzigd:T.gewijzigd,locatie:locatieVoorWeergave().naam};try{localStorage.setItem(ADMIN_CATALOG_KEY,JSON.stringify(all));localStorage.setItem('pooltoernooi.admin.data.'+T.id,JSON.stringify(T))}catch(e){}}
 function adminCloseMenu(){UI.adminMenu=false}
@@ -5635,9 +5707,39 @@ function adminWizard(){
  draw();
 }
 function adminTournamentStatus(item){
- const rounds=Object.values(item?.rondes||{});
- if(rounds.some(r=>r?.geloot))return 'actief';
- return 'concept';
+ if(item?.testSlot)return item.testSlot.status||'onbekend';
+ if(!item?.rondes)return 'onbekend';
+ const rounds=Object.values(item.rondes), laatste=item.plan?.rondes?.at(-1)?.key;
+ if(laatste && item.rondes[laatste]?.geloot){
+   try{if(P.rondeAfgerond(JSON.parse(JSON.stringify(item)),laatste))return 'afgerond';}catch(_){return 'onbekend';}
+ }
+ if(rounds.some(r=>r?.poules?.some(p=>p.schema?.some(g=>g.w)||p.pp?.stappen?.some(s=>s.games?.some(g=>g.w)))))return 'bezig';
+ return rounds.some(r=>r?.geloot)?'geloot':'concept';
+}
+const faseLabels={concept:'Concept',geloot:'Geloot',bezig:'Bezig',afgerond:'Afgerond',onbekend:'Status onbekend'};
+function lokaalNieuwer(lokaal,online){
+ return !!lokaal && (!online || (Date.parse(lokaal.gewijzigd)||0) > (Date.parse(online.gewijzigd)||0));
+}
+async function adminOverzicht(){
+ adminCloseMenu();adminRemember();
+ const o=window.POOL_ONLINE, local=adminCatalog();
+ let online=o?.state?.tournaments||[], actueel=false;
+ if(o?.state?.user && o.listTournaments){
+   try{online=await o.listTournaments(true);actueel=true;}
+   catch(_){toast('Online controle mislukt. De laatst bekende gegevens worden getoond.',true);}
+ }
+ const all={...local};
+ for(const x of online) all[x.id]={...local[x.id],...x,online:true};
+ for(const x of Object.values(all)){
+   const data=adminTournamentData(x.id), eigen=lokaalNieuwer(data,x.online?x:null);
+   x.fase=eigen?adminTournamentStatus(data):x.fase||'onbekend';
+   x.test=eigen?testSlot.isTest(data):!!x.test;
+   x.datum=(eigen?data.instellingen?.startdatum:x.startdatum)||x.datum||'';
+   x.locatie=(eigen?data.locaties?.find(l=>l.id===data.locatieId)?.naam:x.locatieNaam)||x.locatie||'Locatie onbekend';
+   x.naam=(eigen?data.naam:x.naam)||'Pooltoernooi';
+   x.bron=eigen?'Lokaal':actueel?'Online':'Laatst bekend';
+ }
+ return all;
 }
 function adminTournamentData(id){
  if(T&&T.id===id)return T;
@@ -5648,34 +5750,31 @@ function adminTournamentLinks(x){
  const id=String(x.id || '');
  const bron=(T && String(T.id)===id ? T : adminTournamentData(id)) || x;
  return {
-   viewer:publiekeToernooiUrl(id,bron),
+   viewer:x.test?standaardPubliekeToernooiUrl(id):publiekeToernooiUrl(id,bron),
    admin:'https://laurensijdo74-lab.github.io/Pooltoernooi/?beheer='+encodeURIComponent(id)
  };
 }
 async function mobileTournamentPicker(){
  if(UI.viewer)return;
- adminCloseMenu();adminRemember();
- const all={...adminCatalog()};(window.POOL_ONLINE?.state?.tournaments||[]).forEach(x=>{all[x.id]={...(all[x.id]||{}),...x}});
+ const all=await adminOverzicht();
  const groups=new Map();Object.values(all).sort((a,b)=>String(b.datum||b.startdatum||'').localeCompare(String(a.datum||a.startdatum||''))||String(a.naam||'').localeCompare(String(b.naam||''),'nl')).forEach(x=>{const loc=x.locatie||x.locatieNaam||adminTournamentData(x.id)?.locaties?.[0]?.naam||'Locatie onbekend';if(!groups.has(loc))groups.set(loc,[]);groups.get(loc).push(x)});
- const html='<div class="ma-picker-list">'+[...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'nl')).map(([loc,items])=>'<h4>'+esc(loc)+'</h4>'+items.map(x=>'<button type="button" class="ma-picker-item" data-picker-id="'+esc(x.id)+'"'+(x.id===T.id?' aria-current="true"':'')+'><span><b>'+esc(x.naam||'Pooltoernooi')+'</b><small>'+esc(x.datum||x.startdatum||'')+(x.id===T.id?' · Huidig toernooi':'')+'</small></span><strong aria-hidden="true">›</strong></button>').join('')).join('')+'</div>';
+ const html='<div class="ma-picker-list">'+[...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'nl')).map(([loc,items])=>'<h4>'+esc(loc)+'</h4>'+items.map(x=>'<button type="button" class="ma-picker-item" data-picker-id="'+esc(x.id)+'"'+(x.id===T.id?' aria-current="true"':'')+'><span><b>'+esc(x.naam||'Pooltoernooi')+'</b><small>'+esc((x.test?'🔒 Test · ':'')+faseLabels[x.fase]+' · '+(x.datum||''))+(x.id===T.id?' · Huidig toernooi':'')+'</small></span><strong aria-hidden="true">›</strong></button>').join('')).join('')+'</div>';
  let chosen=null;await dialoog({titel:'Kies toernooi',html,knoppen:[{label:'Sluiten',val:null,cls:'sec'},{label:'Openen',val:'open'}],lees:()=>chosen,klaar:ov=>{const go=ov.querySelector('[data-val="open"]');go.style.display='none';ov.querySelectorAll('[data-picker-id]').forEach(b=>b.onclick=()=>{chosen=b.dataset.pickerId;go.click();});}});
  if(!chosen)return;if(chosen===T.id){ACT['mobile-home']();return;}await adminLoad(chosen,false,true);
 }
-function adminAll(){
- adminCloseMenu();adminRemember();
- const local=adminCatalog(),online=(window.POOL_ONLINE?.state?.tournaments||[]),all={...local};
- online.forEach(x=>{all[x.id]={...(all[x.id]||{}),...x,online:true}});
+async function adminAll(){
+ const all=await adminOverzicht();
  const rows=Object.values(all).sort((a,b)=>String(a.datum||a.startdatum||'9999').localeCompare(String(b.datum||b.startdatum||'9999'))||String(a.naam||'').localeCompare(String(b.naam||''),'nl'));
  const groepen=new Map();
  rows.forEach(x=>{const naam=x.locatie||x.locatieNaam||adminTournamentData(x.id)?.locaties?.[0]?.naam||'Locatie onbekend';if(!groepen.has(naam))groepen.set(naam,[]);groepen.get(naam).push(x)});
  const html=[...groepen.entries()].sort((a,b)=>a[0].localeCompare(b[0],'nl')).map(([loc,items])=>'<section class="admin-tourney-group"><h4>📍 '+esc(loc)+' <span class="muted small">('+items.length+')</span></h4>'+items.map(x=>{
- const data=adminTournamentData(x.id),status=data?adminTournamentStatus(data):x.concept===true?'concept':x.concept===false?'actief':'onbekend';
+ const data=adminTournamentData(x.id),status=x.fase;
  const isHoofdbeheerder=window.POOL_ONLINE?.state?.profile?.globalRole==='superadmin';
  // De online delete controleert de rol en het live Firebase-document opnieuw.
  const magWeg=!!x.id&&x.id!==T.id&&(x.online?isHoofdbeheerder:!!data&&status==='concept');
  const links=adminTournamentLinks(x);
  const uitleg=x.id===T.id?'Open eerst een ander toernooi om synchronisatie na verwijderen te voorkomen.':x.online&&!isHoofdbeheerder?'Alleen de hoofdbeheerder mag online toernooien verwijderen.':!data?'Gegevens niet lokaal beschikbaar.':status!=='concept'&&!x.online?'Een lokaal geloot of gestart toernooi kan niet worden verwijderd.':'';
- return '<article><div class="row between"><b>'+esc(x.naam||'Pooltoernooi')+'</b><span class="chip '+(status==='concept'?'info':'')+'">'+(status==='concept'?'Concept':status==='actief'?'Geloot / actief':'Status onbekend')+'</span></div><div class="small muted">Start: '+esc(x.datum||x.startdatum||'onbekend')+'</div><div class="row"><button class="btn sec sm" data-act="admin-open" data-id="'+esc(x.id)+'"'+(x.id===T.id?' disabled':'')+'>Openen</button><button class="btn sec sm" data-act="admin-duplicate" data-id="'+esc(x.id)+'">Dupliceren</button><button class="btn danger sm" data-act="admin-delete" data-id="'+esc(x.id)+'"'+(magWeg?'':' disabled title="'+esc(uitleg)+'"')+'>Verwijderen</button></div><div class="row admin-app-links"><a class="btn sec sm" href="'+esc(links.viewer)+'" target="_blank" rel="noopener noreferrer">👁 Toeschouwersapp ↗</a><button class="btn sec sm" data-act="admin-open-direct" data-id="'+esc(x.id)+'">⚙ Beheerdersapp</button></div></article>';
+ return '<article><div class="row between"><b>'+esc(x.naam||'Pooltoernooi')+'</b><span class="chip '+(status==='concept'?'info':'')+'">'+esc((x.test?'🔒 Test · ':'')+(faseLabels[status]||'Status onbekend'))+'</span></div><div class="small muted">Start: '+esc(x.datum||'onbekend')+' · '+esc(x.bron)+'</div><div class="row"><button class="btn sec sm" data-act="admin-open" data-id="'+esc(x.id)+'"'+(x.id===T.id?' disabled':'')+'>Openen</button><button class="btn sec sm" data-act="admin-duplicate" data-id="'+esc(x.id)+'">Dupliceren</button><button class="btn danger sm" data-act="admin-delete" data-id="'+esc(x.id)+'"'+(magWeg?'':' disabled title="'+esc(uitleg)+'"')+'>Verwijderen</button></div><div class="row admin-app-links"><a class="btn sec sm" href="'+esc(links.viewer)+'" target="_blank" rel="noopener noreferrer">👁 Toeschouwersapp ↗</a><button class="btn sec sm" data-act="admin-open-direct" data-id="'+esc(x.id)+'">⚙ Beheerdersapp</button></div></article>';
  }).join('')+'</section>').join('');
  dialoog({titel:'Alle toernooien',breed:true,annuleer:false,html:'<div class="admin-tourneys">'+(html||'<p>Geen toernooien gevonden.</p>')+'</div><p class="small muted">Gesorteerd op startdatum (oud naar nieuw), gegroepeerd per locatie. Online toernooien verwijderen kan alleen als hoofdbeheerder, na controle en bevestiging van de exacte naam. Open eerst een ander toernooi als je het huidige wilt verwijderen.</p>',knoppen:[{label:'Sluiten',val:'sluit',cls:'sec'}]});
 }
@@ -5740,11 +5839,103 @@ async function adminDelete(id){
  toast(lokaalOpgeruimd?'Toernooi definitief verwijderd.':'Toernooi online verwijderd, maar lokale gegevens konden niet helemaal worden opgeschoond. Controleer de browseropslag.',!lokaalOpgeruimd);
  adminAll();
 }
-async function adminLoad(id,duplicate,direct=false){let item=null;try{item=JSON.parse(localStorage.getItem('pooltoernooi.admin.data.'+id)||'null')}catch(e){}if(!item&&window.POOL_ONLINE?.loadTournament){try{item=await window.POOL_ONLINE.loadTournament(id)}catch(e){}}if(!item){toast('Toernooi niet beschikbaar. Meld je aan voor online toernooien.',true);return}if(!duplicate&&!direct&&!(await bevestig('Open '+esc(item.naam)+'? De huidige stand wordt apart bewaard.',{titel:'Toernooi wisselen',ja:'Openen'})))return;adminRemember();stopOnlineSynchronisatie();if(duplicate){item=JSON.parse(JSON.stringify(item));item.id=P.uid('t');delete item.prijsuitreiking;item.naam+=' (kopie)';item.instellingen=item.instellingen||{};item.instellingen.kijklinkEigen='';item.online={toegang:'besloten',synchroniseren:true,gepubliceerd:false};item.gewijzigd=new Date().toISOString()}if(direct)mmLeaveNavigation();T=item;migreerNaLaden();UI.tab='overzicht';UI.dag=null;UI.lotingKey=null;commit();adminRemember();startOnlineSynchronisatie();toast(duplicate?'Kopie gemaakt':'Toernooi geopend');}
+const testWijzigingen = new Map();
+function testOpties(t) {
+ const test=testSlot.isTest(t), open=t.online?.toegang==='openbaar';
+ return '<div class="note '+(test?'warn':'')+' stack"><b>'+(test?'🔒 Testtoernooi':'Testtoernooi')+'</b>'+
+ '<span class="small">'+(test?(open?'Kijken met pincode via de eigen kijklink.':'Besloten. Zet de kijklink aan om te testen op telefoon of tv.')+' Geen lotingmelding of automatische selectie.':'Maak bij voorkeur via Alle toernooien een testkopie. De testhulp hieronder staat los van de kijkbeveiliging.')+'</span>'+
+ '<div class="row"><button class="btn sec" data-act="test-instellen">'+(test?'Pincode wijzigen':'Als test markeren')+'</button>'+
+ (test?'<button class="btn sec" data-act="test-link">'+(open?'Kijklink uitzetten':'Kijken met pincode aanzetten')+'</button><button class="btn sec" data-act="test-uit">Testmarkering verwijderen</button>':'')+'</div>'+
+ (test?'<span class="small">Bewaar je code. Bij opnieuw openen kan ook Beheer erom vragen. Een lokale back-up bevat de testgegevens zonder versleuteling.</span>':'')+'</div>';
+}
+async function nieuweTestPin(t) {
+ if(!globalThis.crypto?.subtle){toast('Open Beheer via HTTPS.',true);return null;}
+ return dialoog({titel:testSlot.isTest(t)?'Pincode wijzigen':'Testtoernooi beveiligen',ok:'Pincode instellen',nee:'Annuleren',
+ html:'<p><b>'+esc(t.naam)+'</b></p><p>Kies 8 tot 12 cijfers. Gebruik bij voorkeur een willekeurige code van 10 of meer cijfers.</p>'+
+ ['Nieuwe pincode','Herhaal pincode'].map((lbl,i)=>'<label class="f"><span>'+lbl+'</span><input type="password" inputmode="numeric" id="pin'+i+'" maxlength="12" autocomplete="new-password"></label>').join('')+
+ '<p class="small">De pincode wordt niet meegestuurd met de kijklink. Een al gedownloade kopie kun je niet terughalen.</p>',
+ lees:ov=>{const code=$('#pin0',ov).value;
+ if(!/^\d{8,12}$/.test(code)||/^(\d)\1+$/.test(code)||'01234567890123456789'.includes(code)||'98765432109876543210'.includes(code)){toast('Kies 8 tot 12 cijfers zonder eenvoudige cijferreeks.',true);return false;}
+ if(code!==$('#pin1',ov).value){toast('De pincodes verschillen.',true);return false;}return code;}});
+}
+async function wijzigTest(actie) {
+ const bron=T, oud=bron.instellingen.testSalt||'', wasOpen=bron.online?.toegang==='openbaar';
+ if(beheerSchrijft){toast('Wacht tot de huidige opslag klaar is.',true);return;}
+ let salt=oud;
+ if(actie==='pin'){
+   const pin=await nieuweTestPin(bron);if(!pin)return;
+   try{salt=await testSlot.stelIn(bron.id,pin);}catch(e){toast(e.message,true);return;}
+ }else if(actie==='uit'){
+   if(!await bevestig('De kijklink gaat uit. Als je dit toernooi daarna openbaar maakt, kunnen toeschouwers zonder code kijken en kan een lotingmelding verschijnen.',{titel:'Testmarkering verwijderen?',ja:'Besloten maken'}))return;
+   salt='';
+ }else if(!oud)return;
+ if(T!==bron || beheerSchrijft){toast('De gegevens zijn gewijzigd. Probeer opnieuw.',true);return;}
+ if(oud!==salt){
+   const vorige=testWijzigingen.get(T.id);
+   testWijzigingen.set(T.id,{van:vorige?.van??oud,naar:salt});
+   if(salt){T.instellingen.testtoernooi=true;T.instellingen.testSalt=salt;}
+   else{delete T.instellingen.testtoernooi;delete T.instellingen.testSalt;}
+ }
+ const open=actie==='link'?!wasOpen:!!salt&&wasOpen;
+ T.online.toegang=open?'openbaar':'besloten';T.online.gepubliceerd=open;
+ commit();
+ if(!onlineActief()){toast('Alleen lokaal gewijzigd. Meld je aan en synchroniseer om de online toegang te wijzigen.',true);return;}
+ clearTimeout(onlineSaveTimer);onlineSaveTimer=null;
+ const ok=await synchroniseerOnlineNu();
+ if(T===bron)toast(ok?(open?'Testtoernooi opgeslagen. Kijklink beveiligd met pincode.':'Opgeslagen als besloten toernooi.'):'Online opslaan mislukt. De vorige online toegang kan nog gelden.',!ok);
+}
+async function adminLoad(id,duplicate,direct=false){
+ const o=window.POOL_ONLINE, oud=T;
+ let item=adminTournamentData(id);
+ if(o?.state?.user && (o.state.tournaments?.some(x=>x.id===id)||!item||item.laatsteOnline)){
+   try{
+     const remote=await o.loadTournament(id,{server:true});
+     if(remote && !lokaalNieuwer(item,remote))item=remote;
+     if(!remote && o.state.tournaments?.some(x=>x.id===id))throw Error('Toernooi niet meer online beschikbaar.');
+   }catch(e){toast(e.message||'Online laden mislukt.',true);return;}
+ }
+ if(!item){toast('Toernooi niet beschikbaar. Meld je aan met een bevoegd beheeraccount.',true);return;}
+ if(!duplicate&&!direct&&!(await bevestig('“'+esc(item.naam)+'” wordt geopend. De huidige stand blijft apart bewaard.',{titel:'Toernooi wisselen',ja:'Openen'})))return;
+ if(duplicate){
+   const test=testSlot.isTest(item);
+   const keuze=await dialoog({titel:'Toernooi dupliceren',html:'<p><b>'+esc(item.naam)+'</b></p><p>De kopie krijgt een eigen kijklink en begint besloten. De loting en eventuele uitslagen gaan mee. Het origineel blijft intact.</p>',
+     knoppen:[{label:'Annuleren',val:null,cls:'sec'},...(!test?[{label:'Gewone kopie',val:'kopie',cls:'sec'}]:[]),{label:'Testkopie met pincode',val:'test'}]});
+   if(!keuze)return;
+   item=JSON.parse(JSON.stringify(item));item.id=P.uid('t');
+   item.naam+=keuze==='test'?' (test)':' (kopie)';
+   item.instellingen.kijklinkEigen='';delete item.instellingen.testSalt;delete item.instellingen.testtoernooi;
+   delete item.prijsuitreiking;delete item.tvRecap;delete item.laatsteOnline;delete item.laatsteBestand;
+   item.online={toegang:'besloten',synchroniseren:true,gepubliceerd:false};
+   item.aangemaakt=item.gewijzigd=new Date().toISOString();
+   if(keuze==='test'){
+     const pin=await nieuweTestPin(item);if(!pin)return;
+     try{item.instellingen.testSalt=await testSlot.stelIn(item.id,pin);}catch(e){toast(e.message,true);return;}
+     item.instellingen.testtoernooi=true;
+   }
+ }
+ if(T!==oud||beheerSchrijft||fileTimer||onlineSaveTimer){toast('De gegevens wijzigen nog. Probeer opnieuw.',true);return;}
+ adminRemember();stopOnlineSynchronisatie();stopAnimatie();mmLeaveNavigation();
+ if(duplicate && (UI.fh || UI.fhPending)){
+   UI.fh=null;UI.fhNaam='';UI.fhPending=null;await idb('del');
+   toast('De kopie is losgekoppeld van het oorspronkelijke back-upbestand.');
+ }
+ T=item;migreerNaLaden();UI.dag=null;UI.lotingKey=null;UI.sel=null;UI.modus=null;UI.manual=null;UI.locEdit=T.locatieId;
+ const beheerUrl=new URL(location.href);
+ if(beheerUrl.searchParams.has('beheer')){
+   beheerUrl.searchParams.set('beheer',T.id);
+   history.replaceState(history.state,'',beheerUrl.href);
+ }
+ UI.tab=duplicate&&testSlot.isTest(T)?'instellingen':'overzicht';UI.inst='toernooi';
+ if(duplicate)commit();else{bewaarNu();adminRemember();render();}
+ startOnlineSynchronisatie();toast(duplicate?'Besloten kopie gemaakt':'Toernooi geopend');
+}
 function adminTheme(){adminCloseMenu();const loc=locatieVoorWeergave();dialoog({titel:'Thema huidig toernooi',html:'<p>Wijzig het uiterlijk zonder loting of uitslagen te veranderen.</p><label class="f">Thema<select id="admin-theme">'+Object.keys(THEMAS).map(k=>'<option value="'+k+'"'+(loc.thema===k?' selected':'')+'>'+esc(THEMAS[k].naam)+'</option>').join('')+'</select></label>',knoppen:[{label:'Annuleren',val:null,cls:'sec'},{label:'Thema toepassen',val:'apply'}],lees:ov=>$('#admin-theme',ov).value}).then(v=>{if(!v)return;loc.thema=v;commit();toast('Thema aangepast');});}
 function adminChangelog(){adminCloseMenu();melding('Changelog · versie '+BEHEER_VERSIE,ADMIN_CHANGELOG.map(([d,t])=>'<p><b>'+esc(d)+'</b> · '+esc(t)+'</p>').join('')+'<p class="small muted">Alleen wijzigingen die betrouwbaar zijn vastgelegd worden getoond.</p>');}
 function mmLeaveNavigation(){UI.matchMode=false;mmSelected=null;mmPoResult=null;mmDraft=null;mmSettingsOpen=false;mmAwardScreen=null;mmLiveStandKey=null;mmTransition=null;clearInterval(mmTimer);clearInterval(mmConfirmTimer);}
 const ACT = {
+  'test-instellen'(){return wijzigTest('pin')},
+  'test-link'(){return wijzigTest('link')},
+  'test-uit'(){return wijzigTest('uit')},
   'mobile-tourney-picker'(){if(!mmBusy)mobileTournamentPicker()},
   'mobile-help'(){if(mmBusy)return;if(mmSelected){mmSelected=null;mmRender();}adminFaq()},
   'mobile-home'(){if(UI.viewer||mmBusy)return;mmLeaveNavigation();UI.adminMenu=false;UI.adminReturnTab=null;UI.tab='overzicht';UI.modus=null;UI.sel=null;UI.resetScroll=true;render()},
@@ -6097,7 +6288,10 @@ const CHG = {
   'inst-breakrun'(el) { T.instellingen.breakRun = el.checked; commit(); },
   'br-match'(el) { UI.brSelected=el.value; UI.brOpen=true; render(); },
   'inst-test'(el) { T.instellingen.testmodus = el.checked; commit(); },
-  'online-toegang'(el) { T.online = T.online || {}; T.online.toegang = el.value === 'openbaar' ? 'openbaar' : 'besloten'; T.online.gepubliceerd = T.online.toegang === 'openbaar'; commit(); },
+  'online-toegang'(el) {
+    if(testSlot.isTest(T)){if(el.value!==T.online.toegang)return wijzigTest('link');return;}
+    T.online = T.online || {}; T.online.toegang = el.value === 'openbaar' ? 'openbaar' : 'besloten'; T.online.gepubliceerd = T.online.toegang === 'openbaar'; commit();
+  },
   'online-synchroniseren'(el) { T.online = T.online || {}; T.online.synchroniseren = !!el.checked; if (T.online.synchroniseren) startOnlineSynchronisatie(); else stopOnlineSynchronisatie(); commit(); },
   async 'online-kies-toernooi'(el) {
     const id = String(el.value || '').trim();
@@ -6285,6 +6479,7 @@ async function start() {
   const queryPublicId = new URLSearchParams(location.search).get('tournament');
   const queryBeheerId = new URLSearchParams(location.search).get('beheer');
   const publicRoute = !!queryPublicId || /\/vue\/?$/i.test(location.pathname);
+  if(queryPublicId){location.replace(standaardPubliekeToernooiUrl(queryPublicId));return;}
   if (publicRoute) {
     document.getElementById('pool-manifest')?.setAttribute('href','./manifest.webmanifest');
     document.getElementById('pool-icon')?.setAttribute('href','./vue-icon-192.png');
@@ -6310,6 +6505,7 @@ async function start() {
       }
     } catch (e) { }
   }
+  if(publicRoute&&!publiekGeladen){$('#app').textContent='Geen openbare editie beschikbaar.';return;}
   if (!publiekGeladen) {
     opgeslagen = laadOpgeslagen();
     T = opgeslagen || P.nieuwToernooi({ naam: 'Pooltoernooi 2027' });
@@ -6346,7 +6542,7 @@ async function start() {
         const remote = await o.loadTournament(id);
         if (remote && T && T.id === id && !onlineSaveTimer &&
             (Date.parse(remote.gewijzigd || '') || 0) >= (Date.parse(T.gewijzigd || '') || 0) &&
-            JSON.stringify(remote.rondes) !== JSON.stringify(T.rondes)) {
+            (JSON.stringify(remote.rondes) !== JSON.stringify(T.rondes)||remote.instellingen?.testSalt!==T.instellingen?.testSalt)) {
           const tab = UI.tab, dag = UI.dag && { ...UI.dag }, dagLijst = UI.dagLijst;
           maakHerstelpunt('Voor eerste online verversing');
           onlineApplying = true;
@@ -6401,7 +6597,7 @@ import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut
 } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
 import {
-  getFirestore, doc, getDoc, setDoc, onSnapshot, serverTimestamp, collection, getDocs, query, where, runTransaction
+  getFirestore, doc, getDoc, getDocFromServer, getDocsFromServer, setDoc, onSnapshot, serverTimestamp, collection, getDocs, query, where, runTransaction
 } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
 
 const cfg = window.POOL_ONLINE_CONFIG || {};
@@ -6554,36 +6750,37 @@ async function saveTournament(T, extra) {
   await ready;
   try {
     assertOnline();
-    const id = String(T.id || '').trim();
-    if (!id) throw new Error('Toernooi heeft geen id');
-    const existingSnap = await getDoc(doc(db, 'tournaments', id));
-    const existing = existingSnap.exists() ? existingSnap.data() : null;
-    const locationId = String(T.locatieId || '');
+    const t=JSON.parse(JSON.stringify(T)),id=String(t.id||'').trim();
+    if(!id)throw Error('Toernooi heeft geen id');
+    const locationId=String(t.locatieId||'');
     assertTournamentAccess(locationId);
-    if (existing) {
-      if (existing.locatieId !== locationId) throw new Error('Locatie van bestaand toernooi mag niet wijzigen');
-      if (existing.state?.locatieId && existing.state.locatieId !== locationId) throw new Error('Locatiekoppeling komt niet overeen');
-    }
-    const payload = {
-      id,
-      naam: T.naam || 'Pooltoernooi',
-      locatieId: T.locatieId || null,
-      gewijzigd: T.gewijzigd || new Date().toISOString(),
-      status: extra && extra.status || 'actief',
-      toegang: extra && extra.toegang || 'besloten',
-      access: extra && extra.toegang || 'besloten',
-      eigenaarUid: existing ? existing.eigenaarUid : currentUser.uid,
-      state: firestoreMaakToernooiVeilig(T),
-      updatedAt: serverTimestamp()
-    };
-    await setDoc(doc(db, 'tournaments', id), payload, { merge: true });
-    state.remoteId = id;
-    state.lastRemoteWrite = Date.now();
-    state.status = 'online';
-    state.error = '';
-    notify();
-    return true;
-  } catch (e) { return fail('Online bewaren mislukt', e); }
+    const wijziging=testWijzigingen.get(id),salt=t.instellingen?.testSalt||'';
+    const test=testSlot.isTest(t);
+    const content=test?await testSlot.sluit(t):firestoreMaakToernooiVeilig(t);
+    const ref=doc(db,'tournaments',id);
+    await runTransaction(db,async tx=>{
+      const snap=await tx.get(ref),existing=snap.exists()?snap.data():null;
+      if(existing){
+        if(existing.locatieId!==locationId || (existing.state?.locatieId && existing.state.locatieId!==locationId))
+          throw Error('Locatiekoppeling komt niet overeen');
+        const vorig=existing.state?.testSlot?.salt||'';
+        if(vorig!==salt && !(wijziging && wijziging.van===vorig && wijziging.naar===salt))
+          throw Error('De testbeveiliging is gewijzigd. Open de online versie opnieuw.');
+        if((Date.parse(existing.gewijzigd)||0)>(Date.parse(t.gewijzigd)||0))
+          throw Error('De online versie is nieuwer. Laad die eerst.');
+      }
+      const toegang=extra?.toegang==='openbaar'?'openbaar':'besloten';
+      const payload={id,naam:t.naam||'Pooltoernooi',locatieId:locationId||null,
+        gewijzigd:t.gewijzigd||new Date().toISOString(),status:extra?.status||'actief',
+        toegang,access:toegang,eigenaarUid:existing?existing.eigenaarUid:currentUser.uid,
+        state:content,updatedAt:serverTimestamp()};
+      // Vervang de hele state, ook bij het omzetten van een bestaande openbare editie.
+      tx.set(ref,payload,{mergeFields:Object.keys(payload)});
+    });
+    if(testWijzigingen.get(id)===wijziging)testWijzigingen.delete(id);
+    state.remoteId=id;state.lastRemoteWrite=Date.now();state.status='online';state.error='';
+    notify();return true;
+  }catch(e){return fail('Online bewaren mislukt',e);}
 }
 
 // Alleen de hoofdbeheerder mag een cloudtoernooi verwijderen. Elk verzoek
@@ -6608,7 +6805,7 @@ async function prepareDeleteTournament(id){
   if(String(data.id||snap.id)!==id || (t.id&&String(t.id)!==id))throw new Error('Online toernooi-ID komt niet overeen');
   assertTournamentAccess(String(data.locatieId||t.locatieId||''));
   return {exists:true,id,naam:String(data.naam||t.naam||'Pooltoernooi'),
-    concept:!Object.values(t.rondes||{}).some(r=>r&&r.geloot),version:deleteVersion(data)};
+    concept:adminTournamentStatus(t)==='concept',version:deleteVersion(data)};
 }
 async function deleteTournament(id,expectedName,expectedVersion){
   await ready;
@@ -6670,18 +6867,21 @@ async function loadTournament(id, options) {
     const publicRead = options && options.public === true;
     if (!publicRead) assertOnline();
     if (!configured || !db) throw new Error('Online configuratie ontbreekt');
-    const snap = await getDoc(doc(db, 'tournaments', String(id)));
+    const ref=doc(db,'tournaments',String(id));
+    const snap = await (options?.server?getDocFromServer(ref):getDoc(ref));
     if (!snap.exists()) return null;
     if (publicRead && snap.data().toegang !== 'openbaar') return null;
     if (!publicRead) assertTournamentAccess(snap.data().locatieId);
     state.remoteId = String(id);
     state.lastRemoteRead = Date.now();
     notify();
-    return firestoreHerstelToernooi(snap.data().state) || null;
+    if(publicRead&&testSlot.isTest(snap.data().state))return null;
+    const data=await testSlot.lees(String(id),snap.data().state);
+    return firestoreHerstelToernooi(data) || null;
   } catch (e) { return fail('Online laden mislukt', e); }
 }
 
-async function listTournaments() {
+async function listTournaments(ververs=false) {
   await ready;
   try {
     assertOnline();
@@ -6692,7 +6892,7 @@ async function listTournaments() {
         ? query(collection(db, 'tournaments'), where('locatieId', '==', currentProfile.locatieId))
         : null;
     if (!q) throw new Error('Geen beheerdersrechten');
-    const snap = await getDocs(q);
+    const snap = await (ververs?getDocsFromServer(q):getDocs(q));
     const lijst = [];
     snap.forEach(item => {
       const d = item.data() || {};
@@ -6702,9 +6902,10 @@ async function listTournaments() {
       lijst.push({
         id: String(d.id || item.id),
         naam: String(d.naam || t.naam || 'Pooltoernooi'),
-        locatieNaam: String(loc.naam || ''),
+        locatieNaam:String(t.testSlot?.locatieNaam||loc.naam||''),startdatum:t.testSlot?.startdatum||t.instellingen?.startdatum||'',
+        fase:adminTournamentStatus(firestoreHerstelToernooi(d.state)),test:testSlot.isTest(t),
         gewijzigd: d.gewijzigd || t.gewijzigd || '',
-        concept: !Object.values(t.rondes || {}).some(r => r && r.geloot)
+        concept: !t.testSlot ? !Object.values(t.rondes||{}).some(r=>r?.geloot) : t.testSlot.status==='concept'
       });
     });
     lijst.sort((a, b) => String(b.gewijzigd).localeCompare(String(a.gewijzigd)) || a.naam.localeCompare(b.naam, 'nl'));
@@ -6718,12 +6919,19 @@ async function listTournaments() {
 function subscribeTournament(id, onRemote) {
   if (!db || !currentUser) return () => {};
   if (unsubscribe) unsubscribe();
-  unsubscribe = onSnapshot(doc(db, 'tournaments', String(id)), snap => {
+  let volgnummer=0;
+  unsubscribe = onSnapshot(doc(db, 'tournaments', String(id)), async snap => {
+    const nr=++volgnummer;
     if (!snap.exists()) return;
     state.remoteId = String(id);
     state.lastRemoteRead = Date.now();
     notify();
-    if (typeof onRemote === 'function' && snap.data().state) onRemote(firestoreHerstelToernooi(snap.data().state));
+    if (typeof onRemote === 'function' && snap.data().state) {
+      try{
+        const remote=await testSlot.lees(String(id),snap.data().state);
+        if(nr===volgnummer)onRemote(firestoreHerstelToernooi(remote));
+      }catch(e){if(nr===volgnummer)toast('Synchronisatie van testtoernooi gepauzeerd. Kies Online laden om het te ontgrendelen.',true);}
+    }
   }, e => {
     state.status = 'fout'; state.error = 'Online synchroniseren mislukt: ' + (e.message || e); notify();
   });
@@ -6739,7 +6947,7 @@ function subscribePublicTournament(id, onRemote) {
   publicUnsubscribe = onSnapshot(doc(db, 'tournaments', String(id)), snap => {
     if (!snap.exists()) return;
     const data = snap.data() || {};
-    if (data.toegang !== 'openbaar' || !data.state) return;
+    if (data.toegang !== 'openbaar' || !data.state || testSlot.isTest(data.state)) return;
     state.remoteId = String(id);
     state.lastRemoteRead = Date.now();
     if (typeof onRemote === 'function') onRemote(firestoreHerstelToernooi(data.state));
