@@ -6,7 +6,10 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
-<meta name="pool-release" content="2026.12.12-tv.1">
+<meta name="pool-release" content="2026.12.12-tv.2">
+<!-- Changelog en functieregister 2026.12.12-tv.2 · testSlot v1 voor directe kijklinks en TV.
+     Geen testtoernooien in automatische selectie, toernooimenu of lotingnieuws.
+     Bron 2026.12.12-tv.1 SHA256 7cae22b1b632719fe4e87f230828802c4be77bc0bc2ea96a20cd308a4a825ddd -->
 <!-- Changelog 2026.12.12-tv.1 | Bron 2026.12.06-tvheight.3, SHA256 1d82ce9189d3fa2eaf20ff21cf2cee1f527b5185a1beab364c16a089cccf8596
      TV: grotere, iets vettere wedstrijdnamen binnen dezelfde rijen. Karroesel: bordeauxrode pauzebalk met goudoranje rand.
      Functieregister: fitTvMatchRows (naam per beschikbare ruimte), tvheight-release (TV-opmaak). -->
@@ -3491,6 +3494,59 @@ const PATRONEN=[{"cat": "3 gedeeld eerste", "pat": "6–6–6–2–0", "n": 3, 
    ================================================================ */
 'use strict';
 const P = window.POOL;
+/* Testtoernooi v1. De sleutel bestaat alleen in dit venster en hoort bij één ID en salt. */
+const testSlot = (() => {
+  const keys = new Map(), pending = new Map(), enc = new TextEncoder();
+  const bytes = s => Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  function base64(buf) {
+    const b = new Uint8Array(buf); let s = '';
+    for (let i=0;i<b.length;i+=8192) s+=String.fromCharCode(...b.subarray(i,i+8192));
+    return btoa(s);
+  }
+  const random = n => crypto.getRandomValues(new Uint8Array(n));
+  const tag = (id,salt) => 'POOL-test-v1/'+id+'/'+salt;
+  const isTest = t => !!(t?.testSlot || t?.instellingen?.testtoernooi || t?.instellingen?.testSalt);
+  async function sleutel(pin,salt) {
+    if (!globalThis.crypto?.subtle) throw Error('Open de app via HTTPS om de pincode te gebruiken.');
+    const invoer=await crypto.subtle.importKey('raw',enc.encode(pin),'PBKDF2',false,['deriveKey']);
+    return crypto.subtle.deriveKey({name:'PBKDF2',salt:bytes(salt),iterations:600000,hash:'SHA-256'},invoer,
+      {name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  }
+  const params = (id,salt,iv) => ({name:'AES-GCM',iv,additionalData:enc.encode(tag(id,salt))});
+  async function lees(id,t,vragen=true) {
+    if(!isTest(t))return t;
+    const slot=t.testSlot;
+    if(!slot || slot.v!==1 || t.id!==id || !slot.salt || !slot.data || !slot.iv)
+      throw Error('Testtoernooi niet beschikbaar. Laat de beheerder de pincode opnieuw instellen.');
+    const k=tag(id,slot.salt);
+    if (!keys.has(k)) {
+      if(!vragen)throw Error('Voer de nieuwe pincode in.');
+      if(!pending.has(k))pending.set(k,(async()=>{
+        let fout=false;
+        while(true){
+          const pin=await dialoog({titel:'🔒 Testtoernooi',ok:'Ontgrendelen',nee:'Annuleren',
+            html:'<p>Voer de pincode van dit testtoernooi in.</p>'+
+              (fout?'<p role="alert" class="note bad">De pincode klopt niet. Probeer opnieuw.</p>':'')+
+              '<label class="f"><span>Pincode</span><input type="password" id="testPin" inputmode="numeric" autocomplete="off" maxlength="12" style="font-size:18px"></label>',
+            klaar:ov=>ov.querySelector('#testPin').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ov.querySelector(".df button:last-child").click();}},
+            lees:ov=>{const p=ov.querySelector('#testPin').value; if(!/^\d{8,12}$/.test(p)){toast('Vul 8 tot 12 cijfers in.',true);return false;}return p;}});
+          if(!pin)throw Error('Ontgrendelen geannuleerd.');
+          const key=await sleutel(pin,slot.salt);
+          try{await crypto.subtle.decrypt(params(id,slot.salt,bytes(slot.iv)),key,bytes(slot.data));}
+          catch(e){if(e.name!=='OperationError')throw e;fout=true;continue;}
+          keys.set(k,key);return;
+        }
+      })().finally(()=>pending.delete(k)));
+      await pending.get(k);
+    }
+    const raw=await crypto.subtle.decrypt(params(id,slot.salt,bytes(slot.iv)),keys.get(k),bytes(slot.data));
+    const data=JSON.parse(new TextDecoder().decode(raw));
+    if(data.id!==id || data.instellingen?.testSalt!==slot.salt || !data.instellingen.testtoernooi)throw Error('Ongeldige testgegevens.');
+    return data;
+  }
+  function vergeet(){keys.clear();}
+  return {isTest,lees,vergeet};
+})();
 let T = null;
 const UI = {
   tab: 'overzicht', dag: null, dagLijst: true, lotingKey: null, anim: null, modus: null, sel: null, manual: null,
@@ -3985,6 +4041,7 @@ const poolLiveLotingGezienGeheugen = new Map();
 let poolLiveNieuwsControleBezig = false;
 let poolLiveNieuwsLaatst = 0;
 function poolLiveLotingKenmerk(toernooi){
+  if(testSlot.isTest(toernooi))return '';
   const eerste=toernooi&&toernooi.plan&&toernooi.plan.rondes&&toernooi.plan.rondes[0];
   const ronde=eerste&&toernooi.rondes&&toernooi.rondes[eerste.key];
   if(!ronde||!ronde.geloot||!Array.isArray(ronde.poules)||!ronde.poules.length)return '';
@@ -4004,7 +4061,7 @@ function poolLiveNieuwsIsGezien(n){
 function poolLiveNieuwsVerwerkLijst(items,redraw){
   if(!UI.combined)return;
   const vandaag=poolLiveVandaag();
-  const kandidaat=(items||[]).filter(x=>poolLiveNieuwsIsKarroesel(x)&&x.id&&x.lotingKenmerk&&
+  const kandidaat=(items||[]).filter(x=>!testSlot.isTest(x)&&!x.test&&poolLiveNieuwsIsKarroesel(x)&&x.id&&x.lotingKenmerk&&
     !x.afgerond&&(!x.einddatum||x.einddatum>=vandaag)&&!poolLiveNieuwsIsGezien(x));
   kandidaat.sort((a,b)=>String(a.startdatum||'').localeCompare(String(b.startdatum||'')));
   const vorig=poolLiveLotingNieuws&&poolLiveLotingNieuws.id+'|'+poolLiveLotingNieuws.lotingKenmerk;
@@ -4013,6 +4070,7 @@ function poolLiveNieuwsVerwerkLijst(items,redraw){
   if(vorig!==nieuw&&redraw!==false&&T)render();
 }
 function poolLiveNieuwsBijToernooi(toernooi){
+  if(testSlot.isTest(toernooi)){poolLiveLotingNieuws=null;return;}
   if(!UI.combined||!toernooi||!poolLiveNieuwsIsKarroesel({naam:toernooi.naam,
     locatieNaam:(toernooi.locaties||[]).find(x=>x.id===toernooi.locatieId)?.naam||''}))return;
   const item=poolLiveToernooien.find(x=>x.id===toernooi.id);
@@ -4031,7 +4089,7 @@ function poolLiveNieuwsMarkGezien(n){
 }
 function poolLiveNieuwsPopupHtml(){
   const n=poolLiveLotingNieuws;
-  if(!UI.combined||!n||poolLiveLotingUitgesteld.has(n.id+'|'+n.lotingKenmerk))return '';
+  if(testSlot.isTest(T)||!UI.combined||!n||poolLiveLotingUitgesteld.has(n.id+'|'+n.lotingKenmerk))return '';
   return '<div class="pool-live-news-cover noprint" id="poolLiveLotingPopup">'+
     '<section class="pool-live-news-dialog" role="dialog" aria-modal="true" aria-labelledby="poolLiveNewsTitle" aria-describedby="poolLiveNewsText">'+
     '<div class="pool-live-news-eyebrow">Nieuw bij POOL LIVE</div>'+
@@ -4055,6 +4113,7 @@ async function poolLiveNieuwsBekijken(){
   render();
 }
 async function poolLiveNieuwsControle(){
+  if(testSlot.isTest(T))return;
   if(!UI.combined||!window.POOL_ONLINE||poolLiveNieuwsControleBezig||document.hidden||navigator.onLine===false)return;
   poolLiveNieuwsControleBezig=true;
   try{
@@ -4079,6 +4138,7 @@ function poolLiveUur(){
 }
 function poolLivePlusDagen(iso,n){if(!/^\d{4}-\d{2}-\d{2}$/.test(iso||''))return '';const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
 function poolLiveKiesAutomatisch(items, vandaag){
+  items=items.filter(x=>!x.test&&!testSlot.isTest(x));
   if(!items.length)return null;
   const metStart=items.filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.startdatum||''));
   const lopend=metStart.filter(x=>x.startdatum<=vandaag&&!x.afgerond && (!x.einddatum || vandaag<=poolLivePlusDagen(x.einddatum,7)));
@@ -4124,7 +4184,7 @@ function poolLiveSwitcherHtml(){
     '<div class="pool-live-menu-title">Kies een openbaar toernooi</div>'+
     item('__auto__','Automatisch',auto?'Actueel: '+auto.naam:'Kies het actuele toernooi')+
     poolLiveToernooien.map(t=>item(t.id,t.naam,(t.locatieNaam&&t.locatieNaam!==t.naam)?t.locatieNaam:'')).join('')+
-    '<div class="pool-live-menu-title">Versie 2026.12.12-tv.1 · Grotere TV-namen en Karroesel-pauzebalk</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
+    '<div class="pool-live-menu-title">Versie 2026.12.12-tv.2 · Testtoernooien met pincode</div><div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
 }
 function poolLiveFout(bericht){
   document.title='POOL LIVE – openbare toernooien';
@@ -4139,10 +4199,11 @@ async function poolLiveOpen(id, wijzigUrl){
   poolLiveBezig=true;const nummer=++poolLiveWisselTeller;
   const oldT=T;
   try{
-    const remote=await o.loadTournament(id,{public:true});
+    const remote=await o.loadTournament(id,{public:true,direct:!wijzigUrl});
     if(nummer!==poolLiveWisselTeller)return false;
     if(!remote||!remote.plan||!Array.isArray(remote.locaties))throw new Error('Dit toernooi is niet openbaar beschikbaar.');
     if(publiekeFirestoreUnsub){publiekeFirestoreUnsub();publiekeFirestoreUnsub=null;}
+    if(testSlot.isTest(oldT)&&oldT.id!==id)testSlot.vergeet();
     T=herstelOpenPlayoffsPubliek(remote);
     UI.viewer=true;UI.combined=true;poolLiveMenuOpen=false;UI.tab='dag';UI.dag=null;UI.stand=null;UI.scorebord=false;UI.lotingPreview=false;
     UI.dagLijst=!mobielWeergave();
@@ -4186,6 +4247,7 @@ async function poolLiveStart(){
       catch (e) { console.warn('POOL LIVE: toernooilijst niet beschikbaar; directe link blijft werken',e); }
       const ok = await poolLiveOpen(direct,false);
       if (!ok) { poolLiveFout('Dit toernooi is niet openbaar beschikbaar of de verbinding werkt niet.');return; }
+      if(testSlot.isTest(T)){poolLiveLotingNieuws=null;koppelEvents();return;}
       if (!poolLiveToernooien.some(t => t.id === direct)) {
         const ds=(T.plan&&T.plan.dagen||[]).map(d=>d.datum).filter(Boolean).sort();
         poolLiveToernooien.push({id:direct,naam:T.naam||'Pooltoernooi',
@@ -4375,7 +4437,7 @@ function heroHtml() {
   const o = window.POOL_ONLINE, os = o && o.state || {};
   const onlineChip = UI.viewer || !o ? '' : '<button class="chip ' + (os.user ? 'ok' : (os.status === 'fout' ? 'bad' : 'warn')) + '" data-act="ga-gegevens" title="Naar Instellingen → Online versie">' + (os.user ? '✓ Online aangemeld' : (os.status === 'initialiseren' ? 'Online laden…' : 'Niet aangemeld')) + '</button>';
   const status = UI.viewer ? '' : '<div class="row" style="gap:8px;flex-wrap:wrap;justify-content:flex-end">' + onlineChip + '<button id="statchip" class="chip ' + st.cls + '" data-act="ga-gegevens" title="Naar opslag en back-up">' + (UI.opslag.ok ? '✓ ' : '! ') + esc(st.tekst) + '</button></div>';
-  return '<div class="hero' + (UI.viewer ? ' hero-public' : '') + '"><div class="hero-in">' + logo + viewerBreakHtml() + '<div><div class="hero-title-row"><h1>' + esc(loc.naam) + '</h1><div class="hero-tournament">' + esc(T.naam) + '</div></div>' + (loc.adres ? '<div class="sub">' + esc(loc.adres) + '</div>' : '') + '</div>' +
+  return '<div class="hero' + (UI.viewer ? ' hero-public' : '') + '"><div class="hero-in">' + logo + viewerBreakHtml() + '<div><div class="hero-title-row"><h1>' + esc(loc.naam) + '</h1><div class="hero-tournament">' + (testSlot.isTest(T)?'🔒 TEST · ':'') + esc(T.naam) + '</div></div>' + (loc.adres ? '<div class="sub">' + esc(loc.adres) + '</div>' : '') + '</div>' +
     (status ? '<div class="meta noprint">' + status + '</div>' : '') + countdownHtml() + '</div></div><div class="rail"></div>';
 }
 function tabsVoorWeergave() {
@@ -5646,6 +5708,13 @@ function herstelOpenPlayoffsPubliek(bron) {
   }
   return kopie;
 }
+function sluitTestbeeld(id){
+  if(!T||String(T.id)!==String(id))return;
+  testSlot.vergeet();
+  document.body.replaceChildren();
+  location.reload();
+}
+window.addEventListener('pageshow',e=>{if(e.persisted && testSlot.isTest(T))sluitTestbeeld(T.id);});
 function pasPubliekeStandToe(remote, melding) {
   if (!remote || !remote.id || !T || remote.id !== T.id) return false;
   const huidigeTab = UI.tab;
@@ -5664,7 +5733,9 @@ async function vernieuwPubliek(melding) {
   if (!UI.viewer || !window.POOL_ONLINE || !T || !T.id || publiekeVerversingBezig) return;
   publiekeVerversingBezig = true;
   try {
-    const remote = await window.POOL_ONLINE.loadTournament(T.id, { public: true });
+    const id=T.id;
+    const remote = await window.POOL_ONLINE.loadTournament(id, { public: true, refresh:true });
+    if(!remote && testSlot.isTest(T)){sluitTestbeeld(id);return;}
     if (!remote) { if (melding) toast('De openbare versie kon niet worden vernieuwd.', true); return; }
     pasPubliekeStandToe(remote, melding);
   } catch (e) { if (melding) toast('Vernieuwen mislukt.', true); }
@@ -6676,7 +6747,7 @@ function vuePublicUnavailable() {
     '</main>';
 }
 async function start() {
-  if(/\/kijken(?:\/|\/index\.html)?$/i.test(location.pathname)){await poolLiveStart();return;}
+  if(!/\/vue(?:\/|\/index\.html)?$/i.test(location.pathname)){await poolLiveStart();return;}
   const params = new URLSearchParams(location.search);
   const queryPublicId = params.get('tournament');
   // Beide URL's, /vue/ en /vue/index.html, moeten exact dezelfde publieke app laden.
@@ -7034,6 +7105,7 @@ function assertOnline() {
 }
 
 async function saveTournament(T, extra) {
+  if(UI.viewer||testSlot.isTest(T))throw Error('Gebruik Beheer om dit toernooi op te slaan.');
   await ready;
   try {
     assertOnline();
@@ -7100,7 +7172,10 @@ async function loadTournament(id, options) {
     state.remoteId = String(id);
     state.lastRemoteRead = Date.now();
     notify();
-    return firestoreHerstelToernooi(snap.data().state || null);
+    const raw=snap.data().state;
+    if(testSlot.isTest(raw)&&!options?.direct&&!options?.refresh)return null;
+    try{return firestoreHerstelToernooi(await testSlot.lees(String(id),raw,!!options?.direct));}
+    catch(e){if(options?.refresh){sluitTestbeeld(id);return null;}throw e;}
   } catch (e) { return fail('Online laden mislukt', e); }
 }
 
@@ -7113,7 +7188,7 @@ async function listPublicTournaments() {
   const out=[];
   snap.forEach(item=>{
     const d=item.data()||{},t=firestoreHerstelToernooi(d.state||{});
-    if(d.toegang!=='openbaar'||!t.plan||!Array.isArray(t.plan.dagen))return;
+    if(testSlot.isTest(t)||d.toegang!=='openbaar'||!t.plan||!Array.isArray(t.plan.dagen))return;
     const ds=t.plan.dagen.map(x=>String(x.datum||'')).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)).sort();
     const rounds=(t.plan.rondes||[]),last=rounds[rounds.length-1];
     const first=rounds[0],firstDraw=first&&(t.rondes||{})[first.key];
@@ -7189,14 +7264,20 @@ function subscribeTournament(id, onRemote) {
 function subscribePublicTournament(id, onRemote) {
   if (!db) return () => {};
   if (publicUnsubscribe) publicUnsubscribe();
-  publicUnsubscribe = onSnapshot(doc(db, 'tournaments', String(id)), snap => {
-    if (!snap.exists()) return;
+  let nummer=0;
+  publicUnsubscribe = onSnapshot(doc(db, 'tournaments', String(id)), async snap => {
+    const nr=++nummer;
+    if (!snap.exists()) {if(testSlot.isTest(T))sluitTestbeeld(id);return;}
     const data = snap.data() || {};
-    if (data.toegang !== 'openbaar' || !data.state) return;
+    if (data.toegang !== 'openbaar' || !data.state) {sluitTestbeeld(id);return;}
     state.remoteId = String(id);
     state.lastRemoteRead = Date.now();
-    if (typeof onRemote === 'function') onRemote(firestoreHerstelToernooi(data.state));
-  }, () => {
+    try{
+      const remote=await testSlot.lees(String(id),data.state,false);
+      if(nr===nummer && typeof onRemote === 'function')onRemote(firestoreHerstelToernooi(remote));
+    }catch(_){if(nr===nummer)sluitTestbeeld(id);}
+  }, e => {
+    if(e?.code==='permission-denied'&&testSlot.isTest(T))sluitTestbeeld(id);
     // Stil falen: de periodieke publieke refresh blijft beschikbaar.
   });
   return () => {
