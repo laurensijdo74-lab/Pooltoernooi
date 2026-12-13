@@ -6,7 +6,10 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
-<meta name="pool-release" content="2026.12.13-mobile.6">
+<meta name="pool-release" content="2026.12.13-mobile.7">
+<!-- Changelog en functieregister 2026.12.13-mobile.7 en 2026.12.13-tv.2 · publiekeActueleSpeeldag, volgendeSpeeldag.
+     Bij openen krijgt de oudste openstaande gelote speeldag tot en met vandaag voorrang op de kalender.
+     Bron 2026.12.13-mobile.6 SHA256 eade54959f2aa3ba7d2e6093c947d3c91cd0f5bf21002e84c084d5c3ddb30cea -->
 <!-- Changelog en functieregister 2026.12.13-mobile.6 · eersteOpenGame, mobielKaart, mobielOverzicht, mobielSchema, scorebordHtml.
      BMW-voorrang tonen op mobiel en TV met vaste plekken in het schema. Terugkijken volgt de werkelijke speeltijden.
      Bron 2026.12.13-mobile.5 SHA256 b0ce31c5e3c9bd65b76e6e9af159762d52c6a787e41248c50fc696a540a257b0 -->
@@ -4564,7 +4567,7 @@ function poolLiveSwitcherHtml(){
     poolLiveToernooien.filter(t=>!t.test).map(t=>item(t.id,t.naam,t.locatieNaam!==t.naam?t.locatieNaam:'')).join('')+
     (tests.length?'<div class="pool-live-menu-title">Testtoernooien · pincode vereist</div>'+
       tests.map(t=>item(t.id,poolLiveTestLabel(t),t.locatieNaam,true)).join(''):'')+
-    (mobielWeergave()?'<div class="pool-live-menu-title">2026.12.13-mobile.6 · Wedstrijdvolgorde</div><details><summary>Waarom is een latere wedstrijd al aan de beurt?</summary>De beheerder kan één partij voor laten gaan. Beide partijen houden hun plek in het programma. Daarna is de overgeslagen partij aan de beurt. Terugkijken volgt de gespeelde volgorde.</details><details><summary>Hoe lees ik de statistieken?</summary>Tik op het infosymbool naast de titel. Na de naam staan de gewonnen en verloren wedstrijden. Reserves staan niet in de ranglijst.</details><details><summary>Wanneer opent het volgende toernooi?</summary>Op Automatisch opent vanaf de vijfde kalenderdag na afloop de volgende openbare loting, indien beschikbaar. Een lopend toernooi heeft voorrang. Een directe toernooilink blijft geldig.</details><details><summary>Wanneer verschijnt de eerste wedstrijd?</summary>De grote wedstrijdkaart verschijnt op de speeldatum, volgens de Nederlandse kalender. De geplande partijen zijn eerder in het programma te zien. Play-offs gebruiken dezelfde scoreweergave.</details><details><summary>Hoe staan de uitslagen gesorteerd?</summary>Van de eerst naar de laatst ingevoerde uitslag. Tijdens de poule heeft de laatste zichtbare uitslag een accent. Na de laatste poulewedstrijd verdwijnt dit. Wedstrijden zonder tijdstip behouden hun schemapositie bij de uitslagen. Het programma blijft in schemavolgorde.</details><details><summary>Hoe volg ik een koppel of speler?</summary>Tik op een naam in de stand voor de wedstrijden. Met de ster kies je een favoriet voor dit toernooi op dit apparaat. Tik op de datum voor alle speeldagen. Tijdens het spelen blijft de stand boven de wedstrijden staan.</details>'+(T.instellingen.breakRun?'<details><summary>Waar vind ik Break &amp; Run?</summary>Op de speeldag zie je de registraties van de actieve wedstrijd. Kijk bij Statistieken voor het hele toernooi.</details>':''):'<div class="pool-live-menu-title">Versie 2026.12.13-tv.1 · Actieve partij uit BMW op de oorspronkelijke plek</div>')+'<div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
+    (mobielWeergave()?'<div class="pool-live-menu-title">2026.12.13-mobile.7 · Speeldag bij openen</div><details><summary>Waarom opent een eerdere speeldag?</summary>De oudste gelote speeldag die nog openstaat gaat voor. Een play-off die naar een volgende ronde is verplaatst houdt de oorspronkelijke dag niet open. Via de datum kun je zelf een andere dag kiezen.</details><details><summary>Waarom is een latere wedstrijd al aan de beurt?</summary>De beheerder kan één partij voor laten gaan. Beide partijen houden hun plek in het programma. Daarna is de overgeslagen partij aan de beurt. Terugkijken volgt de gespeelde volgorde.</details><details><summary>Hoe lees ik de statistieken?</summary>Tik op het infosymbool naast de titel. Na de naam staan de gewonnen en verloren wedstrijden. Reserves staan niet in de ranglijst.</details><details><summary>Wanneer opent het volgende toernooi?</summary>Op Automatisch opent vanaf de vijfde kalenderdag na afloop de volgende openbare loting, indien beschikbaar. Een lopend toernooi heeft voorrang. Een directe toernooilink blijft geldig.</details><details><summary>Wanneer verschijnt de eerste wedstrijd?</summary>De grote wedstrijdkaart verschijnt op de speeldatum, volgens de Nederlandse kalender. De geplande partijen zijn eerder in het programma te zien. Play-offs gebruiken dezelfde scoreweergave.</details><details><summary>Hoe staan de uitslagen gesorteerd?</summary>Van de eerst naar de laatst ingevoerde uitslag. Tijdens de poule heeft de laatste zichtbare uitslag een accent. Na de laatste poulewedstrijd verdwijnt dit. Wedstrijden zonder tijdstip behouden hun schemapositie bij de uitslagen. Het programma blijft in schemavolgorde.</details><details><summary>Hoe volg ik een koppel of speler?</summary>Tik op een naam in de stand voor de wedstrijden. Met de ster kies je een favoriet voor dit toernooi op dit apparaat. Tik op de datum voor alle speeldagen. Tijdens het spelen blijft de stand boven de wedstrijden staan.</details>'+(T.instellingen.breakRun?'<details><summary>Waar vind ik Break &amp; Run?</summary>Op de speeldag zie je de registraties van de actieve wedstrijd. Kijk bij Statistieken voor het hele toernooi.</details>':''):'<div class="pool-live-menu-title">Versie 2026.12.13-tv.2 · Eerst de oudste openstaande speeldag</div>')+'<div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
 }
 function poolLiveFout(bericht){
   document.title='POOL LIVE – openbare toernooien';
@@ -4686,8 +4689,8 @@ function dagStatus(key, nr) {
   return { code: 'bezig', cls: 'info', tekst: 'Bezig · ' + gespeeld + '/' + p.schema.length, kort: gespeeld + '/' + p.schema.length };
 }
 function alleDagen() { return T.plan.dagen.slice().sort((a, b) => a.datum.localeCompare(b.datum) || a.poule - b.poule); }
-function volgendeSpeeldag() {
-  for (const d of alleDagen()) {
+function volgendeSpeeldag(dagen = alleDagen()) {
+  for (const d of dagen) {
     if (!P.rondeGeloot(T, d.ronde)) continue;
     const s = dagStatus(d.ronde, d.poule), vk = P.volgendeKey(T, d.ronde);
     if (s.code === 'klaar') continue;
@@ -4726,16 +4729,15 @@ function actueleSpeeldag() {
   }
   return alleDagen()[0] || null;
 }
-/*
- * Openbare startkeuze: kijk naar de kalender, niet alleen naar het aantal
- * ingevoerde uitslagen. Op de wedstrijddatum blijft die dag tot 23:59 de
- * eerste dag; vanaf morgen schuift de keuze door naar de eerstvolgende
- * toekomstige gelote speeldag.
- */
+// Mobiel en tv gebruiken dezelfde keuze. Bij een achterstand gelden de bestaande
+// regels voor verplaatste play-offs. Zonder achterstand blijft vandaag zichtbaar
+// tot middernacht, ook als de uitslagen al compleet zijn.
 function publiekeActueleSpeeldag() {
   const dagen = alleDagen().filter(d => P.rondeGeloot(T, d.ronde));
   if (!dagen.length) return null;
-  const vandaag = P.vandaagIso();
+  const vandaag = poolLiveVandaag();
+  const open = volgendeSpeeldag(dagen);
+  if (open && open.datum <= vandaag) return open;
   return dagen.find(d => d.datum >= vandaag) || dagen[dagen.length - 1];
 }
 /* Een speeldag mag pas worden bijgewerkt als alle eerdere speeldagen zijn afgerond. Een play-off die op de dag van de
