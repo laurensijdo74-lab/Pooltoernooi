@@ -6,8 +6,10 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>Pooltoernooi Beheer</title>
-<meta name="pool-build" content="2026.12.13.1">
-<meta name="pool-source-build" content="2026.12.12.9"><meta name="pool-source-sha256" content="a4010fd05043f364b5a81defdb40304271e116699cbbd22f74465e3a33ca5a81">
+<meta name="pool-build" content="2026.12.13.2">
+<meta name="pool-source-build" content="2026.12.13.1"><meta name="pool-source-sha256" content="0138472165bf18bede6b02db258a95d28969a611061ce86a4c2b5274b47e10d4">
+<!-- Functieregister 2026.12.13.2 · mmWisselpaar, ADMIN_FAQ, ADMIN_CHANGELOG.
+     BMW controleert voorrang bij tonen en aantikken binnen het actieve wedstrijdblok. -->
 <!-- Functieregister 2026.12.13.1 · eersteOpenGame, mmRows, mmWisselpaar, mmWisselVolgorde, mmNextInfo, mmRender, ADMIN_FAQ, ADMIN_CHANGELOG.
      BMW kan de volgende reguliere partij eerst laten spelen. Karroesel gebruikt het rode flyerlogo. -->
 <!-- Functieregister 2026.12.12.9 · mmRender, manualPauseState, ADMIN_FAQ, ADMIN_CHANGELOG.
@@ -5227,7 +5229,14 @@ function mmWisselpaar(p,rows){
  const pause=manualPauseState(p);
  if(pause.phase==='waiting'||pause.phase==='pause')return null;
  const i=p.schema.findIndex(g=>!g.w), j=p.schema.findIndex((g,k)=>k>i&&!g.w);
- if(i<0||j<0||(i<pause.split&&j>=pause.split))return null;
+ if(i<0||j<0)return null;
+ // Beide wedstrijden moeten binnen het nu vrijgegeven blok vallen.
+ // Ook bij een herstelde uitslag of een gewijzigde pauzegrens opnieuw toetsen.
+ if(pause.split){
+   const begin=pause.phase==='first'?0:pause.split;
+   const einde=pause.phase==='first'?pause.split:p.schema.length;
+   if(i<begin||j>=einde)return null;
+ }
  const a=p.schema[i],b=p.schema[j],terug=P.eersteOpenGame(p,T)===b;
  const klopt=(row,g)=>{
    if(!row||P.isPh(g.a)||P.isPh(g.b))return false;
@@ -5858,7 +5867,8 @@ const ADMIN_FAQ = [{"title":"Testtoernooien en status","items":[["Hoe maak ik ee
 ADMIN_FAQ.splice(6,0,{title:'Wedstrijdmodus · volgorde wisselen',items:[
  ['Hoe sla ik één wedstrijd over in BMW?','Tik bij Volgende wedstrijd op Nu spelen. Bevestig de winnaar zoals gewoonlijk. Daarna opent de overgeslagen partij automatisch. Speel je 8 vóór 7, dan volgt na 7 gewoon 9. Elke wedstrijd behoudt in het overzicht haar oorspronkelijke plek, nummer en breaker.'],
  ['Hoe draai ik de wissel terug?','Tik vóór de eerste uitslag op Terugzetten. Heb je al een winnaar gekozen, ga dan eerst terug naar de wedstrijd. De wissel zelf levert geen punten op.'],
- ['Wanneer staat Nu spelen in beeld?','Als er nog twee reguliere wedstrijden in hetzelfde blok openstaan. Bij de laatste partij voor de pauze, bij de laatste reguliere partij en tijdens play-offs blijft de volgorde vast.']
+ ['Waar staat een overgeslagen wedstrijd?','Op mobiel blijft de open partij onder Programma. Alleen de gespeelde partij krijgt een uitslag. Herstel je die uitslag, dan staan beide partijen weer onder Programma. De wedstrijdnummers blijven gelijk.'],
+ ['Wanneer staat Nu spelen in beeld?','Bij twee open reguliere wedstrijden in het actieve blok. Je kunt geen wedstrijd van na de pauze naar voren halen. Na afloop of eerder beëindigen van de pauze kun je binnen het tweede blok weer voorrang geven. Tijdens een play-off blijft de volgorde vast.']
 ]});
 function adminFaq(){
  adminCloseMenu();
@@ -5879,7 +5889,8 @@ function adminFaq(){
  }input.addEventListener('input',draw);overlay.querySelector('#faq-close').onclick=()=>overlay.remove();overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove()});const onKey=e=>{if(e.key==='Escape'){overlay.remove();document.removeEventListener('keydown',onKey)}};document.addEventListener('keydown',onKey);overlay.querySelector('#faq-close').addEventListener('click',()=>document.removeEventListener('keydown',onKey));draw();input.focus();
 }
 const ADMIN_CATALOG_KEY='pooltoernooi.admin.catalog.v1';
-const ADMIN_CHANGELOG=[['2026-12-13','Versie 2026.12.13.1 · In BMW kun je via Nu spelen de volgende wedstrijd voor laten gaan. Daarna komt de overgeslagen partij aan de beurt. Het overzicht blijft op de oorspronkelijke volgorde. Met Terugzetten annuleer je de keuze vóór de uitslag. BMW toont bij Karroesel het rode cafélogo.'],
+const ADMIN_CHANGELOG=[['2026-12-13','Versie 2026.12.13.2 · Nu spelen werkt binnen het actieve blok. Na de pauze is voorrang weer mogelijk. Kijken houdt open wedstrijden onder Programma, ook na herstel van een uitslag.'],
+['2026-12-13','Versie 2026.12.13.1 · In BMW kun je via Nu spelen de volgende wedstrijd voor laten gaan. Daarna komt de overgeslagen partij aan de beurt. Het overzicht blijft op de oorspronkelijke volgorde. Met Terugzetten annuleer je de keuze vóór de uitslag. BMW toont bij Karroesel het rode cafélogo.'],
 ['2026-12-12','Versie 2026.12.12.9 · De pauze in de wedstrijdmodus duurt standaard 15 minuten. Met Beëindig pauze hervat je eerder. Kijken tv.9 laat de hapjes en drankjes bij Karroesel per pauzebeeld afnemen en vult ze daarna weer aan.'],
 ['2026-12-12','Versie 2026.12.12.8 · Kijken tv.8 toont bij Karroesel de bar met gehaktballetjes tijdens de pauze. Vue houdt het beeld met shotglaasjes. De pauzebediening en de wisseling om de 30 seconden blijven gelijk.'],
 ['2026-12-12','Versie 2026.12.12.7 · Wedstrijdmodus (BMW) toont één knop Break & Run onder de breaker als de optie aanstaat. De winst en Break & Run worden tegelijk bevestigd. Herstel van de uitslag verwijdert ook de via BMW toegevoegde registratie.'],
