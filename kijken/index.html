@@ -6,7 +6,10 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
-<meta name="pool-release" content="2026.12.12-mobile.3">
+<meta name="pool-release" content="2026.12.13-mobile.4">
+<!-- Changelog en functieregister 2026.12.13-mobile.4 · mobielSchema, mobielDag, mobielPlayoff, poolLiveKiesAutomatisch.
+     Mobiel: geen laatste accent na afloop, uniforme play-offs, automatische wissel op dag vijf en wedstrijdkaart op de speeldatum.
+     Bron 2026.12.12-mobile.3 SHA256 e8aea3bdcb5b6954ea4bba6d05072b492595a0ff04ec9a3c426cb1cac86c5096 -->
 <!-- Changelog en functieregister 2026.12.12-mobile.3 · mobielVolgorde, mobielSchema, mobielRij, mobielTerug, mobielFavorietBlad.
      Mobiel: uitslagen op registratietijd, laatste uitslag gemarkeerd, pauze op de ingestelde plek.
      Bron 2026.12.12-mobile.2 SHA256 a51623ba664b30e2e3ab3bc5a6bf79316bdb8453eae7f3243da3a6d8acc5e2b2 -->
@@ -2092,6 +2095,15 @@ html.viewer-tv.viewer-singles:not(.viewer-compact) .viewer-day-cols .viewer-stan
  .m-game.m-last{background:var(--surface);background:color-mix(in srgb,var(--accent) 8%,var(--bg));border-radius:8px;box-shadow:inset 3px 0 var(--accent)}
  .m-game.m-last>b{outline:1px solid var(--accent)}
  .m-now b{color:var(--accent);background:var(--accent-soft)}
+ .m-day .m-playoff{margin:16px 0 0;padding:0;border:0;background:none;box-shadow:none;overflow-wrap:anywhere}
+ .m-day .m-playoff>header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 0 10px;border:0}
+ .m-day .m-playoff h3{margin:0;font:750 1.1rem/1.3 var(--font-body);letter-spacing:-.02em;color:var(--ink);text-transform:none}
+ .m-day .m-playoff>header .chip{white-space:normal;display:inline-flex!important}
+ .m-playoff .m-hint{margin:0 0 7px}
+ .m-po-total{display:flex;gap:5px 16px;flex-wrap:wrap;padding:9px 10px;background:var(--surface);border-radius:10px;font-size:.88rem}
+ .m-po-total span{display:flex;align-items:center;gap:7px;min-width:0}
+ .m-po-total b{color:var(--accent);font-variant-numeric:tabular-nums}
+ .m-playoff .note{margin-bottom:10px}
  .m-pause{display:flex;align-items:center;gap:12px;color:var(--brand);padding:8px 0}
  .m-pause:before,.m-pause:after{content:"";height:1px;flex:1;background:currentColor;opacity:.5}
  #m-schema h4{margin:17px 0 8px}
@@ -4457,8 +4469,8 @@ async function poolLiveNieuwsControle(){
   }catch(e){console.warn('POOL LIVE: controle nieuwe loting niet beschikbaar',e);}
   finally{poolLiveNieuwsControleBezig=false;}
 }
-function poolLiveVandaag(){
-  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+function poolLiveVandaag(datum=new Date()){
+  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(datum);
   const get=x=>(parts.find(p=>p.type===x)||{}).value||'';
   return get('year')+'-'+get('month')+'-'+get('day');
 }
@@ -4473,10 +4485,17 @@ function poolLiveKiesAutomatisch(items, vandaag){
   const lopend=metStart.filter(x=>x.startdatum<=vandaag&&!x.afgerond && (!x.einddatum || vandaag<=poolLivePlusDagen(x.einddatum,7)));
   // Als meerdere toernooien lopen: het recentst begonnen toernooi is actueel.
   if(lopend.length)return lopend.sort((a,b)=>b.startdatum.localeCompare(a.startdatum)||(a.naam||'').localeCompare(b.naam||'','nl'))[0];
-  const recent=metStart.filter(x=>x.afgerond&&x.startdatum<=vandaag&&x.einddatum&&vandaag<=poolLivePlusDagen(x.einddatum,7));
+  // Mobiel: 6 december afgerond, vanaf 11 december de volgende openbare loting.
+  const mobiel=mobielWeergave();
+  const recent=metStart.filter(x=>x.afgerond&&x.startdatum<=vandaag&&x.einddatum&&
+    (mobiel?vandaag<poolLivePlusDagen(x.einddatum,5):vandaag<=poolLivePlusDagen(x.einddatum,7)));
   if(recent.length)return recent.sort((a,b)=>b.einddatum.localeCompare(a.einddatum))[0];
-  const toekomst=metStart.filter(x=>x.startdatum>vandaag);
+  const toekomst=metStart.filter(x=>x.startdatum>vandaag&&(!mobiel||!x.afgerond));
   if(toekomst.length)return toekomst.sort((a,b)=>a.startdatum.localeCompare(b.startdatum)||(a.naam||'').localeCompare(b.naam||'','nl'))[0];
+  if(mobiel){
+    const laatste=metStart.filter(x=>x.afgerond&&x.einddatum&&x.startdatum<=vandaag).sort((a,b)=>b.einddatum.localeCompare(a.einddatum))[0];
+    if(laatste)return laatste;
+  }
   // Zonder volgend toernooi blijft het laatst bekende openbare toernooi beschikbaar.
   return metStart.sort((a,b)=>b.startdatum.localeCompare(a.startdatum))[0]||items[0];
 }
@@ -4518,7 +4537,7 @@ function poolLiveSwitcherHtml(){
     poolLiveToernooien.filter(t=>!t.test).map(t=>item(t.id,t.naam,t.locatieNaam!==t.naam?t.locatieNaam:'')).join('')+
     (tests.length?'<div class="pool-live-menu-title">Testtoernooien · pincode vereist</div>'+
       tests.map(t=>item(t.id,poolLiveTestLabel(t),t.locatieNaam,true)).join(''):'')+
-    (mobielWeergave()?'<div class="pool-live-menu-title">2026.12.12-mobile.3 · Uitslagen in speelvolgorde</div><details><summary>Hoe staan de uitslagen gesorteerd?</summary>Van de eerst naar de laatst ingevoerde uitslag. De laatste zichtbare uitslag heeft een accent. Wedstrijden zonder tijdstip behouden hun schemapositie bij de uitslagen. Het programma blijft in schemavolgorde.</details><details><summary>Hoe volg ik een koppel of speler?</summary>Tik op een naam in de stand voor de wedstrijden. Met de ster kies je een favoriet voor dit toernooi op dit apparaat. Tik op de datum voor alle speeldagen. Tijdens het spelen blijft de stand boven de wedstrijden staan.</details>'+(T.instellingen.breakRun?'<details><summary>Waar vind ik Break &amp; Run?</summary>Op de speeldag zie je de registraties van de actieve wedstrijd. Kijk bij Statistieken voor het hele toernooi.</details>':''):'<div class="pool-live-menu-title">Versie 2026.12.12-tv.9 · Pauze van 15 minuten en wisselende beelden bij Karroesel</div>')+'<div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
+    (mobielWeergave()?'<div class="pool-live-menu-title">2026.12.13-mobile.4 · Speeldag, play-offs en toernooikeuze</div><details><summary>Wanneer opent het volgende toernooi?</summary>Op Automatisch opent vanaf de vijfde kalenderdag na afloop de volgende openbare loting, indien beschikbaar. Een lopend toernooi heeft voorrang. Een directe toernooilink blijft geldig.</details><details><summary>Wanneer verschijnt de eerste wedstrijd?</summary>De grote wedstrijdkaart verschijnt op de speeldatum, volgens de Nederlandse kalender. De geplande partijen zijn eerder in het programma te zien. Play-offs gebruiken dezelfde scoreweergave.</details><details><summary>Hoe staan de uitslagen gesorteerd?</summary>Van de eerst naar de laatst ingevoerde uitslag. Tijdens de poule heeft de laatste zichtbare uitslag een accent. Na de laatste poulewedstrijd verdwijnt dit. Wedstrijden zonder tijdstip behouden hun schemapositie bij de uitslagen. Het programma blijft in schemavolgorde.</details><details><summary>Hoe volg ik een koppel of speler?</summary>Tik op een naam in de stand voor de wedstrijden. Met de ster kies je een favoriet voor dit toernooi op dit apparaat. Tik op de datum voor alle speeldagen. Tijdens het spelen blijft de stand boven de wedstrijden staan.</details>'+(T.instellingen.breakRun?'<details><summary>Waar vind ik Break &amp; Run?</summary>Op de speeldag zie je de registraties van de actieve wedstrijd. Kijk bij Statistieken voor het hele toernooi.</details>':''):'<div class="pool-live-menu-title">Versie 2026.12.12-tv.9 · Pauze van 15 minuten en wisselende beelden bij Karroesel</div>')+'<div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
 }
 function poolLiveFout(bericht){
   document.title='POOL LIVE – openbare toernooien';
@@ -4541,9 +4560,9 @@ async function poolLiveOpen(id, wijzigUrl, handmatig=true){
     UI.viewer=true;UI.combined=true;poolLiveMenuOpen=false;UI.tab='dag';UI.dag=null;UI.stand=null;UI.scorebord=false;UI.lotingPreview=false;
     UI.dagLijst=!mobielWeergave();
     migreerNaLaden();UI.locEdit=T.locatieId;
-    // Bij openen van een toekomstig toernooi standaard de gepubliceerde loting tonen.
-    // De dag voor de eerste speeldag schakelt de startpagina naar Speeldagen.
-    if(poolLiveVoorStart())UI.tab='standen';
+    // Automatische keuze op mobiel opent ook op de vooravond de loting van een volgend toernooi.
+    if(!handmatig&&mobielWeergave()&&T.plan.dagen?.length&&alleDagen()[0].datum>poolLiveVandaag())UI.lotingPreview=true;
+    if(poolLiveVoorStart()||UI.lotingPreview)UI.tab='standen';
     const d=publiekeActueleSpeeldag()||actueleSpeeldag();
     if(d)UI.dag={key:d.ronde,nr:d.poule};
     if(wijzigUrl){const url=new URL(location.href);if(wijzigUrl==='auto')url.searchParams.delete('tournament');else url.searchParams.set('tournament',id);history.replaceState(null,'',url.pathname+url.search+url.hash);}
@@ -5729,6 +5748,14 @@ function ppKetenHtml(key, p, pp, o) {
   const posFn = id => p.spelers.indexOf(id) + 1;
   return pp.stappen.map((s, si) => {
     const wins = P.ppWins(s), n = s.groep.length, gestart = s.games.some(g => g.w), klaar = P.ppStapKlaar(s);
+    if(UI.viewer&&mobielWeergave()){
+      const titel=si||o.extra?'Extra play-off'+(o.plek?' om '+plaatsTxt:''):
+        o.plek?'Play-off om '+plaatsTxt:voorDerde?derdeTitel:'Play-off om de doorgaande plek'+(s.plekken>1?'ken':'');
+      const beslist=klaar||pp.voltooid||o.afgesloten||si<pp.stappen.length-1;
+      const status=beslist?'Beslist':gestart?'Bezig':o.plek?'Nog te spelen':plural(s.plekken,'plek','plekken')+' te winnen';
+      const id=si===pp.stappen.length-1&&!o.afgesloten?'ppblok':'ppblok'+(o.plek||'')+'_'+si;
+      return mobielPlayoff({titel,status,beslist,stap:s,id});
+    }
     if (UI.viewer && !mobielWeergave() && (klaar || pp.voltooid || o.afgesloten)) return '';
     const formaten = P.ppFormaten(n);
     const fSel = UI.viewer ? '' : (formaten.length > 1 ? '<label class="f" style="min-width:200px"><span>Formaat</span><select data-chg="pp-formaat" data-key="' + key + '" data-nr="' + p.nr + '" data-stap="' + si + '"' + (gestart || vast ? ' disabled' : '') + '>' + formaten.map(f => '<option' + (f === s.formaat ? ' selected' : '') + '>' + esc(f) + '</option>').join('') + '</select></label>' : '<div><span class="muted small">Formaat</span><br><b>' + esc(s.formaat) + '</b></div>');
@@ -5745,6 +5772,13 @@ function derdeBlokHtml(key, i) {
   const st = P.derdeStatus(T, key, i); if (st.status !== 'playoff' && !(st.status === 'beslist' && st.playoff)) return '';
   if (UI.viewer && !mobielWeergave() && st.status === 'beslist') return '';
   const po = st.playoff, r = T.rondes[key], vast = P.derdeVergrendeld(T, key, i);
+  if(UI.viewer&&mobielWeergave()){
+    const beslist=st.status==='beslist'||!!po.winnaar;
+    const winnaar=po.winnaar||st.winnaar;
+    const status=winnaar?spelerNaam(winnaar)+' gaat door':beslist?'Beslist':'Wacht op uitslag';
+    const stap={...po,groep:[po.a,po.b]};
+    return mobielPlayoff({titel:'Play-off beste nummer 3',status,beslist,stap,derde:true});
+  }
   const posFn = id => { const pp = r.poules.find(x => x.spelers.indexOf(id) >= 0); return pp ? pp.spelers.indexOf(id) + 1 : 0; };
   const gestart = po.games.some(g => g.w), wins = P.ppWins({ groep: [po.a, po.b], games: po.games }), doel = Math.floor(po.games.length / 2) + 1;
   const rijen = po.games.map(g => { const nodig = !(wins[po.a] >= doel || wins[po.b] >= doel) || !!g.w; return gameRijHtml(g, posFn, { act: 'dwin', attrs: 'data-key="' + key + '" data-i="' + i + '"', actief: !g.w && nodig && po.games.find(x => !x.w) === g && !po.winnaar, skip: !g.w && !nodig, locked: vast }); }).join('');
@@ -5805,6 +5839,10 @@ function komendeDerdeViewerHtml(key,i) {
   // Er bestaat nog geen echte tweede play-off; beheer maakt die pas aan
   // nadat de eerste is beslist. Tot die tijd is Best of 3 de afspraak.
   const aantal = 3;
+  if(UI.viewer&&mobielWeergave()){
+    const regels=Array.from({length:aantal},(_,nr)=>mobielRij({a:nr%2?tegenNaam:kandidaten,b:nr%2?kandidaten:tegenNaam},false,false,naam=>naam)).join('');
+    return '<section class="playoff-block m-playoff"><header><h3>Play-off 2 · Beste nummer 3</h3><span class="chip warn">Na play-off 1</span></header><div class="m-hint">Standaard Best of 3 · links heeft de break</div>'+regels+'</section>';
+  }
   const regels = Array.from({length:aantal}, (_,nr) => {
     const a = nr % 2 === 0 ? kandidaten : tegenNaam;
     const b = nr % 2 === 0 ? tegenNaam : kandidaten;
@@ -5843,6 +5881,7 @@ function vorigePlayoffsHtml(key, p) {
     let h='';
     Object.keys(pool).forEach(n=>{const q=P.zoekPoule(T,vk,+n);if(q&&q.pp&&!q.pp.voltooid)h+=ppBlokHtml(vk,q);});
     Object.keys(derde).forEach(i=>{const b=derdeBlokHtml(vk,+i);if(b)h+=b;const preview=komendeDerdeViewerHtml(vk,+i);if(preview)h+=preview;});
+    if(mobielWeergave())return h;
     return h?'<div class="sect viewer-playoff-block" style="border-color:var(--warn)"><header><h3>Play-off wedstrijden</h3></header><div class="body stack">'+h+'</div></div>':'';
   }catch(err){console.error('POOL viewer playoff',err);return '';}
 }
@@ -5975,6 +6014,8 @@ function mobielKaart(key,p,s,actief){
  return '<div class="m-live"><div class="m-between">'+(clock||'<span id="publicDayStatus">'+esc(s.tekst)+'</span>')+'<span>'+label+'</span></div><div class="m-pair"><strong>'+esc(spelerNaam(g.a))+'</strong><span>Break</span></div><strong>'+esc(spelerNaam(g.b))+'</strong>'+mobielBrActief(key,p,actief,pauze)+na+'</div>';
 }
 function mobielKlok(){
+ const scherm=$('.m-day[data-vandaag]');
+ if(scherm&&scherm.dataset.vandaag!==poolLiveVandaag()){render();return}
  const clock=$('[data-m-clock]');
  if(clock){
   const rest=Math.ceil((Number(clock.dataset.mClock)-Date.now())/1000);
@@ -5982,8 +6023,22 @@ function mobielKlok(){
   clock.textContent='Pauze · '+pauseClock(rest);
  }
 }
-function mobielRij(g,nu=false,laatste=false){
- const name=id=>'<span class="'+(g.w===id?'m-win':g.w?'m-loss':'')+'">'+esc(spelerNaam(id))+'</span>';
+function mobielPlayoff({titel,status,beslist,stap,id,derde=false}){
+ const wins=P.ppWins(stap),forfait=stap.forfait;
+ const games=stap.games.filter(g=>g.w||(!beslist&&P.ppGameNodig(stap,g)));
+ const volgorde=mobielVolgorde({schema:games});
+ const dag=UI.dag&&P.planDag(T,UI.dag.key,UI.dag.nr);
+ const vandaag=dag?.datum===poolLiveVandaag();
+ const nu=!beslist&&vandaag?volgorde.find(g=>!g.w):null;
+ const rijen=volgorde.map(g=>mobielRij(g,g===nu)).join('');
+ const uitleg=forfait?'<div class="note good small">Walk-over · '+esc(spelerNaam(forfait.winnaar))+' gaat door wegens verhindering van '+esc(spelerNaam(forfait.afwezig))+'.</div>':'';
+ const totalen=stap.groep.slice().sort((a,b)=>wins[b]-wins[a]).map(v=>'<span>'+esc(spelerNaam(v))+'<b>'+wins[v]+'</b></span>').join('');
+ const hint=rijen?'<div class="m-hint">'+(stap.formaat?esc(stap.formaat)+' · ':'')+'Links heeft de break</div>':'';
+ return '<section class="playoff-block m-playoff"'+(id?' id="'+esc(id)+'"':'')+'><header><h3>'+esc(titel)+'</h3><span class="chip '+(beslist?'ok':'warn')+'">'+esc(status)+'</span></header>'+
+   uitleg+hint+rijen+(derde&&!forfait?tvPlayoffStandingHtml(stap.groep,wins,games):'<div class="m-po-total" aria-label="Stand play-off">'+totalen+'</div>')+'</section>';
+}
+function mobielRij(g,nu=false,laatste=false,naam=spelerNaam){
+ const name=id=>'<span class="'+(g.w===id?'m-win':g.w?'m-loss':'')+'">'+esc(naam(id))+'</span>';
  return '<div class="m-game'+(nu?' m-now':'')+(laatste?' m-last':'')+'"'+(laatste?' title="Laatste uitslag"':'')+'>'+name(g.a)+'<b>'+(g.w?'<span class="'+(g.w===g.a?'m-good':'')+'">'+(g.w===g.a?1:0)+'</span> – <span class="'+(g.w===g.b?'m-good':'')+'">'+(g.w===g.b?1:0)+'</span>':'<small>vs</small>')+'</b>'+name(g.b)+'</div>';
 }
 function mobielDagId(){return JSON.stringify([T.id,UI.dag?.key,UI.dag?.nr])}
@@ -6004,7 +6059,7 @@ function mobielSchema(p,actief){
    const pauze=j>0&&lijst[j-1].i<split&&i>=split;
    const kop=gespeeld>0&&j===gespeeld;
    return (pauze?'<div class="m-pause">Pauze</div>':'')+(kop?'<h4>Programma</h4>':'')+
-     mobielRij(g,actief?.soort==='reg'&&actief.g===g,j===gespeeld-1);
+     mobielRij(g,actief?.soort==='reg'&&actief.g===g,bezig&&actief?.soort==='reg'&&j===gespeeld-1);
  }).join('');
  const titel=gespeeld?(gespeeld<lijst.length?'Gespeeld':'Uitslagen'):(bezig?'Programma':'Uitslagen');
  return '<div id="m-schema"><div class="m-between"><strong>'+titel+'</strong><button data-m="filter">'+mobielIcoon('filter')+esc(id?spelerNaam(id):viewerSingles()?'Alle spelers':'Alle koppels')+'</button></div><div class="m-hint">Links heeft de break</div>'+regels+'</div>';
@@ -6016,7 +6071,10 @@ function mobielDag({key,nr,p,s,d,vorige,volgendeOpenbaar,actief,playoffs,wachtPh
  const ref=refereeName(key,nr);
  const stand='<div class="sect m-ranking"><header><h3>'+(klaar?'Eindstand':gespeeld?'Tussenstand':'Stand')+'</h3><span>'+gespeeld+' van '+p.schema.length+' gespeeld</span></header><div class="m-scroll">'+standHtml(key,p,false,true)+'</div></div>';
  const po=playoffs?'<div class="playoff-fullwidth">'+playoffs+'</div>':'';
- return '<div class="m-day'+(earlyPlayoff?' viewer-early-playoff':'')+'">'+nav+countdownHtml()+(earlyPlayoff?'':mobielKaart(key,p,s,actief))+
+ const vandaag=poolLiveVandaag(),speeldag=d.datum===vandaag;
+ const toonKaart=klaar||(!earlyPlayoff&&speeldag);
+ if(!speeldag||earlyPlayoff||klaar)actief=null;
+ return '<div data-vandaag="'+vandaag+'" class="m-day'+(earlyPlayoff?' viewer-early-playoff':'')+'">'+nav+(d.datum>=vandaag?countdownHtml():'')+(toonKaart?mobielKaart(key,p,s,actief):'')+
  (wachtPh?'<div class="viewer-playoff-mobile">'+vorigePlayoffsHtml(key,p)+'</div>':'')+
  '<div class="viewer-day-cols'+(!klaar&&actief&&s.code!=='klaar'&&!earlyPlayoff?' m-running':'')+'"><div>'+(!klaar?po:'')+mobielSchema(p,actief)+(ref?'<div class="referee-day">Scheidsrechter(s) · '+esc(ref)+'</div>':'')+(klaar?po:'')+'</div><div class="m-holder">'+stand+'</div></div>'+verslagen+'</div>';
 }
@@ -7790,7 +7848,7 @@ async function listPublicTournaments() {
     const loc=locaties.find(x=>x&&x.id===t.locatieId)||locaties[0]||{};
     out.push({id:String(d.id||item.id),naam:String(d.naam||t.naam||'Pooltoernooi'),
       locatieNaam:String(loc.naam||''),startdatum:ds[0]||String(t.instellingen?.startdatum||''),
-      einddatum:afgerond?(laatst?new Date(laatst).toISOString().slice(0,10):ds[ds.length-1]||''):ds[ds.length-1]||'',
+      einddatum:afgerond?(laatst?(mobielWeergave()?poolLiveVandaag(new Date(laatst)):new Date(laatst).toISOString().slice(0,10)):ds[ds.length-1]||''):ds[ds.length-1]||'',
       afgerond,lotingKenmerk});
   });
   out.sort((a,b)=>a.startdatum.localeCompare(b.startdatum)||a.naam.localeCompare(b.naam,'nl'));
