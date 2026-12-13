@@ -6,7 +6,10 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
-<meta name="pool-release" content="2026.12.13-mobile.5">
+<meta name="pool-release" content="2026.12.13-mobile.6">
+<!-- Changelog en functieregister 2026.12.13-mobile.6 · eersteOpenGame, mobielKaart, mobielOverzicht, mobielSchema, scorebordHtml.
+     BMW-voorrang tonen op mobiel en TV met vaste plekken in het schema. Terugkijken volgt de werkelijke speeltijden.
+     Bron 2026.12.13-mobile.5 SHA256 b0ce31c5e3c9bd65b76e6e9af159762d52c6a787e41248c50fc696a540a257b0 -->
 <!-- Changelog en functieregister 2026.12.13-mobile.5 · mobielStatistieken, mobielStatsInfo, mobielBrStats.
      Mobiel: reserves uitgesloten, kolomvolgorde Gew / Ver / Ges / EB en uitleg via de infoknop.
      Bron 2026.12.13-mobile.4 SHA256 8b0543cc6792e3c320074f59df0949d3cb13a1e0eb185df4bec2f1e2d0713af4 -->
@@ -3181,7 +3184,16 @@ function herstelVorige(T, key, nr) {
   g.w = null; g.t = 0; synchroniseerPoule(T, p); if (!pouleAfgerond(T, p)) p.ontgrendeld = false; verwerkDerden(T, key);
   return { soort: 'reg', nr: g.nr };
 }
-function eersteOpenGame(poule) { return poule.schema.find(g => !g.w) || null; }
+function eersteOpenGame(poule,T) {
+  const lijst=poule.schema, i=lijst.findIndex(g=>!g.w);
+  if(i<0)return null;
+  const eerste=lijst[i], j=lijst.findIndex((g,k)=>k>i&&!g.w);
+  // BMW kan alleen de eerstvolgende open partij binnen hetzelfde blok voor laten gaan.
+  // Zodra die een uitslag heeft, is de overgeslagen partij vanzelf weer aan de beurt.
+  if(j<0||lijst[j].bmwVoor!==eerste.nr)return eerste;
+  const split=T?pauzeIndex(T,poule):0;
+  return i<split&&j>=split?eerste:lijst[j];
+}
 function wisPouleUitslagen(T, key, nr) {
   const p = zoekPoule(T, key, nr); if (!p) return;
   p.schema.forEach(g => { g.w = null; g.t = 0; }); p.pp = null; p.fin = null; verwerkDerden(T, key);
@@ -4552,7 +4564,7 @@ function poolLiveSwitcherHtml(){
     poolLiveToernooien.filter(t=>!t.test).map(t=>item(t.id,t.naam,t.locatieNaam!==t.naam?t.locatieNaam:'')).join('')+
     (tests.length?'<div class="pool-live-menu-title">Testtoernooien · pincode vereist</div>'+
       tests.map(t=>item(t.id,poolLiveTestLabel(t),t.locatieNaam,true)).join(''):'')+
-    (mobielWeergave()?'<div class="pool-live-menu-title">2026.12.13-mobile.5 · Compacte statistieken</div><details><summary>Hoe lees ik de statistieken?</summary>Tik op het infosymbool naast de titel. Na de naam staan de gewonnen en verloren wedstrijden. Reserves staan niet in de ranglijst.</details><details><summary>Wanneer opent het volgende toernooi?</summary>Op Automatisch opent vanaf de vijfde kalenderdag na afloop de volgende openbare loting, indien beschikbaar. Een lopend toernooi heeft voorrang. Een directe toernooilink blijft geldig.</details><details><summary>Wanneer verschijnt de eerste wedstrijd?</summary>De grote wedstrijdkaart verschijnt op de speeldatum, volgens de Nederlandse kalender. De geplande partijen zijn eerder in het programma te zien. Play-offs gebruiken dezelfde scoreweergave.</details><details><summary>Hoe staan de uitslagen gesorteerd?</summary>Van de eerst naar de laatst ingevoerde uitslag. Tijdens de poule heeft de laatste zichtbare uitslag een accent. Na de laatste poulewedstrijd verdwijnt dit. Wedstrijden zonder tijdstip behouden hun schemapositie bij de uitslagen. Het programma blijft in schemavolgorde.</details><details><summary>Hoe volg ik een koppel of speler?</summary>Tik op een naam in de stand voor de wedstrijden. Met de ster kies je een favoriet voor dit toernooi op dit apparaat. Tik op de datum voor alle speeldagen. Tijdens het spelen blijft de stand boven de wedstrijden staan.</details>'+(T.instellingen.breakRun?'<details><summary>Waar vind ik Break &amp; Run?</summary>Op de speeldag zie je de registraties van de actieve wedstrijd. Kijk bij Statistieken voor het hele toernooi.</details>':''):'<div class="pool-live-menu-title">Versie 2026.12.12-tv.9 · Pauze van 15 minuten en wisselende beelden bij Karroesel</div>')+'<div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
+    (mobielWeergave()?'<div class="pool-live-menu-title">2026.12.13-mobile.6 · Wedstrijdvolgorde</div><details><summary>Waarom is een latere wedstrijd al aan de beurt?</summary>De beheerder kan één partij voor laten gaan. Beide partijen houden hun plek in het programma. Daarna is de overgeslagen partij aan de beurt. Terugkijken volgt de gespeelde volgorde.</details><details><summary>Hoe lees ik de statistieken?</summary>Tik op het infosymbool naast de titel. Na de naam staan de gewonnen en verloren wedstrijden. Reserves staan niet in de ranglijst.</details><details><summary>Wanneer opent het volgende toernooi?</summary>Op Automatisch opent vanaf de vijfde kalenderdag na afloop de volgende openbare loting, indien beschikbaar. Een lopend toernooi heeft voorrang. Een directe toernooilink blijft geldig.</details><details><summary>Wanneer verschijnt de eerste wedstrijd?</summary>De grote wedstrijdkaart verschijnt op de speeldatum, volgens de Nederlandse kalender. De geplande partijen zijn eerder in het programma te zien. Play-offs gebruiken dezelfde scoreweergave.</details><details><summary>Hoe staan de uitslagen gesorteerd?</summary>Van de eerst naar de laatst ingevoerde uitslag. Tijdens de poule heeft de laatste zichtbare uitslag een accent. Na de laatste poulewedstrijd verdwijnt dit. Wedstrijden zonder tijdstip behouden hun schemapositie bij de uitslagen. Het programma blijft in schemavolgorde.</details><details><summary>Hoe volg ik een koppel of speler?</summary>Tik op een naam in de stand voor de wedstrijden. Met de ster kies je een favoriet voor dit toernooi op dit apparaat. Tik op de datum voor alle speeldagen. Tijdens het spelen blijft de stand boven de wedstrijden staan.</details>'+(T.instellingen.breakRun?'<details><summary>Waar vind ik Break &amp; Run?</summary>Op de speeldag zie je de registraties van de actieve wedstrijd. Kijk bij Statistieken voor het hele toernooi.</details>':''):'<div class="pool-live-menu-title">Versie 2026.12.13-tv.1 · Actieve partij uit BMW op de oorspronkelijke plek</div>')+'<div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
 }
 function poolLiveFout(bericht){
   document.title='POOL LIVE – openbare toernooien';
@@ -5387,7 +5399,7 @@ function gameRijHtml(g, posFn, o) {
 }
 function gameKopHtml() { return UI.viewer ? '<div class="ghead viewer-ghead"><span>' + (mobielWeergave() ? 'Breekt' : 'Break') + '</span><span></span><span>' + (mobielWeergave() ? 'Tegenstander' : '') + '</span></div>' : '<div class="ghead"><span>#</span><span>Breekt</span><span></span><span>Tegenstander</span></div>'; }
 function gamesHtml(key, p) {
-  const actief = P.eersteOpenGame(p), pauze = P.pauzeIndex(T, p), posFn = id => p.spelers.indexOf(id) + 1;
+  const actief = P.eersteOpenGame(p,T), pauze = P.pauzeIndex(T, p), posFn = id => p.spelers.indexOf(id) + 1;
   let h = '';
   p.schema.forEach(g => {
     h += gameRijHtml(g, posFn, { act: 'win', attrs: 'data-key="' + key + '" data-nr="' + p.nr + '"', actief: actief && actief.nr === g.nr && !P.vergrendeld(T, key, p.nr), locked: P.vergrendeld(T, key, p.nr) });
@@ -5937,7 +5949,7 @@ function actieveActie(key, p) {
     }
     return null;
   }
-  const g = P.eersteOpenGame(p); if (g) return { soort: 'reg', g };
+  const g = P.eersteOpenGame(p,T); if (g) return { soort: 'reg', g };
   if (p.pp && !p.pp.voltooid) {
     const si = p.pp.stappen.length - 1, s = p.pp.stappen[si];
     const g2 = s.games.find(x => !x.w && P.ppGameNodig(s, x)); if (g2) return { soort: 'pp', si, g: g2 };
@@ -6024,7 +6036,7 @@ function mobielKaart(key,p,s,actief){
  const g=actief.g,reg=actief.soort==='reg',pauze=reg&&manualPauseState(p),split=reg&&P.pauzeIndex(T,p);
  const next=reg&&p.schema.find(x=>!x.w&&x!==g);
  const label=reg?'Wedstrijd '+g.nr+' van '+p.schema.length:'Play-off';
- const na=next?'<div class="m-next"><b>'+(g.nr===split?'Na de pauze':'Straks')+'</b> '+esc(spelerNaam(next.a))+' – '+esc(spelerNaam(next.b))+'</div>':'';
+ const na=next?'<div class="m-next"><b>'+(g.nr<=split&&next.nr>split?'Na de pauze':'Straks')+'</b> '+esc(spelerNaam(next.a))+' – '+esc(spelerNaam(next.b))+'</div>':'';
  const clock=pauze.phase==='pause'?'<span data-m-clock="'+pauze.end+'">Pauze · '+pauseClock(pauze.remaining)+'</span>':'';
  return '<div class="m-live"><div class="m-between">'+(clock||'<span id="publicDayStatus">'+esc(s.tekst)+'</span>')+'<span>'+label+'</span></div><div class="m-pair"><strong>'+esc(spelerNaam(g.a))+'</strong><span>Break</span></div><strong>'+esc(spelerNaam(g.b))+'</strong>'+mobielBrActief(key,p,actief,pauze)+na+'</div>';
 }
@@ -6064,19 +6076,25 @@ function mobielVolgorde(p){
  let i=0;
  return af.map(g=>heeftTijd(g)?metTijd[i++]:g).concat(p.schema.filter(g=>!g.w));
 }
+function mobielOverzicht(p){
+ // Na een BMW-voorrang blijven de oorspronkelijke regels zichtbaar, ook na afloop.
+ return p.schema.some(g=>g.bmwVoor!=null)?p.schema:mobielVolgorde(p);
+}
 function mobielSchema(p,actief){
  const id=mobielFilter.dag===mobielDagId()&&p.spelers.includes(mobielFilter.id)?mobielFilter.id:'';
  const split=P.pauzeIndex(T,p),bezig=!P.reguliereKlaar(p);
  // Bepaal de pauze voor het filteren, ook op het grensvlak van uitslagen en programma.
- const lijst=mobielVolgorde(p).map((g,i)=>({g,i})).filter(({g})=>!id||id===g.a||id===g.b);
+ const lijst=mobielOverzicht(p).map((g,i)=>({g,i})).filter(({g})=>!id||id===g.a||id===g.b);
  const gespeeld=lijst.filter(({g})=>g.w).length;
+ const gemengd=lijst.slice(0,gespeeld).some(({g})=>!g.w);
+ const laatste=mobielVolgorde(p).filter(g=>g.w&&(!id||id===g.a||id===g.b)).pop();
  const regels=lijst.map(({g,i},j)=>{
    const pauze=j>0&&lijst[j-1].i<split&&i>=split;
-   const kop=gespeeld>0&&j===gespeeld;
+   const kop=!gemengd&&gespeeld>0&&j===gespeeld;
    return (pauze?'<div class="m-pause">Pauze</div>':'')+(kop?'<h4>Programma</h4>':'')+
-     mobielRij(g,actief?.soort==='reg'&&actief.g===g,bezig&&actief?.soort==='reg'&&j===gespeeld-1);
+     mobielRij(g,actief?.soort==='reg'&&actief.g===g,bezig&&actief?.soort==='reg'&&g===laatste);
  }).join('');
- const titel=gespeeld?(gespeeld<lijst.length?'Gespeeld':'Uitslagen'):(bezig?'Programma':'Uitslagen');
+ const titel=gemengd?'Wedstrijden':gespeeld?(gespeeld<lijst.length?'Gespeeld':'Uitslagen'):(bezig?'Programma':'Uitslagen');
  return '<div id="m-schema"><div class="m-between"><strong>'+titel+'</strong><button data-m="filter">'+mobielIcoon('filter')+esc(id?spelerNaam(id):viewerSingles()?'Alle spelers':'Alle koppels')+'</button></div><div class="m-hint">Links heeft de break</div>'+regels+'</div>';
 }
 function mobielRonde(key,nr){return key==='FIN'?'Finale':rondePoule(key,nr)}
@@ -6122,7 +6140,7 @@ function mobielFavorietBlad(id){
  const dagen=alleDagen().filter(d=>P.rondeGeloot(T,d.ronde)&&P.zoekPoule(T,d.ronde,d.poule)?.spelers.includes(id));
  const wedstrijden=dagen.map(d=>{
   const p=P.zoekPoule(T,d.ronde,d.poule);
-  return '<button class="m-option" data-act="open-dag" data-key="'+esc(d.ronde)+'" data-nr="'+d.poule+'">'+esc(mobielRonde(d.ronde,d.poule))+' · '+esc(P.datumKort(d.datum))+mobielIcoon('rechts')+'</button>'+mobielVolgorde(p).filter(g=>g.a===id||g.b===id).map(g=>mobielRij(g)).join('');
+  return '<button class="m-option" data-act="open-dag" data-key="'+esc(d.ronde)+'" data-nr="'+d.poule+'">'+esc(mobielRonde(d.ronde,d.poule))+' · '+esc(P.datumKort(d.datum))+mobielIcoon('rechts')+'</button>'+mobielOverzicht(p).filter(g=>g.a===id||g.b===id).map(g=>mobielRij(g)).join('');
  }).join('');
  mobielKeuze(spelerNaam(id),'<button class="m-option" data-m="kies">Favoriet wijzigen</button><button class="m-option" data-m="bewaar" data-id="">Favoriet verwijderen</button><p class="muted small">Poulewedstrijden · links heeft de break. Tik op een speeldag voor de play-offs.</p>'+(wedstrijden||'<p>Nog geen wedstrijden.</p>'));
 }
@@ -6451,7 +6469,7 @@ function scorebordHtml(venster) {
   const rows = P.standPoule(T, p), klaar = P.pouleAfgerond(T, p), ord = klaar ? P.eindvolgorde(T, p).map(id => rows.find(r => r.id === id)) : rows;
   const pf = scorebordPlayoff(key, p, actief);
   let hierna = null;
-  if (actief && actief.soort === 'reg') hierna = p.schema.find(g => !g.w && g.nr > actief.g.nr) || null;
+  if (actief && actief.soort === 'reg') hierna = p.schema.find(g => !g.w && g !== actief.g) || null;
   else if (pf) hierna = pf.hierna;
   const nuHtml = actief ? '<div class="nu">' + esc(spelerNaam(actief.g.a)) + '<span style="opacity:.6;font-weight:600">tegen</span>' + esc(spelerNaam(actief.g.b)) + '</div><div style="opacity:.8;font-size:clamp(1rem,2.2vw,1.6rem)">' + (pf ? esc(pf.titel) + ' · wedstrijd ' + actief.g.nr + (pf.doel ? ' · ' + esc(pf.formaat) + ', eerst naar ' + pf.doel : '') : 'Wedstrijd ' + actief.g.nr + ' van ' + p.schema.length) + ' · ' + esc(spelerNaam(actief.g.a)) + ' breekt' + '</div>' : '<div class="nu">' + (klaar ? 'Speeldag afgerond' : (p.spelers.some(P.isPh) ? 'Wacht op play-off' : 'Wacht op uitslag')) + '</div>';
   const knoppen = venster ? '<button class="btn sec fsknop" onclick="(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())" style="color:inherit;border-color:currentColor;opacity:.7">Volledig scherm</button>' : '<button class="btn sec" data-act="scorebord-uit" style="color:inherit;border-color:currentColor">Sluiten (Esc)</button>';
