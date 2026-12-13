@@ -6,7 +6,10 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
-<meta name="pool-release" content="2026.12.13-mobile.4">
+<meta name="pool-release" content="2026.12.13-mobile.5">
+<!-- Changelog en functieregister 2026.12.13-mobile.5 · mobielStatistieken, mobielStatsInfo, mobielBrStats.
+     Mobiel: reserves uitgesloten, kolomvolgorde Gew / Ver / Ges / EB en uitleg via de infoknop.
+     Bron 2026.12.13-mobile.4 SHA256 8b0543cc6792e3c320074f59df0949d3cb13a1e0eb185df4bec2f1e2d0713af4 -->
 <!-- Changelog en functieregister 2026.12.13-mobile.4 · mobielSchema, mobielDag, mobielPlayoff, poolLiveKiesAutomatisch.
      Mobiel: geen laatste accent na afloop, uniforme play-offs, automatische wissel op dag vijf en wedstrijdkaart op de speeldatum.
      Bron 2026.12.12-mobile.3 SHA256 e8aea3bdcb5b6954ea4bba6d05072b492595a0ff04ec9a3c426cb1cac86c5096 -->
@@ -2113,6 +2116,18 @@ html.viewer-tv.viewer-singles:not(.viewer-compact) .viewer-day-cols .viewer-stan
  .m-dialog>.m-between button{font-size:25px;min-width:44px;height:44px}
  .m-dialog .m-option{width:100%;max-width:none;border-top:1px solid var(--line);text-align:left;min-height:48px;font-size:1rem}
  .m-dialog .dagrow{width:100%}
+ .pool-mobile .m-stats>header{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:4px;padding:10px 6px 10px 12px}
+ .m-stats>header h3{margin:0 0 3px;font-size:clamp(16px,4.5vw,20px);line-height:1.2}
+ .m-stats .m-info{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--accent);cursor:pointer}
+ .m-stats .m-info:active{background:var(--accent-soft)}
+ .m-stats .m-info:focus-visible{outline:2px solid currentColor}
+ .m-stats .stats-table th.num,.m-stats .stats-table td.num,.m-stats .stats-table tr>:last-child{text-align:center}
+ .m-stats .stats-table th:nth-child(2){color:var(--ink)}
+ .m-stats .stats-table td:nth-child(2) b{font-size:1.15em}
+ .m-stat-info{line-height:1.45;margin:0 0 10px}
+ .m-stat-info>div{display:grid;grid-template-columns:58px 1fr;gap:6px;border-top:1px solid var(--line);padding:10px 0}
+ .m-stat-info dt{font-weight:750;color:var(--accent)}
+ .m-stat-info dd{margin:0}
  .pool-mobile .dagview .playoff-block .game.viewer-game .pl .nm,.pool-mobile .viewer-playoff-mobile .game.viewer-game .pl .nm{white-space:normal!important;overflow-wrap:anywhere!important}
  @media(max-width:365px){.pool-mobile #main{padding-inline:7px!important}.m-table .m-name{gap:3px}.m-table .m-status{width:17%}.m-game{gap:5px}.m-table th{font-size:11px}}
 }
@@ -3865,9 +3880,9 @@ function mobielBrActief(key,p,actief,pauze){
   }
   return regels.length?'<div class="m-br-live"><b>🎱 Break &amp; Run</b><span>'+regels.join(' · ')+'</span></div>':'';
 }
-function mobielBrStats(){
+function mobielBrStats(deelnemers){
   if(!UI.viewer||!mobielWeergave()||!T.instellingen.breakRun)return '';
-  const lijst=brRanking(),som=lijst.reduce((n,r)=>n+r.aantal,0);
+  const lijst=brRanking().filter(r=>deelnemers.has(r.id)),som=lijst.reduce((n,r)=>n+r.aantal,0);
   const inhoud=lijst.map(r=>'<div class="m-brr"><span>'+esc(r.naam)+'</span><b>'+r.aantal+'</b></div>').join('');
   return '<details class="sect m-br-stats"'+(UI.brStatsOpen===T.id?' open':'')+'><summary>🎱 Break &amp; Run<span>'+som+' totaal</span></summary>'+
     (inhoud||'<div class="m-brr muted">Nog geen Break &amp; Runs geregistreerd.</div>')+'</details>';
@@ -4537,7 +4552,7 @@ function poolLiveSwitcherHtml(){
     poolLiveToernooien.filter(t=>!t.test).map(t=>item(t.id,t.naam,t.locatieNaam!==t.naam?t.locatieNaam:'')).join('')+
     (tests.length?'<div class="pool-live-menu-title">Testtoernooien · pincode vereist</div>'+
       tests.map(t=>item(t.id,poolLiveTestLabel(t),t.locatieNaam,true)).join(''):'')+
-    (mobielWeergave()?'<div class="pool-live-menu-title">2026.12.13-mobile.4 · Speeldag, play-offs en toernooikeuze</div><details><summary>Wanneer opent het volgende toernooi?</summary>Op Automatisch opent vanaf de vijfde kalenderdag na afloop de volgende openbare loting, indien beschikbaar. Een lopend toernooi heeft voorrang. Een directe toernooilink blijft geldig.</details><details><summary>Wanneer verschijnt de eerste wedstrijd?</summary>De grote wedstrijdkaart verschijnt op de speeldatum, volgens de Nederlandse kalender. De geplande partijen zijn eerder in het programma te zien. Play-offs gebruiken dezelfde scoreweergave.</details><details><summary>Hoe staan de uitslagen gesorteerd?</summary>Van de eerst naar de laatst ingevoerde uitslag. Tijdens de poule heeft de laatste zichtbare uitslag een accent. Na de laatste poulewedstrijd verdwijnt dit. Wedstrijden zonder tijdstip behouden hun schemapositie bij de uitslagen. Het programma blijft in schemavolgorde.</details><details><summary>Hoe volg ik een koppel of speler?</summary>Tik op een naam in de stand voor de wedstrijden. Met de ster kies je een favoriet voor dit toernooi op dit apparaat. Tik op de datum voor alle speeldagen. Tijdens het spelen blijft de stand boven de wedstrijden staan.</details>'+(T.instellingen.breakRun?'<details><summary>Waar vind ik Break &amp; Run?</summary>Op de speeldag zie je de registraties van de actieve wedstrijd. Kijk bij Statistieken voor het hele toernooi.</details>':''):'<div class="pool-live-menu-title">Versie 2026.12.12-tv.9 · Pauze van 15 minuten en wisselende beelden bij Karroesel</div>')+'<div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
+    (mobielWeergave()?'<div class="pool-live-menu-title">2026.12.13-mobile.5 · Compacte statistieken</div><details><summary>Hoe lees ik de statistieken?</summary>Tik op het infosymbool naast de titel. Na de naam staan de gewonnen en verloren wedstrijden. Reserves staan niet in de ranglijst.</details><details><summary>Wanneer opent het volgende toernooi?</summary>Op Automatisch opent vanaf de vijfde kalenderdag na afloop de volgende openbare loting, indien beschikbaar. Een lopend toernooi heeft voorrang. Een directe toernooilink blijft geldig.</details><details><summary>Wanneer verschijnt de eerste wedstrijd?</summary>De grote wedstrijdkaart verschijnt op de speeldatum, volgens de Nederlandse kalender. De geplande partijen zijn eerder in het programma te zien. Play-offs gebruiken dezelfde scoreweergave.</details><details><summary>Hoe staan de uitslagen gesorteerd?</summary>Van de eerst naar de laatst ingevoerde uitslag. Tijdens de poule heeft de laatste zichtbare uitslag een accent. Na de laatste poulewedstrijd verdwijnt dit. Wedstrijden zonder tijdstip behouden hun schemapositie bij de uitslagen. Het programma blijft in schemavolgorde.</details><details><summary>Hoe volg ik een koppel of speler?</summary>Tik op een naam in de stand voor de wedstrijden. Met de ster kies je een favoriet voor dit toernooi op dit apparaat. Tik op de datum voor alle speeldagen. Tijdens het spelen blijft de stand boven de wedstrijden staan.</details>'+(T.instellingen.breakRun?'<details><summary>Waar vind ik Break &amp; Run?</summary>Op de speeldag zie je de registraties van de actieve wedstrijd. Kijk bij Statistieken voor het hele toernooi.</details>':''):'<div class="pool-live-menu-title">Versie 2026.12.12-tv.9 · Pauze van 15 minuten en wisselende beelden bij Karroesel</div>')+'<div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
 }
 function poolLiveFout(bericht){
   document.title='POOL LIVE – openbare toernooien';
@@ -6115,6 +6130,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-m]');
  if(!b||!UI.viewer||!mobielWeergave()||!T)return;
  const actie=b.dataset.m,id=b.dataset.id,fav=mobielFavoriet();
+ if(actie==='stats-info')return mobielStatsInfo();
  const p=UI.dag&&P.zoekPoule(T,UI.dag.key,UI.dag.nr);
  if(actie==='dagen')return mobielKeuze('Speeldagen',dagLijstHtml());
  if(actie==='favoriet'&&fav)return mobielFavorietBlad(fav);
@@ -6542,11 +6558,41 @@ function toernooiStatistieken(){
   });
   return [...stats.values()].sort((a,b)=>b.gewonnen-a.gewonnen||b.eigenBreak-a.eigenBreak||a.verloren-b.verloren||a.naam.localeCompare(b.naam,'nl'));
 }
+function mobielStatsInfo(){
+  return mobielKeuze('Uitleg statistieken',
+    '<dl class="m-stat-info">'+
+    '<div><dt>Gew</dt><dd>Gewonnen wedstrijden. Elke overwinning levert één winstpunt op.</dd></div>'+
+    '<div><dt>Ver</dt><dd>Verloren wedstrijden.</dd></div>'+
+    '<div><dt>Ges</dt><dd>Alle gespeelde wedstrijden, inclusief play-offs. Een walk-over zonder gespeelde partij telt niet mee.</dd></div>'+
+    '<div><dt>EB</dt><dd>Gewonnen met eigen break. Deze winstpunten tellen al mee bij Gew.</dd></div>'+
+    '<div><dt>Status</dt><dd>In betekent nog in het toernooi. Uit betekent uitgeschakeld.</dd></div></dl>'+
+    '<p>De meeste winstpunten staan bovenaan. Bij gelijke stand telt eerst het aantal overwinningen met eigen break, daarna het kleinste aantal nederlagen.</p>');
+}
+function mobielStatistieken(alle,totals){
+  // Filter pas na de telling. Een wissel mag de gespeelde wedstrijden van de tegenstander niet wissen.
+  const deelnemers=new Set(P.actief(T).map(s=>s.id));
+  const rows=alle.filter(r=>deelnemers.has(r.id));
+  const info='<button type="button" class="m-info" data-m="stats-info" aria-haspopup="dialog" aria-label="Uitleg statistieken">'+
+    '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.3v.2"/></svg></button>';
+  const kop='<header><div><h3>Statistieken · hele toernooi</h3><span class="muted small">'+totals+' '+(totals===1?'wedstrijd':'wedstrijden')+' gespeeld (incl. play-offs)</span></div>'+info+'</header>';
+  const kolommen=[['gewonnen','Gew','Winstpunten'],['verloren','Ver','Verloren'],['gespeeld','Ges','Gespeeld'],['eigenBreak','EB','Winst met eigen break']];
+  const labels=kolommen.map(([,label,titel])=>'<th scope="col" class="num" title="'+titel+'">'+label+'</th>').join('');
+  const inhoud=rows.map((r,i)=>{
+    const naam='<span class="stats-name">'+ball(i+1)+'<strong>'+esc(r.naam)+'</strong></span>';
+    const cijfers=kolommen.map(([k])=>'<td class="num">'+(k==='gewonnen'?'<b>'+r[k]+'</b>':r[k])+'</td>').join('');
+    const status=r.actief?'<span class="chip ok">In</span>':'<span class="chip bad">Uit</span>';
+    return '<tr class="'+(r.actief?'stats-in':'stats-out')+'"><td>'+naam+'</td>'+cijfers+'<td class="stats-status">'+status+'</td></tr>';
+  }).join('');
+  return mobielBrStats(deelnemers)+'<div class="sect stats-card m-stats">'+kop+'<div class="body">'+
+    '<table class="t stats-table"><thead><tr><th scope="col">Deelnemer</th>'+labels+'<th scope="col">Status</th></tr></thead><tbody>'+
+    (inhoud||'<tr><td colspan="6">Nog geen deelnemers.</td></tr>')+'</tbody></table></div></div>';
+}
 function viewStatistieken(){
   const rows=toernooiStatistieken();
   const totals=rows.reduce((n,r)=>n+r.gewonnen,0);
+  if(UI.viewer&&mobielWeergave())return mobielStatistieken(rows,totals);
   const uitleg='<details class="stats-help"><summary aria-label="Uitleg statistieken">? Uitleg kolommen</summary><div class="small muted"><b>Ges</b> = alle gespeelde wedstrijden, inclusief play-offs. <b>Gew</b> = alle gewonnen wedstrijden, inclusief play-offs (bepaalt de ranglijst). <b>Ver</b> = alle verloren wedstrijden. <b>EB</b> = gewonnen wedstrijden met eigen break (deelnemer links), inclusief play-offs. De ranglijst sorteert op Gew, daarna EB en vervolgens het minste aantal verloren wedstrijden. Walk-overs zonder gespeelde partij tellen niet mee. <b>In/Uit</b> = nog in het toernooi of uitgeschakeld.</div></details>';
-  return mobielBrStats()+'<div class="sect stats-card"><header><h3>Statistieken · hele toernooi</h3><span class="muted small">'+totals+' wedstrijden gespeeld (incl. play-offs)</span></header><div class="body">'+uitleg+
+  return '<div class="sect stats-card"><header><h3>Statistieken · hele toernooi</h3><span class="muted small">'+totals+' wedstrijden gespeeld (incl. play-offs)</span></header><div class="body">'+uitleg+
     '<table class="t stats-table"><thead><tr><th>Deelnemer</th><th class="num" title="Alle gespeelde wedstrijden">Ges</th><th class="num" title="Alle gewonnen wedstrijden">Gew</th><th class="num" title="Alle verloren wedstrijden">Ver</th><th class="num" title="Winst eigen break">EB</th><th>Status</th></tr></thead><tbody>'+
     (rows.length?rows.map((r,i)=>'<tr class="'+(r.actief?'stats-in':'stats-out')+'"><td><span class="stats-name">'+ball(i+1)+'<strong>'+esc(r.naam)+'</strong></span></td><td class="num">'+r.gespeeld+'</td><td class="num"><b>'+r.gewonnen+'</b></td><td class="num">'+r.verloren+'</td><td class="num">'+r.eigenBreak+'</td><td class="stats-status">'+(r.actief?'<span class="chip ok">In</span>':'<span class="chip bad">Uit</span>')+'</td></tr>').join(''):'<tr><td colspan="6">Nog geen deelnemers.</td></tr>')+
     '</tbody></table></div></div>';
