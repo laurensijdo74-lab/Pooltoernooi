@@ -1600,7 +1600,7 @@ html.viewer-tv .pool-live-news-cover{display:none!important}
   color: #d3b186;
 }
 
-/* POOL LIVE: informatie en bezwaar bij beperkte bezoekstatistieken; geen opstart-pop-up. */
+/* POOL LIVE: keuze voor analytische cookies. */
 #poolLiveAnalyticsSettings{position:fixed;z-index:245;bottom:15px;left:15px;right:15px;max-width:530px;box-sizing:border-box;display:flex;flex-direction:column;gap:11px;padding:17px 19px;background:var(--surface,#142142);color:var(--ink,#fff);border:1px solid var(--line,#7894b0);border-radius:13px;box-shadow:0 12px 40px #0006;font:400 14px/1.5 var(--font-body,system-ui,sans-serif)}
 #poolLiveAnalyticsSettings strong{font-size:1.04rem;line-height:1.3}
 #poolLiveAnalyticsSettings p{margin:0;color:var(--muted,#b9c9de)}
@@ -7547,77 +7547,40 @@ window.POOL_ONLINE_CONFIG = window.POOL_ONLINE_CONFIG || {
 };
 </script>
 <script id="pool-live-analytics-privacy">
-/* Privacyvriendelijke bezoekersmeting: geen Analytics-cookies of advertentiemeting.
-   Bezoekers zien GEEN toestemmingspop-up bij het openen. Bezwaar via toernooimenu.
-   Eerder uitgesproken weigeringen worden gerespecteerd. */
 (function(){
   'use strict';
-  var OPT_OUT_KEY='pool_live_analytics_optout_v1';
-  var OLD_CHOICE_KEY='pool_live_analytics_choice_v1';
-  var disabled=false;
-  try {
-    if(localStorage.getItem(OPT_OUT_KEY)===null&&localStorage.getItem(OLD_CHOICE_KEY)==='declined')
-      localStorage.setItem(OPT_OUT_KEY,'1');
-    disabled=localStorage.getItem(OPT_OUT_KEY)==='1';
-    localStorage.removeItem(OLD_CHOICE_KEY);
-  } catch(e) { /* Browserinstellingen kunnen opslag blokkeren. */ }
-
-  // Ruim achtergebleven cookies van de eerdere versie op. Nieuwe GA4-metingen
-  // gebruiken analytics_storage=denied en schrijven zelf geen Analytics-cookies.
-  var id=(window.POOL_ONLINE_CONFIG&&window.POOL_ONLINE_CONFIG.firebase&&window.POOL_ONLINE_CONFIG.firebase.measurementId)||'';
-  var names=['_ga'];
-  if(/^G-[A-Z0-9]+$/i.test(id))names.push('_ga_'+id.substring(2));
-  var paths=['/','/Pooltoernooi/','/Pooltoernooi/kijken/'];
-  names.forEach(function(name){paths.forEach(function(path){
-    try{document.cookie=name+'=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path='+path+'; SameSite=Lax';}catch(e){}
-  });});
-
-  function enabled(){return !disabled;}
+  var KEY='pool_live_analytics_consent_v2', choice=null, prompted=false;
+  var id=window.POOL_ONLINE_CONFIG.firebase.measurementId;
+  try { choice=localStorage.getItem(KEY); if(choice!=='granted'&&choice!=='denied')choice=localStorage.getItem('pool_live_analytics_optout_v1')==='1'?'denied':null; } catch(e){}
+  function enabled(){return choice==='granted';}
+  function clearCookies(){['_ga','_ga_'+id.substring(2)].forEach(function(n){['/','/Pooltoernooi/','/Pooltoernooi/kijken/'].forEach(function(p){document.cookie=n+'=; Max-Age=0; path='+p+'; SameSite=Lax';});});}
+  if(!enabled()){window['ga-disable-'+id]=true;clearCookies();}
   function close(){var old=document.getElementById('poolLiveAnalyticsSettings');if(old)old.remove();}
   function showSettings(){
     if(document.getElementById('poolLiveAnalyticsSettings'))return;
-    var el=document.createElement('section');
-    el.id='poolLiveAnalyticsSettings';el.className='noprint';
-    el.setAttribute('role','dialog');
-    el.setAttribute('aria-label','Privacyinstellingen voor bezoekstatistieken');
-    el.innerHTML='<strong>Bezoekstatistieken van POOL LIVE</strong>'+
-      '<p>We tellen bezoeken en het gekozen toernooi (Vue of Karroesel) met Google Analytics. '+
-      'Daarbij zijn Analytics-cookies, advertentiemeting en herkenbare gebruikers-ID&#39;s uitgeschakeld. '+
-      'Google ontvangt wel technische verbindingsgegevens, zoals browserinformatie en mogelijk een IP-adres. '+
-      'We bewaren hier geen bezoekersprofielen. Je kunt op ieder moment bezwaar maken.</p>'+
-      '<p><b>Huidige instelling: '+(enabled()?'Beperkte statistieken aan':'Statistieken uitgeschakeld')+'.</b></p>'+
-      '<div class="pool-analytics-actions">'+
-      '<button type="button" data-pool-analytics-action="close">Sluiten</button>'+
-      '<button type="button" class="pool-analytics-allow" data-pool-analytics-action="toggle">'+
-      (enabled()?'Statistieken uitschakelen':'Statistieken inschakelen')+'</button></div>';
+    var el=document.createElement('section');el.id='poolLiveAnalyticsSettings';el.className='noprint';el.setAttribute('role','dialog');el.setAttribute('aria-label','Bezoekstatistieken');
+    el.innerHTML='<strong>Bezoekstatistieken van POOL LIVE</strong><p>Met jouw toestemming gebruiken we Google Analytics en analytische cookies om bezoeken en bekeken toernooien te meten. Google ontvangt technische gegevens en cookie-ID’s. Advertentiemeting en personalisatie staan uit. De app werkt ook zonder toestemming. Je kunt je keuze altijd wijzigen via het menu.</p><p><b>Huidige instelling: '+(enabled()?'Toegestaan':choice==='denied'?'Uitgeschakeld':'Nog geen keuze')+'</b></p><div class="pool-analytics-actions"><button type="button" data-pool-analytics-action="denied">Weigeren</button><button type="button" data-pool-analytics-action="granted">Toestaan</button><button type="button" data-pool-analytics-action="close">Sluiten</button></div>';
     document.body.appendChild(el);
   }
+  function prompt(){if(!prompted&&choice===null&&window.__pool&&window.__pool.UI&&window.__pool.UI.viewer){prompted=true;showSettings();}}
   window.POOL_LIVE_ANALYTICS_PRIVACY={enabled:enabled,showSettings:showSettings};
   document.addEventListener('click',function(e){
     var action=e.target.closest('[data-pool-analytics-action]');
-    if(action){
-      e.preventDefault();e.stopImmediatePropagation();
-      if(action.getAttribute('data-pool-analytics-action')==='close'){close();return;}
-      var next=enabled()?'1':'0';
-      try{localStorage.setItem(OPT_OUT_KEY,next);}catch(err){
-        var note=document.querySelector('#poolLiveAnalyticsSettings p');
-        if(note)note.textContent='Deze browser kon je keuze niet opslaan. Controleer de browserinstellingen.';
-        return;
-      }
-      disabled=next==='1';
-      // Herladen is noodzakelijk om ook automatische GA4-gebeurtenissen te stoppen.
-      location.reload();
-      return;
+    if(action){e.preventDefault();e.stopImmediatePropagation();var next=action.getAttribute('data-pool-analytics-action');if(next==='close'){close();return;}
+      choice=next;try{localStorage.setItem(KEY,next);}catch(err){}
+      window['ga-disable-'+id]=!enabled();
+      if(!enabled()){if(window.gtag)window.gtag('consent','update',{analytics_storage:'denied'});clearCookies();}
+      close();if(enabled())window.dispatchEvent(new Event('pool-live-analytics-tournament'));else location.reload();return;
     }
-    var settings=e.target.closest('.pool-live-analytics-settings');
-    if(settings){e.preventDefault();e.stopImmediatePropagation();showSettings();}
+    if(e.target.closest('.pool-live-analytics-settings')){e.preventDefault();e.stopImmediatePropagation();showSettings();}
   },true);
   document.addEventListener('keydown',function(e){if(e.key==='Escape')close();});
+  window.addEventListener('pool-online-ready',prompt);window.addEventListener('pool-live-analytics-tournament',prompt);
+  setTimeout(prompt,800);setTimeout(prompt,4000);
 })();
 </script>
-<script id="pool-live-analytics-cookieless">
-/* GA4 in cookieloze modus: uitsluitend paginabezoek en gekozen openbaar toernooi.
-   Alle Consent Mode v2-opslag en alle advertentiedoelen blijven denied. */
+<script id="pool-live-analytics-consented">
+/* GA4 uitsluitend na expliciete toestemming; advertenties blijven uit. */
 (function(){
   'use strict';
   var id=window.POOL_ONLINE_CONFIG&&window.POOL_ONLINE_CONFIG.firebase&&window.POOL_ONLINE_CONFIG.firebase.measurementId;
@@ -7633,7 +7596,7 @@ window.POOL_ONLINE_CONFIG = window.POOL_ONLINE_CONFIG || {
     window.gtag=window.gtag||function(){window.dataLayer.push(arguments);};
     // Eerst privacy-instellingen, daarna pas Google-script en meetgebeurtenissen.
     window.gtag('consent','default',{
-      analytics_storage:'denied',ad_storage:'denied',
+      analytics_storage:'granted',ad_storage:'denied',
       ad_user_data:'denied',ad_personalization:'denied'
     });
     window.gtag('set','ads_data_redaction',true);
