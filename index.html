@@ -6,7 +6,7 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>Pooltoernooi Beheer</title>
-<meta name="pool-build" content="2026.12.23.2">
+<meta name="pool-build" content="2026.12.23.3">
 <meta name="pool-source-build" content="2026.12.13.1"><meta name="pool-source-sha256" content="0138472165bf18bede6b02db258a95d28969a611061ce86a4c2b5274b47e10d4">
 <!-- Functieregister 2026.12.13.2 · mmWisselpaar, ADMIN_FAQ, ADMIN_CHANGELOG.
      BMW controleert voorrang bij tonen en aantikken binnen het actieve wedstrijdblok. -->
@@ -5899,6 +5899,7 @@ function adminFaq(){
 }
 const ADMIN_CATALOG_KEY='pooltoernooi.admin.catalog.v1';
 const ADMIN_CHANGELOG=[
+['2026-12-23','Nieuwe TOTO-variant met wedstrijdwinnaars, doorgangers en toernooivoorspellingen. De punten per fase zijn instelbaar.'],
 ['2026-12-23','Pool Live TOTO staat in het hoofdmenu van Beheer en in het menu van de wedstrijdmodus (BMW). Stel voorspellingen, bonusvragen en het prijzenklassement per toernooi in. Publiceer TOTO vanuit de wizard voor het gekozen openbare toernooi.'],
 ['2026-12-13','Versie 2026.12.13.2 · Nu spelen werkt binnen het actieve blok. Na de pauze is voorrang weer mogelijk. Kijken houdt open wedstrijden onder Programma, ook na herstel van een uitslag.'],
 ['2026-12-13','Versie 2026.12.13.1 · In BMW kun je via Nu spelen de volgende wedstrijd voor laten gaan. Daarna komt de overgeslagen partij aan de beurt. Het overzicht blijft op de oorspronkelijke volgorde. Met Terugzetten annuleer je de keuze vóór de uitslag. BMW toont bij Karroesel het rode cafélogo.'],
@@ -7214,6 +7215,6 @@ window.POOL_ONLINE = api;
 window.dispatchEvent(new CustomEvent('pool-online-ready', { detail: api }));
 init();
 </script>
-<script type="module" src="./toto/toto.js?v=20261223-menu" data-pool-toto data-toto-kijken="./kijken/"></script>
+<script type="module" src="./toto/toto.js?v=20261223-toernooivoorspelling" data-pool-toto data-toto-kijken="./kijken/"></script>
 </body>
 </html>

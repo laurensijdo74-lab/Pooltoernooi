@@ -23,6 +23,11 @@ let totoPopularity = {};
 const totoDraftTimers = {};
 const totoDraftWrites = {};
 const totoReminded = new Set();
+const totoRunStages = [
+  { key: 'semifinalists', count: 10, label: 'Halvefinalisten', singular: 'halvefinalist', points: 5 },
+  { key: 'finalists', count: 5, label: 'Finalisten', singular: 'finalist', points: 5 },
+  { key: 'winner', count: 1, label: 'Winnaar', singular: 'winnaar', points: 10 }
+];
 
 const $t = (selector, root = document) => root.querySelector(selector);
 const escToto = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -216,14 +221,19 @@ function authBody() {
   return `<div class="toto-section"><h3>Meedoen met POOL LIVE TOTO</h3><p>Log in met Google of ontvang een eenmalige inloglink per e-mail. Er is geen wachtwoord nodig.</p><div class="toto-float-actions"><button class="toto-btn primary" data-toto-google>Inloggen met Google</button></div><label class="toto-label">E-mailadres</label><input class="toto-input" type="email" id="toto-email" placeholder="naam@voorbeeld.nl"><div class="toto-float-actions"><button class="toto-btn" data-toto-email>Stuur inloglink</button></div><p class="toto-small">Je voorspellingen worden aan je account gekoppeld en synchroniseren op meerdere apparaten.</p></div>`;
 }
 function nicknameBody() {
-  return `<div class="toto-section"><h3>Kies je nickname</h3><p>De nickname is uniek en blijft wijzigbaar tot aanvang van de eerste wedstrijd.</p><label class="toto-label">Nickname</label><input class="toto-input" id="toto-nickname" maxlength="32" placeholder="Bijvoorbeeld: De Bandstoot"><label class="toto-check"><input type="checkbox" id="toto-rules-ok"> Ik heb de TOTO-spelregels gelezen en ga ermee akkoord.</label><div class="toto-float-actions"><button class="toto-btn primary" data-toto-register>Deelnemen</button></div></div>`;
+  return `<div class="toto-section"><h3>Kies je nickname</h3><p>De nickname is uniek en blijft wijzigbaar tot aanvang van de eerste wedstrijd.</p><label class="toto-label">Nickname</label><input class="toto-input" id="toto-nickname" maxlength="32" placeholder="Bijvoorbeeld: De Bandstoot">${renderRules()}<label class="toto-check"><input type="checkbox" id="toto-rules-ok"> Ik heb de TOTO-spelregels gelezen en ga ermee akkoord.</label><div class="toto-float-actions"><button class="toto-btn primary" data-toto-register>Deelnemen</button></div></div>`;
 }
 function tabsBody() {
-  return `<div class="toto-tabs">${[['openstaand','Openstaand'],['voorspellen','Voorspellen'],['bonus','Bonus'],['klassement','Klassement'],['regels','Spelregels']].map(([key,label]) => `<button class="toto-tab ${totoTab === key ? 'active' : ''}" data-toto-tab="${key}">${label}</button>`).join('')}</div>`;
+  return `<div class="toto-tabs">${[['openstaand','Openstaand'],['voorspellen','Voorspellen'],...(usesTotoRun() ? [['toernooi','Toernooi']] : (totoConfigCache?.bonusQuestions?.length ? [['bonus','Bonus']] : [])),['klassement','Klassement'],['regels','Spelregels']].map(([key,label]) => `<button class="toto-tab ${totoTab === key ? 'active' : ''}" data-toto-tab="${key}">${label}</button>`).join('')}</div>`;
 }
 function participantName(uid) { return `Speler ${String(uid || '').slice(-5)}`; }
 function dayLocked(day) { return day?.locked || (day?.lockAt && Date.parse(day.lockAt) <= Date.now()); }
 function usesPoolOrder() { return totoConfigCache?.predictionMode === 'poolOrder'; }
+function usesTotoRun() { return totoConfigCache?.predictionMode === 'tournamentRun'; }
+function totoRunClosed(config = totoConfigCache) {
+  return !!(config?.run?.locked || Date.parse(config?.run?.lockAt) <= Date.now());
+}
+function totoRunPoints(config, stage) { return config?.runPoints?.[stage.key] ?? stage.points; }
 function bonusClosed() {
   const config = totoConfigCache;
   return !!(config?.bonusLocked || (config?.bonusLockAt
@@ -274,7 +284,7 @@ function loadLocalDraft() {
     if (!totoDraft[id] || totoDraft[id].confirmed) {
       totoDraft[id] = {
         predictions: saved.predictions || {}, poolPredictions: saved.poolPredictions || {},
-        bonusAnswers: saved.bonusAnswers || {}, poolOrder: saved.poolOrder || [], confirmed: !!saved.confirmed
+        bonusAnswers: saved.bonusAnswers || {}, poolOrder: saved.poolOrder || [], runChoices: saved.runChoices, confirmed: !!saved.confirmed
       };
     }
   }
@@ -353,7 +363,7 @@ function renderPredictions(tournament, onlyOpen = false, focus = null) {
     const lockedText = saved ? 'Voorspellen is gesloten. Dit zijn je opgeslagen voorspellingen.'
       : closedTotoPredictions.has(day.id) ? 'Gesloten. Geen opgeslagen voorspelling beschikbaar.'
       : 'Gesloten. Opgeslagen voorspelling laden…';
-    const poolBlock = (totoConfigCache.settings?.pool?.winner !== false || totoConfigCache.settings?.pool?.advancers !== false) && players.length ? `<div class="toto-section"><h3>Poulevoorspellingen</h3>${totoConfigCache.settings?.pool?.winner !== false ? `<label class="toto-label">Poulewinnaar<select class="toto-select" data-pool="${escToto(day.id)}:winner"><option value="">— kies —</option>${players.map(id => `<option value="${escToto(id)}" ${draft.poolPredictions[`${day.id}:winner`] === id ? 'selected' : ''}>${escToto(matchName(id, tournament))}</option>`).join('')}</select></label>` : ''}${totoConfigCache.settings?.pool?.advancers !== false ? ['1','2'].map(slot => `<label class="toto-label">Doorganger ${slot}<select class="toto-select" data-pool="${escToto(day.id)}:advancer${slot}"><option value="">— kies —</option>${players.map(id => `<option value="${escToto(id)}" ${draft.poolPredictions[`${day.id}:advancer${slot}`] === id ? 'selected' : ''}>${escToto(matchName(id, tournament))}</option>`).join('')}</select></label>`).join('') : ''}</div>` : '';
+    const poolBlock = usesTotoRun() ? renderTotoRunAdvancers(day, tournament, draft) : (totoConfigCache.settings?.pool?.winner !== false || totoConfigCache.settings?.pool?.advancers !== false) && players.length ? `<div class="toto-section"><h3>Poulevoorspellingen</h3>${totoConfigCache.settings?.pool?.winner !== false ? `<label class="toto-label">Poulewinnaar<select class="toto-select" data-pool="${escToto(day.id)}:winner"><option value="">— kies —</option>${players.map(id => `<option value="${escToto(id)}" ${draft.poolPredictions[`${day.id}:winner`] === id ? 'selected' : ''}>${escToto(matchName(id, tournament))}</option>`).join('')}</select></label>` : ''}${totoConfigCache.settings?.pool?.advancers !== false ? ['1','2'].map(slot => `<label class="toto-label">Doorganger ${slot}<select class="toto-select" data-pool="${escToto(day.id)}:advancer${slot}"><option value="">— kies —</option>${players.map(id => `<option value="${escToto(id)}" ${draft.poolPredictions[`${day.id}:advancer${slot}`] === id ? 'selected' : ''}>${escToto(matchName(id, tournament))}</option>`).join('')}</select></label>`).join('') : ''}</div>` : '';
     const poolOrder = usesPoolOrder();
     const fields = poolOrder ? renderPoolOrder(day, tournament, draft)
       : (day.matches || []).map(match => renderMatch(day, match, tournament)).join('') + poolBlock;
@@ -362,8 +372,19 @@ function renderPredictions(tournament, onlyOpen = false, focus = null) {
     return `<div class="toto-section"><h3 class="toto-day-heading" id="toto-day-${escToto(day.id)}">${escToto(day.label || day.id)} ${locked ? '🔒' : ''}</h3><p class="toto-day-info ${locked ? 'toto-status toto-warn' : 'toto-small'}">${locked ? lockedText : openText}</p><fieldset class="toto-day-fields" aria-labelledby="toto-day-${escToto(day.id)}" data-toto-day="${escToto(day.id)}" ${locked ? 'disabled' : ''}>${fields}${locked || onlyOpen ? '' : `<div class="toto-float-actions"><button class="toto-btn primary" data-toto-save-day="${escToto(day.id)}">${poolOrder ? 'Poulevoorspelling bevestigen' : 'Concept opslaan en speeldag bevestigen'}</button></div>`}</fieldset></div>`;
   }).join('');
 }
+function renderTotoRunAdvancers(day, tournament, draft) {
+  const values = draft.poolPredictions;
+  const keys = Array.from({ length: day.advancerSlots || 2 }, (_, index) => `${day.id}:advancer${index + 1}`);
+  const official = totoConfigCache.run?.results?.pools?.[day.id] || [];
+  const count = new Set(keys.map(key => values[key]).filter(id => official.includes(id))).size;
+  const points = count * (totoConfigCache.settings?.points?.advancer ?? 1);
+  return `<div class="toto-section"><h3>Doorgangers</h3><p class="toto-small">De volgorde maakt niet uit.${keys.length === 3 ? ' Je mag een derde mogelijke doorganger kiezen.' : ''}</p>
+    ${keys.map((key, index) => `<label class="toto-label">Doorganger ${index + 1}<select class="toto-select" data-pool="${escToto(key)}"><option value="">— kies —</option>${(day.players || []).map(id => `<option value="${escToto(id)}" ${values[key] === id ? 'selected' : ''} ${keys.some(other => other !== key && values[other] === id) ? 'disabled' : ''}>${escToto(matchName(id, tournament))}</option>`).join('')}</select></label>`).join('')}
+    ${official.length ? `<p class="toto-small">Door: ${official.map(id => escToto(matchName(id, tournament))).join(', ')} · ${points} pt</p>` : ''}</div>`;
+}
 function pendingTotoItems(config, submitted) {
   const pending = [];
+  if (config.predictionMode === 'tournamentRun' && !totoRunClosed(config) && !submitted['tournament-run']?.confirmed) pending.push('tournament-run');
   for (const day of (config.days || []).filter(canEditTotoDay)) {
     const saved = submitted[day.id];
     if (config.predictionMode === 'poolOrder') {
@@ -390,11 +411,13 @@ function pendingTotoItems(config, submitted) {
 }
 function renderOpenstaand() {
   const count = pendingTotoItems(totoConfigCache || {}, totoSubmitted).length;
+  const runLink = usesTotoRun() && !totoRunClosed() && !totoSubmitted['tournament-run']?.confirmed
+    ? '<button type="button" class="toto-btn primary" data-toto-tab="toernooi">Voorspel halvefinalisten, finalisten en winnaar</button>' : '';
   const hasDays = (totoConfigCache?.days || []).some(canEditTotoDay);
   const hasBonus = (totoConfigCache?.bonusQuestions || []).length && !bonusClosed();
   return `<div class="toto-section"><h3>Alle gelote rondes en bonusvragen</h3>
     <p>${count ? `Je hebt nog ${count} openstaande voorspelling(en).` : 'Je hebt geen openstaande voorspellingen.'}</p>
-    ${hasDays ? renderPredictions(totoTournamentCache, true) : ''}${hasBonus ? renderBonus(true) : ''}
+    ${runLink}${hasDays ? renderPredictions(totoTournamentCache, true) : ''}${hasBonus ? renderBonus(true) : ''}
     ${hasDays || hasBonus ? '<button type="button" class="toto-btn primary" data-toto-save-all>Alles bevestigen</button><p class="toto-small" role="status" data-toto-bulk-status></p>' : ''}
   </div>`;
 }
@@ -421,7 +444,7 @@ function renderBonus(combined = false) {
 function totoConfirmedEntry(dayKey, draft) {
   return {
     dayKey, predictions: draft.predictions || {}, poolPredictions: draft.poolPredictions || {},
-    bonusAnswers: draft.bonusAnswers || {}, poolOrder: draft.poolOrder || [],
+    bonusAnswers: draft.bonusAnswers || {}, poolOrder: draft.poolOrder || [], ...(draft.runChoices ? { runChoices: draft.runChoices } : {}),
     confirmed: true, clientSavedAt: new Date().toISOString()
   };
 }
@@ -481,14 +504,67 @@ function renderLeaderboard(entries) {
   return `<div class="toto-section">${heading}<p class="toto-small">${info}</p>${ranking || `<p>${empty}</p>`}</div>`;
 }
 function renderRules() {
-  const settings = totoConfigCache?.settings || defaultSettings();
-  const points = settings.points || defaultPoints();
+  const config = totoConfigCache || {};
+  const settings = config.settings || defaultSettings();
+  const points = { ...defaultPoints(), ...settings.points };
+  const enabled = [];
+  let explanation = '';
   if (usesPoolOrder()) {
-    return `<div class="toto-section"><h3>Spelregels en puntentelling</h3>
-      <p>Voorspel de volledige volgorde per poule. Elke juiste plaats levert ${escToto(points.poolPosition ?? 1)} punt(en) op zodra de poule definitief is, inclusief eventuele play-offs.</p>
-      <p>De bonusvragen tellen mee na afloop van het toernooi. Bij een gelijke totaalscore telt eerst het aantal juist voorspelde plaatsen en daarna het aantal juiste bonusvragen.</p></div>`;
+    enabled.push([`Elke juiste poulepositie`, points.poolPosition ?? 1]);
+    explanation = 'Voorspel de volledige volgorde per poule. Punten tellen zodra de poule definitief is, inclusief eventuele play-offs.';
+  } else {
+    if (settings.prediction?.winner !== false) enabled.push(['Juiste wedstrijdwinnaar', points.winner]);
+    if (settings.prediction?.exactScore && !usesTotoRun()) enabled.push(['Exacte eindscore', points.exactScore]);
+    if (settings.prediction?.breakRun && !usesTotoRun()) enabled.push(['Juiste Break & Run-voorspelling', points.breakRun]);
+    if (settings.pool?.winner !== false && !usesTotoRun()) enabled.push(['Juiste poulewinnaar', points.poolWinner]);
+    if (settings.pool?.advancers !== false) enabled.push(['Juiste doorganger', points.advancer]);
   }
-  return `<div class="toto-section"><h3>Spelregels en puntentelling</h3><p>${escToto(totoConfigCache?.rulesText || 'De TOTO volgt de instellingen van dit toernooi.')}</p><ul><li>Wedstrijdwinnaar: ${points.winner} punten</li><li>Exacte score: ${points.exactScore} extra punten</li><li>Break & Run: ${points.breakRun} punten</li><li>Doorganger: ${points.advancer} punten</li><li>Poulewinnaar: ${points.poolWinner} punten</li><li>Toernooiwinnaar: ${points.tournamentWinner} punten</li><li>Gelijke eindstand: juiste wedstrijdwinnaars, daarna juiste bonusvragen; daarna gedeelde positie.</li></ul><p class="toto-small">Je geeft één keer per toernooi akkoord. Persoonsgegevens worden bij accountverwijdering verwijderd en historische resultaten geanonimiseerd.</p></div>`;
+  if (usesTotoRun()) {
+    const maximum = totoRunStages.reduce((sum, stage) => sum + stage.count * totoRunPoints(config, stage), 0);
+    enabled.push(...totoRunStages.map(stage => [`${stage.label} · per juiste naam`, totoRunPoints(config, stage)]));
+    explanation = `Voorspel wedstrijdwinnaars en doorgangers in de eerste ronde en kwartfinale. De volgorde van de doorgangers maakt niet uit. Kies vóór de toernooistart 10 halvefinalisten, 5 finalisten en 1 winnaar. Die keuzes worden per fase zelfstandig beoordeeld. De toernooivoorspelling levert maximaal ${maximum} punten op, bovenop de wedstrijd- en doorgangerspunten.`;
+  }
+  const questions = (config.bonusQuestions || []).map(question => [question.text, question.points || 10]);
+  return `<div class="toto-section"><h3>Spelregels en puntentelling</h3>
+    ${config.rulesText ? `<p>${escToto(config.rulesText)}</p>` : ''}
+    ${explanation ? `<p>${escToto(explanation)}</p>` : ''}
+    <ul>${enabled.concat(questions).map(([label, value]) => `<li>${escToto(label)} · ${escToto(value)} pt</li>`).join('')}</ul>
+    <p class="toto-small">Bevestig je wedstrijdvoorspellingen vóór de sluiting van de speeldag.</p></div>`;
+}
+function renderTotoRun(step, swapOut, status) {
+  const config = totoConfigCache;
+  const draft = getDayDraft({ id: 'tournament-run' });
+  const locked = totoRunClosed();
+  const choices = (locked ? totoSubmitted['tournament-run']?.runChoices : draft.runChoices) || {};
+  const players = config.run?.players || [];
+  const name = id => escToto(matchName(id, totoTournamentCache));
+  if (step === totoRunStages.length || locked) {
+    return `<div class="toto-section"><h3>Toernooivoorspelling</h3>
+      <p role="status">${escToto(status || (locked ? 'De toernooivoorspelling is gesloten.' : 'Controleer je keuzes.'))}</p>
+      ${totoRunStages.map(stage => {
+        const picks = choices[stage.key] || [];
+        const official = config.run?.results?.[stage.key] || [];
+        return `<h4>${stage.label}</h4><ul>${picks.map(id => `<li>${name(id)}${official.includes(id) ? ` · +${totoRunPoints(config, stage)} pt` : ''}</li>`).join('') || '<li>Geen voorspelling ingediend</li>'}</ul>`;
+      }).join('')}
+      ${locked ? '' : '<button type="button" class="toto-btn" data-run-step="2">Terug</button> <button type="button" class="toto-btn primary" data-run-save>Toernooivoorspelling bevestigen</button>'}</div>`;
+  }
+  const stage = totoRunStages[step];
+  const picked = choices[stage.key] || [];
+  const shortlist = (choices.semifinalists || []).map(id => draft.finalistSwaps?.[id] || id);
+  const finalistList = [...new Set([...shortlist, ...picked])];
+  const visible = stage.key === 'finalists' && !swapOut ? finalistList : players;
+  const candidates = swapOut ? visible.filter(id => !finalistList.includes(id)) : visible;
+  const next = ['Verder naar finale', 'Verder naar winnaar', 'Controleer je keuzes'][step];
+  return `<div class="toto-section"><h3>${stage.label}</h3>
+    <p role="status" tabindex="-1">${escToto(status || `${picked.length} van ${stage.count} gekozen`)}</p>
+    ${swapOut ? `<p>Kies een vervanger voor ${name(swapOut)}.</p><button class="toto-btn" type="button" data-run-cancel>Annuleren</button>` : ''}
+    <div class="toto-grid">${candidates.map(id => {
+      const selected = picked.includes(id);
+      return `<div class="toto-float-actions"><button type="button" class="toto-btn${selected ? ' primary' : ''}" aria-pressed="${selected}" data-run-pick="${escToto(id)}">${name(id)}</button>
+        ${!swapOut && stage.key === 'finalists' ? `<button type="button" class="toto-btn" data-run-swap="${escToto(id)}" aria-label="Wissel ${name(id)}">Wisselen</button>` : ''}</div>`;
+    }).join('')}</div>
+    ${swapOut ? '' : `<div class="toto-float-actions">${step ? `<button type="button" class="toto-btn" data-run-step="${step - 1}">Terug</button>` : ''}
+      <button type="button" class="toto-btn primary" data-run-step="${step + 1}" ${picked.length === stage.count ? '' : 'disabled'}>${next}</button></div>`}</div>`;
 }
 async function renderParticipantApp() {
   loadLocalDraft();
@@ -524,6 +600,7 @@ async function renderParticipantApp() {
     totoReminded.add(reminderKey);
   }
   closedTotoPredictions.clear();
+  const runProgress = { step: 0, swapOut: '', status: '' };
   let bulkBusy = false;
   let bulkMessage = '';
   let leaderboard = [];
@@ -547,6 +624,7 @@ async function renderParticipantApp() {
         content.innerHTML = `<div class="toto-status toto-warn">Klassement tijdelijk niet beschikbaar: ${escToto(error.message)}</div>`;
       });
     }
+    else if (totoTab === 'toernooi') content.innerHTML = renderTotoRun(runProgress.step, runProgress.swapOut, runProgress.status);
     else if (totoTab === 'bonus') content.innerHTML = renderBonus();
     else if (totoTab === 'regels') content.innerHTML = renderRules();
     else if (totoTab === 'voorspellen') content.innerHTML = renderPredictions(totoTournamentCache, false, totoDayFocus);
@@ -590,12 +668,12 @@ async function renderParticipantApp() {
   }
   function watchDeadline() {
     clearTimeout(deadlineTimer);
-    const upcoming = [...(totoConfigCache?.days || []).filter(canEditTotoDay).map(day => day.lockAt), totoConfigCache?.bonusLockAt]
+    const upcoming = [...(totoConfigCache?.days || []).filter(canEditTotoDay).map(day => day.lockAt), totoConfigCache?.bonusLockAt, totoConfigCache?.run?.lockAt]
       .map(value => Date.parse(value))
       .filter(time => time > Date.now());
     if (!upcoming.length) return;
     deadlineTimer = setTimeout(() => {
-      if (showingDays() || totoTab === 'bonus') void draw();
+      if (showingDays() || totoTab === 'bonus' || totoTab === 'toernooi') void draw();
       void refreshClosedPredictions();
       watchDeadline();
     }, Math.min(2147483647, Math.min(...upcoming) - Date.now() + 10));
@@ -608,11 +686,12 @@ async function renderParticipantApp() {
       return;
     }
     const changed = JSON.stringify(totoConfigCache?.days) !== JSON.stringify(next.days);
+    const runChanged = JSON.stringify(totoConfigCache?.run) !== JSON.stringify(next.run);
     const wasBonusClosed = bonusClosed();
     const prizesChanged = totoConfigCache?.prizesEnabled !== next.prizesEnabled;
     totoConfigCache = next;
     paymentStatus.hidden = next.prizesEnabled === false;
-    if ((changed && showingDays()) || (prizesChanged && totoTab === 'klassement')
+    if ((runChanged && (totoTab === 'toernooi' || totoTab === 'openstaand')) || (changed && showingDays()) || (prizesChanged && totoTab === 'klassement')
       || (totoTab === 'bonus' && wasBonusClosed !== bonusClosed())) void draw();
     void refreshClosedPredictions();
     watchDeadline();
@@ -653,6 +732,7 @@ async function renderParticipantApp() {
       draft.confirmed = false;
       saveLocalDraft();
       queueServerDraft(day);
+      if (usesTotoRun() && regular.dataset.pool) await draw();
       return;
     }
     const index = Number(field.dataset.poolPlace);
@@ -689,6 +769,63 @@ async function renderParticipantApp() {
     const tab = event.target.closest('[data-toto-tab]'); if (tab) { totoTab = tab.dataset.totoTab; totoDayFocus = null; await draw(); return; }
     if (event.target.closest('[data-toto-close]')) { closeToto(); return; }
     if (bulkBusy) return;
+    const runAction = event.target.closest('[data-run-step], [data-run-pick], [data-run-swap], [data-run-cancel], [data-run-save]');
+    if (runAction) {
+      if (!usesTotoRun() || totoRunClosed()) { await draw(); return; }
+      const draft = getDayDraft({ id: 'tournament-run' });
+      const choices = draft.runChoices ||= {};
+      const stage = totoRunStages[runProgress.step];
+      const picked = stage ? (choices[stage.key] || []) : [];
+      const { runStep, runPick, runSwap } = runAction.dataset;
+      if (runStep !== undefined) {
+        const complete = stage && picked.length === stage.count;
+        if (Number(runStep) > runProgress.step && !complete) return;
+        runProgress.status = complete && Number(runStep) > runProgress.step
+          ? `${picked.length} ${picked.length === 1 ? stage.singular : stage.label.toLowerCase()} gekozen.` : '';
+        runProgress.step = Number(runStep);
+        runProgress.swapOut = '';
+      } else if (runSwap) {
+        runProgress.swapOut = runSwap;
+        runProgress.status = '';
+      } else if (runAction.hasAttribute('data-run-cancel')) {
+        runProgress.swapOut = '';
+      } else if (runPick && stage) {
+        const swapOut = runProgress.swapOut;
+        if (swapOut) {
+          if (picked.includes(swapOut)) choices[stage.key] = picked.map(id => id === swapOut ? runPick : id);
+          const swaps = draft.finalistSwaps ||= {};
+          const source = (choices.semifinalists || []).find(id => (swaps[id] || id) === swapOut);
+          if (source) swaps[source] = runPick;
+        } else if (picked.includes(runPick)) choices[stage.key] = picked.filter(id => id !== runPick);
+        else if (picked.length < stage.count) choices[stage.key] = [...picked, runPick];
+        else { runProgress.status = `Kies maximaal ${stage.count} namen. Haal eerst een keuze weg of wissel een naam.`; await draw(); return; }
+        runProgress.swapOut = '';
+        draft.confirmed = false;
+        runProgress.status = '';
+        saveLocalDraft();
+      } else if (runAction.hasAttribute('data-run-save')) {
+        if (!totoRunStages.every(item => choices[item.key]?.length === item.count)) return;
+        bulkBusy = true;
+        runAction.disabled = true;
+        try {
+          const entry = structuredClone(totoConfirmedEntry('tournament-run', draft));
+          await callable('totoSavePrediction', { tournamentId, ...entry });
+          if (tournamentId !== totoId()) return;
+          totoSubmitted['tournament-run'] = entry;
+          draft.confirmed = true;
+          saveLocalDraft();
+          runProgress.status = 'Toernooivoorspelling opgeslagen.';
+        } catch (error) { runProgress.status = `Opslaan niet gelukt: ${error.message}`; }
+        finally { bulkBusy = false; }
+      }
+      await draw();
+      if (runPick && !runProgress.swapOut) {
+        ($t(`[data-run-pick="${CSS.escape(runPick)}"]`, content) || $t('[role="status"]', content))?.focus();
+      } else if (runStep !== undefined || runSwap) {
+        $t('[role="status"]', content)?.focus();
+      }
+      return;
+    }
     const bulk = event.target.closest('[data-toto-save-all]');
     if (bulk) {
       try {
@@ -879,26 +1016,45 @@ async function renderAdmin() {
     <select class="toto-select" data-admin-prediction-mode>
       <option value="matches">Wedstrijden en poulevoorspellingen</option>
       <option value="poolOrder">Poule-eindstand + bonusvragen</option>
+      <option value="tournamentRun">Wedstrijden, doorgangers en toernooivoorspelling</option>
     </select></label>
     <label class="toto-label" data-pool-position-setting>Punten per juiste plaats
       <input class="toto-input" type="number" min="0" max="100" step="1" data-pool-position-points>
-    </label>`;
+    </label>
+    <div class="toto-grid" data-run-settings>
+      ${totoRunStages.map(stage => `<label class="toto-label">Punten per juiste ${stage.singular}
+        <input class="toto-input" type="number" min="0" max="100" step="1" data-run-point="${stage.key}" value="${escToto(totoRunPoints(totoConfigCache, stage))}">
+      </label>`).join('')}
+    </div>`;
   const mode = $t('[data-admin-prediction-mode]', modePanel);
   mode.value = totoConfigCache.predictionMode || 'matches';
   const placementPoints = $t('[data-pool-position-points]', modePanel);
   placementPoints.value = totoConfigCache.settings?.points?.poolPosition ?? 1;
   const matchSettings = $t('[data-admin-check="prediction.winner"]', modal).closest('.toto-admin-step');
   const pointSettings = $t('[data-admin-point="winner"]', modal)?.closest('.toto-admin-step');
+  const bonusSettings = $t('#toto-bonus-json', modal).closest('.toto-admin-step');
+  const runPoints = [...modePanel.querySelectorAll('[data-run-point]')];
   $t('[data-admin-point="poolPosition"]', modal)?.closest('label')?.remove();
   matchSettings.before(modePanel);
   function showModeSettings() {
     const standingsOnly = mode.value === 'poolOrder';
-    matchSettings.hidden = standingsOnly;
-    if (pointSettings) pointSettings.hidden = standingsOnly;
+    const runOnly = mode.value === 'tournamentRun';
+    matchSettings.hidden = standingsOnly || runOnly;
+    if (pointSettings) {
+      pointSettings.hidden = standingsOnly;
+      pointSettings.querySelectorAll('[data-admin-point]').forEach(input => {
+        input.closest('label').hidden = runOnly && !['winner','advancer'].includes(input.dataset.adminPoint);
+      });
+    }
+    bonusSettings.hidden = runOnly;
+    $t('[data-run-settings]', modePanel).hidden = !runOnly;
     placementPoints.closest('label').hidden = !standingsOnly;
   }
   mode.addEventListener('change', () => {
     showModeSettings();
+    if (mode.value === 'tournamentRun' && totoConfigCache.predictionMode !== 'tournamentRun') {
+      for (const key of ['winner','advancer']) $t(`[data-admin-point="${key}"]`, modal).value = 1;
+    }
     const bonusOptions = [...modal.querySelectorAll('[data-bonus-library]')];
     if (mode.value === 'poolOrder' && !bonusOptions.some(option => option.checked)) bonusOptions.forEach(option => { option.checked = true; });
   });
@@ -940,6 +1096,13 @@ async function renderAdmin() {
         delete next.settings.points.poolPosition;
       }
       try { const custom = JSON.parse($t('#toto-bonus-json', modal)?.value || '[]'); const library = TOTO_BONUS_LIBRARY.filter(question => $t(`[data-bonus-library="${question.id}"]`, modal)?.checked); next.bonusQuestions = [...library, ...custom.filter(item => !library.some(question => question.id === item.id))]; } catch (_) { throw new Error('Bonusvragen zijn geen geldige JSON.'); }
+      if (mode.value === 'tournamentRun') {
+        if (runPoints.some(input => !input.checkValidity() || input.value === '')) throw new Error('Vul per fase 0 tot 100 punten in.');
+        next.runPoints = Object.fromEntries(runPoints.map(input => [input.dataset.runPoint, input.valueAsNumber]));
+        next.settings.prediction = { winner: true, exactScore: false, breakRun: false };
+        next.settings.pool = { winner: false, advancers: true };
+        next.bonusQuestions = [];
+      }
       return next;
     };
     const privateStart = event.target.closest('[data-admin-private-test]');
@@ -1037,6 +1200,14 @@ async function openToto() {
 function canOpenCurrentToto() {
   return totoNavVisible && totoNavId === totoId();
 }
+function updateTotoMenu() {
+  const visible = canOpenCurrentToto();
+  document.querySelectorAll('[data-toto-public-entry], [data-toto-menu-favorite]').forEach(entry => {
+    entry.hidden = !visible;
+  });
+  const favorite = $t('[data-toto-favorite]');
+  if (favorite) favorite.hidden = visible;
+}
 async function syncTotoEntry() {
   if (!TOTO_PUBLIC || privateTestId !== null) return;
   const id = totoId();
@@ -1045,8 +1216,7 @@ async function syncTotoEntry() {
     totoNavVisible = false;
     closeToto();
     totoParticipantCache = null;
-    const entry = $t('[data-toto-public-entry]');
-    if (entry) entry.hidden = true;
+    updateTotoMenu();
     const check = ++totoNavCheck;
     if (!id) return;
     let config;
@@ -1054,8 +1224,7 @@ async function syncTotoEntry() {
     if (check !== totoNavCheck || id !== totoId()) return;
     totoNavVisible = config?.active === true && config?.published === true && config?.privateTest !== true;
   }
-  const entry = $t('[data-toto-public-entry]');
-  if (entry) entry.hidden = !canOpenCurrentToto();
+  updateTotoMenu();
 }
 function installToto() {
   addTotoStyles();
