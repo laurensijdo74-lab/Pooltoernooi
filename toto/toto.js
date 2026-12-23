@@ -23,6 +23,10 @@ let totoPopularity = {};
 const totoDraftTimers = {};
 const totoDraftWrites = {};
 const totoReminded = new Set();
+const totoJoinNoticesSeen = new Set();
+const totoJoinedTournaments = new Set();
+let totoJoinNotice = null;
+let totoJoinChecking = false;
 const totoRunStages = [
   { key: 'semifinalists', count: 10, label: 'Halvefinalisten', singular: 'halvefinalist', points: 5 },
   { key: 'finalists', count: 5, label: 'Finalisten', singular: 'finalist', points: 5 },
@@ -102,6 +106,7 @@ function newConfig(tournament) {
     tournamentId: String(tournament?.id || totoId()),
     locatieId: String(tournament?.locatieId || ''), active: false, published: false,
     prizesEnabled: true,
+    showJoinNotice: false,
     predictionMode: 'matches',
     title: 'POOL LIVE TOTO', version: 1, settings: defaultSettings(),
     days, bonusQuestions: [], rulesText: 'De TOTO-regels staan in deze informatieknop en zijn gebaseerd op de instellingen van dit toernooi.'
@@ -1073,6 +1078,13 @@ async function renderAdmin(message = '') {
   prizesCheckbox.checked = totoConfigCache.prizesEnabled !== false;
   prizesSetting.append(prizesCheckbox, ' Prijzenklassement gebruiken');
   $t('[data-admin-check="active"]', modal).closest('label').after(prizesSetting);
+  const inviteSetting = document.createElement('label');
+  inviteSetting.className = 'toto-check';
+  const inviteCheckbox = document.createElement('input');
+  inviteCheckbox.type = 'checkbox';
+  inviteCheckbox.checked = totoConfigCache.showJoinNotice === true;
+  inviteSetting.append(inviteCheckbox, ' Eenmalige uitnodiging tonen in Kijken');
+  prizesSetting.after(inviteSetting);
   const modePanel = document.createElement('div');
   modePanel.className = 'toto-admin-step';
   modePanel.innerHTML = `<label class="toto-label">TOTO-variant
@@ -1148,6 +1160,7 @@ async function renderAdmin(message = '') {
     const readConfig = published => {
       const next = structuredClone(totoConfigCache); next.active = !!$t('[data-admin-check="active"]', modal)?.checked; next.published = published;
       next.prizesEnabled = prizesCheckbox.checked;
+      next.showJoinNotice = inviteCheckbox.checked;
       next.predictionMode = mode.value;
       next.settings = next.settings || defaultSettings(); next.settings.prediction = next.settings.prediction || {}; next.settings.pool = next.settings.pool || {}; next.settings.points = next.settings.points || defaultPoints();
       modal.querySelectorAll('[data-admin-check]').forEach(input => { const parts = input.dataset.adminCheck.split('.'); let target = next.settings; if (parts.length === 2) { target[parts[0]] = target[parts[0]] || {}; target[parts[0]][parts[1]] = input.checked; } });
@@ -1215,6 +1228,7 @@ async function renderAdmin(message = '') {
 }
 async function openToto() {
   addTotoStyles();
+  closeTotoJoinNotice();
   if (privateTestId !== null) {
     if (!isValidTotoId(privateTestId)) throw new Error('Ongeldige proeflink.');
     const fb = await firebaseToto();
@@ -1263,6 +1277,71 @@ async function openToto() {
 function canOpenCurrentToto() {
   return totoNavVisible && totoNavId === totoId();
 }
+function totoJoinNoticeKey(id) {
+  return `pool-live-toto-join-seen:${onlineConfig().firebase?.projectId || location.host}:${id}`;
+}
+function canShowTotoJoinNotice(id) {
+  if (!id || id !== totoId() || !canOpenCurrentToto() || totoConfigCache?.showJoinNotice !== true
+    || !totoConfigCache.active || !totoConfigCache.published || totoConfigCache.privateTest
+    || document.hidden || document.fullscreenElement || !$t('#main') || totoJoinNotice
+    || $t('#pool-live-toto-modal, #poolLiveLotingPopup, #poolLiveUpdateNotice, #poolLiveMenu, html.tv-recap-active')) return false;
+  const key = totoJoinNoticeKey(id);
+  if (totoJoinNoticesSeen.has(key)) return false;
+  try { return localStorage.getItem(key) !== '1'; } catch (_) { return false; }
+}
+function closeTotoJoinNotice() {
+  const notice = totoJoinNotice;
+  if (!notice) return;
+  totoJoinNotice = null;
+  if (notice.open) notice.close();
+  notice.remove();
+}
+async function maybeShowTotoJoinNotice(id) {
+  if (totoJoinChecking || !canShowTotoJoinNotice(id)) return;
+  totoJoinChecking = true;
+  try {
+    const fb = await firebaseToto();
+    await fb.auth.authStateReady();
+    if (!canShowTotoJoinNotice(id)) return;
+    const user = fb.auth.currentUser;
+    if (user && !user.isAnonymous) {
+      const membershipKey = JSON.stringify([id, totoConfigCache.resetEpoch ?? 0, user.uid]);
+      if (totoJoinedTournaments.has(membershipKey)) return;
+      const { participant } = await callable('totoGetParticipant', { tournamentId: id });
+      if (participant) { totoJoinedTournaments.add(membershipKey); return; }
+      if (user.uid !== fb.auth.currentUser?.uid || !canShowTotoJoinNotice(id)) return;
+    }
+    const notice = document.createElement('dialog');
+    if (typeof notice.showModal !== 'function') return;
+    notice.className = 'toto-reminder';
+    notice.setAttribute('aria-labelledby', 'toto-join-title');
+    notice.innerHTML = `<h3 id="toto-join-title">Doe mee met de TOTO</h3>
+      <p>Voorspel de uitslagen voor ${escToto(window.__pool?.T?.naam || 'dit toernooi')}.</p>
+      <div class="toto-float-actions"><button type="button" class="toto-btn" data-join-dismiss autofocus>Niet nu</button>
+      <button type="button" class="toto-btn primary" data-join-open>Open TOTO</button></div>`;
+    notice.addEventListener('keydown', event => { if (event.key === 'Escape') event.stopPropagation(); });
+    notice.addEventListener('close', () => { if (totoJoinNotice === notice) closeTotoJoinNotice(); });
+    $t('[data-join-dismiss]', notice).addEventListener('click', closeTotoJoinNotice);
+    $t('[data-join-open]', notice).addEventListener('click', () => {
+      closeTotoJoinNotice();
+      if (totoId() === id) openToto().catch(error => alert(error.message || error));
+    });
+    document.body.appendChild(notice);
+    const key = totoJoinNoticeKey(id);
+    try {
+      if (localStorage.getItem(key) === '1') { notice.remove(); return; }
+      localStorage.setItem(key, '1');
+      notice.showModal();
+    } catch (_) {
+      notice.remove();
+      return;
+    }
+    totoJoinNotice = notice;
+    totoJoinNoticesSeen.add(key);
+  } catch (_) {
+    // Een tijdelijke storing mag Kijken niet onderbreken.
+  } finally { totoJoinChecking = false; }
+}
 function updateTotoMenu() {
   const visible = canOpenCurrentToto();
   document.querySelectorAll('[data-toto-public-entry], [data-toto-menu-favorite]').forEach(entry => {
@@ -1275,6 +1354,7 @@ async function syncTotoEntry() {
   if (!TOTO_PUBLIC || privateTestId !== null) return;
   const id = totoId();
   if (totoNavId !== id) {
+    closeTotoJoinNotice();
     totoNavId = id;
     totoNavVisible = false;
     closeToto();
@@ -1288,6 +1368,7 @@ async function syncTotoEntry() {
     totoNavVisible = config?.active === true && config?.published === true && config?.privateTest !== true;
   }
   updateTotoMenu();
+  await maybeShowTotoJoinNotice(id);
 }
 function installToto() {
   addTotoStyles();
