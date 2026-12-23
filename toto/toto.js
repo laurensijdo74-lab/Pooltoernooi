@@ -54,8 +54,12 @@ async function firebaseToto() {
   return totoFirebase;
 }
 async function callable(name, data) {
+  const expectedResetEpoch = totoConfigCache?.resetEpoch ?? 0;
   const fb = await firebaseToto();
-  return (await fb.httpsCallable(fb.functions, name)(data)).data;
+  const options = name === 'totoResetTournament' ? { timeout: 125000 } : undefined;
+  return (await fb.httpsCallable(fb.functions, name, options)({
+    expectedResetEpoch, ...data
+  })).data;
 }
 async function ensureAnonymous() {
   const fb = await firebaseToto();
@@ -256,30 +260,38 @@ function shownDayPrediction(day) {
 function canEditTotoDay(day) {
   return !!day && !dayLocked(day);
 }
+function totoLocalDraftKey(uid) {
+  const epoch = totoConfigCache?.resetEpoch ?? 0;
+  return `pool-live-toto-draft:${totoId()}:${uid}${epoch > 0 ? ':' + epoch : ''}`;
+}
 function saveLocalDraft() {
   const fb = totoFirebase; const user = fb?.auth?.currentUser; if (!user) return;
-  localStorage.setItem(`pool-live-toto-draft:${totoId()}:${user.uid}`, JSON.stringify({ savedAt: new Date().toISOString(), data: totoDraft }));
+  localStorage.setItem(totoLocalDraftKey(user.uid), JSON.stringify({ savedAt: new Date().toISOString(), data: totoDraft }));
 }
 function queueServerDraft(day) {
   if (!canEditTotoDay(day)) return;
   const tournamentId = totoId();
+  const expectedResetEpoch = totoConfigCache?.resetEpoch ?? 0;
   clearTimeout(totoDraftTimers[day.id]);
   totoDraftTimers[day.id] = setTimeout(async () => {
-    if (tournamentId !== totoId() || !canEditTotoDay(totoConfigCache?.days?.find(item => item.id === day.id))) return;
+    if (tournamentId !== totoId() || expectedResetEpoch !== (totoConfigCache?.resetEpoch ?? 0)
+      || !canEditTotoDay(totoConfigCache?.days?.find(item => item.id === day.id))) return;
     const draft = getDayDraft(day);
-    const entry = structuredClone({ tournamentId, dayKey: day.id, predictions: draft.predictions,
+    const entry = structuredClone({ tournamentId, expectedResetEpoch, dayKey: day.id, predictions: draft.predictions,
       poolPredictions: draft.poolPredictions, bonusAnswers: draft.bonusAnswers,
       confirmed: false, clientSavedAt: new Date().toISOString() });
     const write = Promise.allSettled([totoDraftWrites[day.id]]).then(() => callable('totoSavePrediction', entry));
     totoDraftWrites[day.id] = write;
     try { await write; }
-    catch (_) { if (tournamentId === totoId()) saveLocalDraft(); }
+    catch (_) {
+      if (tournamentId === totoId() && expectedResetEpoch === (totoConfigCache?.resetEpoch ?? 0)) saveLocalDraft();
+    }
     finally { if (totoDraftWrites[day.id] === write) delete totoDraftWrites[day.id]; }
   }, 700);
 }
 function loadLocalDraft() {
   const fb = totoFirebase; const user = fb?.auth?.currentUser; if (!user) return;
-  try { const raw = JSON.parse(localStorage.getItem(`pool-live-toto-draft:${totoId()}:${user.uid}`) || '{}'); totoDraft = raw.data || {}; } catch (_) { totoDraft = {}; }
+  try { const raw = JSON.parse(localStorage.getItem(totoLocalDraftKey(user.uid)) || '{}'); totoDraft = raw.data || {}; } catch (_) { totoDraft = {}; }
   for (const [id, saved] of Object.entries(totoSubmitted)) {
     if (!totoDraft[id] || totoDraft[id].confirmed) {
       totoDraft[id] = {
@@ -583,7 +595,7 @@ async function renderParticipantApp() {
   totoTab = totoDayFocus ? 'voorspellen' : 'klassement';
   totoRankMode = 'algemeen';
   const pending = pendingTotoItems(totoConfigCache || {}, totoSubmitted);
-  const reminderKey = JSON.stringify([tournamentId, totoFirebase?.auth.currentUser?.uid, pending]);
+  const reminderKey = JSON.stringify([tournamentId, totoConfigCache?.resetEpoch ?? 0, totoFirebase?.auth.currentUser?.uid, pending]);
   if (pending.length && !totoReminded.has(reminderKey)) {
     const reminder = document.createElement('dialog');
     reminder.className = 'toto-reminder';
@@ -681,7 +693,8 @@ async function renderParticipantApp() {
   const stopConfig = fb.onSnapshot(fb.doc(fb.db, 'totoConfigs', tournamentId), snapshot => {
     if (!modal.isConnected || snapshot.metadata.fromCache) return;
     const next = snapshot.data();
-    if (!next?.active || (privateTestId !== null ? next.privateTest !== true : next.published !== true)) {
+    if (!next?.active || (next.resetEpoch ?? 0) !== (totoConfigCache?.resetEpoch ?? 0)
+      || (privateTestId !== null ? next.privateTest !== true : next.published !== true)) {
       closeToto();
       return;
     }
@@ -695,7 +708,13 @@ async function renderParticipantApp() {
       || (totoTab === 'bonus' && wasBonusClosed !== bonusClosed())) void draw();
     void refreshClosedPredictions();
     watchDeadline();
-  }, () => {});
+  }, error => {
+    if (modal.isConnected && error.code === 'permission-denied') {
+      totoNavVisible = false;
+      updateTotoMenu();
+      closeToto();
+    }
+  });
   stopWatchingToto = () => { stopConfig(); clearTimeout(deadlineTimer); };
   void refreshClosedPredictions();
   watchDeadline();
@@ -997,10 +1016,54 @@ function installPaymentList(modal, tournamentId) {
   });
   return section;
 }
-async function renderAdmin() {
+function installTotoReset(modal, tournament, resetting) {
+  const tournamentId = totoId();
+  const section = document.createElement('section');
+  section.className = 'toto-admin-step';
+  section.innerHTML = `<h3>TOTO volledig resetten</h3>
+    <p>Hiermee wis je de TOTO-instellingen, deelnemers, voorspellingen, betaalregistraties en punten voor dit toernooi. De loting, wedstrijden en uitslagen blijven bewaard.</p>
+    <label class="toto-label">Typ RESET om te bevestigen
+      <input class="toto-input" data-reset-confirmation autocomplete="off" spellcheck="false">
+    </label><button type="button" class="toto-btn" data-admin-reset disabled>${resetting ? 'Reset hervatten' : 'TOTO definitief wissen'}</button>
+    <p class="toto-status" role="status" data-reset-status>${resetting ? 'De TOTO staat uit terwijl de reset wordt uitgevoerd.' : ''}</p>`;
+  $t('.toto-body', modal).appendChild(section);
+  const input = $t('[data-reset-confirmation]', section);
+  const button = $t('[data-admin-reset]', section);
+  const status = $t('[data-reset-status]', section);
+  input.addEventListener('input', () => { button.disabled = input.value !== 'RESET'; });
+  button.addEventListener('click', async () => {
+    if (input.value !== 'RESET') return;
+    button.disabled = input.disabled = true;
+    status.textContent = 'TOTO wordt gewist…';
+    try {
+      const { resetEpoch } = await callable('totoResetTournament', { tournamentId, confirmation: input.value });
+      if (tournamentId !== totoId() || !modal.isConnected) return;
+      Object.values(totoDraftTimers).forEach(clearTimeout);
+      totoDraft = {};
+      totoSubmitted = {};
+      totoConfigCache = { ...newConfig(tournament), resetEpoch, needsSetup: true };
+      await renderAdmin('TOTO is gewist. Je kunt nu een nieuwe variant instellen voordat je opnieuw publiceert.');
+    } catch (error) {
+      status.textContent = `${error.message} Blijft de reset openstaan, open de wizard opnieuw en kies Reset hervatten.`;
+      input.disabled = false;
+      button.disabled = input.value !== 'RESET';
+    }
+  });
+}
+async function renderAdmin(message = '') {
   const tournament = await loadTournamentForToto();
-  if (!totoConfigCache) totoConfigCache = newConfig(tournament || { id: totoId() });
+  const source = totoConfigCache;
+  if (source?.resetting) {
+    const modal = showModal(modalShell('TOTO-beheer · reset', ''));
+    installTotoReset(modal, tournament, true);
+    return;
+  }
+  if (!source || source.needsSetup) {
+    totoConfigCache = { ...newConfig(tournament || { id: totoId() }), ...source };
+  }
   const modal = showModal(modalShell('TOTO-beheer · wizard', adminConfigForm(totoConfigCache)));
+  if (source && !source.needsSetup) installTotoReset(modal, tournament, false);
+  if (message) $t('#toto-admin-status', modal).textContent = message;
   const paymentList = installPaymentList(modal, totoId());
   paymentList.hidden = totoConfigCache.prizesEnabled === false;
   const prizesSetting = document.createElement('label');
