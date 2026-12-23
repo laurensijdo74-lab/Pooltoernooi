@@ -6,7 +6,8 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
-<meta name="pool-release" content="2026.12.21-mobile.12">
+<!-- Verhoog de versie bij elke publicatie van Kijken. Gebruik JJJJ.MM.DD.NN. -->
+<meta name="pool-release" content="2026.12.23.01">
 <!-- Changelog en functieregister 2026.12.13-mobile.11 · mobielVolgorde, mobielSchema, mobielPlayoff, mobielTerug, mobielFavorietBlad.
      Vast op wedstrijdnummer. De uitleg van de break staat alleen bij de actuele partij.
      Bron 2026.12.13-mobile.10 SHA256 5302fa32afd755b2c8a2182fa64fa8f95d73d12628360ec3bf114930f54c3778 -->
@@ -82,12 +83,13 @@
 (function () {
   'use strict';
   var CHECK_MS = 90000;
-  var SNOOZE_MS = 15 * 60 * 1000;
   var currentVersion = '';
+  var remoteVersion = '';
+  var shownVersion = '';
+  var noticeVersion = '';
+  var storageKey = 'pool-live-update-seen:' + location.pathname.replace(/index\.html$/i, '').replace(/\/?$/, '/');
   var knownHeaders = {etag: '', modified: ''};
   var busy = false;
-  var updateFound = false;
-  var snoozedUntil = 0;
   var notice = null;
 
   // De cachebreker na een bewuste verversing hoort niet in gedeelde kijklinks.
@@ -99,17 +101,10 @@
     }
   } catch (_) { /* De kijkersapp blijft altijd bruikbaar. */ }
 
-  function fingerprint(doc) {
-    // De statische, bij openen geparste HTML wordt vastgelegd VOORDAT de
-    // wedstrijden/Firebase die pagina dynamisch vullen.
-    if (!doc || !doc.documentElement) return '';
-    var html = doc.documentElement.outerHTML;
-    var hash = 2166136261;
-    for (var i = 0; i < html.length; i++) {
-      hash ^= html.charCodeAt(i);
-      hash = Math.imul(hash, 16777619);
-    }
-    return (hash >>> 0).toString(16) + ':' + html.length;
+  function releaseVersion(doc) {
+    var meta = doc.querySelector('meta[name="pool-release"]');
+    var version = meta && meta.getAttribute('content');
+    return /^\d{4}\.\d{2}\.\d{2}\.\d{2}$/.test(version) ? version : '';
   }
 
   function deployedIndex() {
@@ -143,18 +138,23 @@
     var source = await response.text();
     if (!source.includes('id="app"') || !source.includes('pool-live-update-script')) return null;
     var doc = new DOMParser().parseFromString(source, 'text/html');
-    return {version: fingerprint(doc), headers: responseHeaders(response)};
+    return {version: releaseVersion(doc), headers: responseHeaders(response)};
   }
 
   function dismiss() {
-    snoozedUntil = Date.now() + SNOOZE_MS;
     if (notice) notice.remove();
     notice = null;
+    noticeVersion = '';
   }
 
   function showNotice() {
-    if (!updateFound || document.hidden || Date.now() < snoozedUntil || notice) return;
+    if (document.hidden || remoteVersion <= currentVersion || remoteVersion <= shownVersion) return;
+    try {
+      if (remoteVersion <= (localStorage.getItem(storageKey) || '')) return;
+    } catch (_) { /* Onthoud het in dit venster als opslag is geblokkeerd. */ }
+    dismiss();
     notice = document.createElement('aside');
+    noticeVersion = remoteVersion;
     notice.id = 'poolLiveUpdateNotice';
     notice.setAttribute('role', 'status');
     notice.setAttribute('aria-live', 'polite');
@@ -170,13 +170,13 @@
       location.replace(url.href);
     });
     document.body.appendChild(notice);
+    shownVersion = noticeVersion;
+    try { localStorage.setItem(storageKey, shownVersion); } catch (_) {}
   }
 
   async function checkForUpdate() {
-    if (busy || updateFound || document.hidden || (navigator.onLine === false)) {
-      if (updateFound) showNotice();
-      return;
-    }
+    if (busy || document.hidden) return;
+    if (navigator.onLine === false) return;
     busy = true;
     try {
       var shouldDownload = !knownHeaders.etag && !knownHeaders.modified;
@@ -188,36 +188,29 @@
           shouldDownload = !head.ok || !sameHeaders(responseHeaders(head), knownHeaders);
         } catch (_) { shouldDownload = true; }
       }
-      if (!shouldDownload) return;
+      if (!shouldDownload) { showNotice(); return; }
       var remote = await remoteHtml();
       if (!remote || !remote.version) return;
       knownHeaders = remote.headers;
-      if (remote.version !== currentVersion) {
-        updateFound = true;
-        showNotice();
-      }
+      remoteVersion = remote.version;
+      if (notice && remoteVersion < noticeVersion) dismiss();
+      showNotice();
     } catch (_) {
       // Geen storende melding bij tijdelijk offline zijn of netwerkfouten.
     } finally { busy = false; }
   }
 
   function start() {
-    currentVersion = fingerprint(document);
+    currentVersion = releaseVersion(document);
     if (!currentVersion) return;
     // De eerste check vangt ook een commit op die tijdens het laden is gepubliceerd.
     setTimeout(checkForUpdate, 5000);
-    setInterval(function () {
-      if (updateFound) showNotice();
-      else checkForUpdate();
-    }, CHECK_MS);
+    setInterval(checkForUpdate, CHECK_MS);
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) { if (updateFound) showNotice(); else checkForUpdate(); }
+      if (!document.hidden) checkForUpdate();
     });
     window.addEventListener('online', checkForUpdate);
-    window.addEventListener('focus', function () {
-      if (updateFound) showNotice();
-      else checkForUpdate();
-    });
+    window.addEventListener('focus', checkForUpdate);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, {once: true});
