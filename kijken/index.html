@@ -7533,7 +7533,20 @@ async function start() {
   if (!opgeslagen && !publiekGeladen) bewaarNu();
   if (!UI.opslag.ok) setTimeout(() => toast('Let op: de browser laat geen automatisch bewaren toe. Gebruik “Bewaar als bestand”.', true), 600);
 }
-window.__pool = { get T() { return T; }, set T(v) { T = v; }, UI, ACT, CHG, render, commit, P };
+function totoActieveSpeeldag(startedDays = []) {
+  if (!UI.viewer || !T?.plan?.dagen?.length) return null;
+  const today = poolLiveVandaag();
+  const active = day => {
+    if (day.datum !== today) return false;
+    const status = dagStatus(day.ronde, day.poule);
+    return status.code === 'bezig' || status.code === 'playoff'
+      || (status.code === 'open' && startedDays.includes(day.ronde + '-' + day.poule));
+  };
+  const selected = UI.dag && T.plan.dagen.find(day => day.ronde === UI.dag.key && String(day.poule) === String(UI.dag.nr));
+  const day = selected && active(selected) ? selected : T.plan.dagen.find(active);
+  return day ? day.ronde + '-' + day.poule : null;
+}
+window.__pool = { get T() { return T; }, set T(v) { T = v; }, UI, ACT, CHG, render, commit, P, totoActieveSpeeldag };
 document.addEventListener('DOMContentLoaded', start);
 
 
@@ -8068,6 +8081,14 @@ init();
   if(b&&!b.disabled){if(e.cancelable)e.preventDefault();b.click();}
  },{passive:false});
 })();
+</script>
+<script src="../toto/push-config.js?v=20261223-rc1"></script>
+<script type="module" src="../toto/pool-live-push.js?v=20261223-rc1"></script>
+<script type="module" src="../toto/toto.js?v=20261223-rc3" data-pool-toto></script>
+<script>
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./kijken-sw.js').catch(() => {}));
+}
 </script>
 </body>
 </html>
