@@ -6,7 +6,7 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>Pooltoernooi Beheer</title>
-<meta name="pool-build" content="2026.12.13.2">
+<meta name="pool-build" content="2026.12.23.2">
 <meta name="pool-source-build" content="2026.12.13.1"><meta name="pool-source-sha256" content="0138472165bf18bede6b02db258a95d28969a611061ce86a4c2b5274b47e10d4">
 <!-- Functieregister 2026.12.13.2 · mmWisselpaar, ADMIN_FAQ, ADMIN_CHANGELOG.
      BMW controleert voorrang bij tonen en aantikken binnen het actieve wedstrijdblok. -->
@@ -1515,6 +1515,12 @@ label.btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; 
 </style>
 
 <style id="beheer-wissel-update">
+.mm-menu{position:relative;margin-left:auto}
+.mm-menu summary{cursor:pointer;list-style:none}
+.mm-menu summary::-webkit-details-marker{display:none}
+.mm-menu-panel{position:absolute;z-index:2;right:0;top:calc(100% + 6px);width:min(190px,65vw);padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 18px #0005}
+.mm-menu-panel .ma-tile{background:var(--ma-panel,var(--surface2));color:var(--ma-ink,var(--ink));border-color:var(--ma-line,var(--line));min-height:0}
+
 .wissel-kaart{padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);overflow-wrap:anywhere}
 .wissel-kaart b,.wissel-kaart small{display:block}
 .wissel-kaart b{font-size:1.13rem}
@@ -3848,7 +3854,7 @@ function tabsVoorWeergave() {
 }
 function navHtml() {
   const open = alleDagen().filter(d => P.rondeGeloot(T, d.ronde) && dagStatus(d.ronde, d.poule).code === 'playoff').length;
-  return '<nav class="nav noprint" aria-label="Hoofdmenu"><div class="nav-in">' + (UI.viewer ? '' : '<div class="admin-menu-wrap"><button class="admin-menu-button" data-act="admin-menu" aria-label="Beheermenu" aria-expanded="'+!!UI.adminMenu+'">☰</button>'+(UI.adminMenu ? '<div class="admin-menu-panel"><button type="button" data-act="admin-menu" aria-label="Menu sluiten">✕ Sluiten / terug naar beheer</button><button data-act="admin-new">＋ Nieuw toernooi<small>Begeleide start</small></button><button data-act="admin-all">🏆 Alle toernooien<small>Wisselen en beheren</small></button><button data-act="admin-settings">⚙ Instellingen</button><button data-act="admin-themes">🎨 Thema’s<small>Ook tijdens het toernooi</small></button><button data-act="admin-faq">❔ Hulp & FAQ<small>Zoek uitleg over alle beheerfuncties</small></button><button data-act="admin-tv-recap">TV-weergave / Recap<small>Normaal, per ronde of hele toernooi</small></button><button data-act="admin-changelog">◷ Versie &amp; changelog<small>Beheer '+BEHEER_VERSIE+'</small></button></div>' : '')+'</div>') + tabsVoorWeergave().map(t =>
+  return '<nav class="nav noprint" aria-label="Hoofdmenu"><div class="nav-in">' + (UI.viewer ? '' : '<div class="admin-menu-wrap"><button class="admin-menu-button" data-act="admin-menu" aria-label="Beheermenu" aria-expanded="'+!!UI.adminMenu+'">☰</button>'+(UI.adminMenu ? '<div class="admin-menu-panel"><button type="button" data-act="admin-menu" aria-label="Menu sluiten">✕ Sluiten / terug naar beheer</button><button data-act="admin-new">＋ Nieuw toernooi<small>Begeleide start</small></button><button data-act="admin-all">🏆 Alle toernooien<small>Wisselen en beheren</small></button><button data-act="admin-settings">⚙ Instellingen</button><button type="button" data-toto-open>🎱 TOTO<small>Voorspellingen en beheer</small></button><button data-act="admin-themes">🎨 Thema’s<small>Ook tijdens het toernooi</small></button><button data-act="admin-faq">❔ Hulp & FAQ<small>Zoek uitleg over alle beheerfuncties</small></button><button data-act="admin-tv-recap">TV-weergave / Recap<small>Normaal, per ronde of hele toernooi</small></button><button data-act="admin-changelog">◷ Versie &amp; changelog<small>Beheer '+BEHEER_VERSIE+'</small></button></div>' : '')+'</div>') + tabsVoorWeergave().map(t =>
     '<button data-act="tab" data-tab="' + t[0] + '"' + (UI.tab === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + (t[0] === 'dag' && open ? '<span class="badge" title="Play-off nodig">' + open + '</span>' : '') + '</button>').join('') + '</div></nav>';
 }
 
@@ -5370,7 +5376,7 @@ function mmRender(){
  const karroesel=/karroesel/i.test(loc.naam||'')||(!loc.naam&&loc.thema==='karroesel');
  const logo=karroesel?karroeselFlyerLogo.src:loc.logo;
  const mmLogo=logo?'<img alt="Logo '+esc(loc.naam)+'" src="'+esc(logo)+'">':/vue/i.test(loc.naam||'')?'<span class="mm-vue-logo"><small>CAFÉ</small><i>Vue<span>Grandige</span></i></span>':'<span aria-hidden="true" style="font-size:28px">🎱</span>';
- const head='<div class="mm-head"><b>Wedstrijdmodus</b><button class="btn sec sm" id="mm-exit">Speeldag</button></div><div class="mm-hero'+(karroesel?' mm-karroesel':'')+'"><div class="mm-hero-logo">'+mmLogo+'</div><div class="mm-hero-center"><h2>'+esc(UI.dag.key==='FIN'?'Finale':rondePoule(UI.dag.key,UI.dag.nr))+'</h2><div class="mm-hero-label">'+esc(T.naam)+'</div></div></div>';
+ const head='<div class="mm-head"><b>Wedstrijdmodus</b><details class="mm-menu"><summary class="btn sec sm">Menu</summary><div class="mm-menu-panel">'+maTotoTile()+'</div></details><button class="btn sec sm" id="mm-exit">Speeldag</button></div><div class="mm-hero'+(karroesel?' mm-karroesel':'')+'"><div class="mm-hero-logo">'+mmLogo+'</div><div class="mm-hero-center"><h2>'+esc(UI.dag.key==='FIN'?'Finale':rondePoule(UI.dag.key,UI.dag.nr))+'</h2><div class="mm-hero-label">'+esc(T.naam)+'</div></div></div>';
  const finalAward=UI.dag.key==='FIN'?awardState():null;
  const tr=mmTransition&&mmTransition.id===T.id&&mmTransition.day===UI.dag.key+':'+UI.dag.nr?mmTransition:null;
  const remain=tr?Math.max(0,Math.ceil((tr.end-Date.now())/1000)):0;
@@ -5533,7 +5539,10 @@ function maHome(){const d=maTarget(),step=volgendeStap(),award=awardState();let 
  const extra=act==='tab'?' data-tab="spelers"':act==='naar-loting'?' data-key="'+esc(step.key)+'"':'';
  const tiles=[['shuffle','Loting','Poules en scheidsrechters','tab','loting'],['calendar','Speeldagen','Programma en uitslagen','tab','dag'],['trophy','Standen','Ranglijsten en play-offs','tab','standen'],['users','Deelnemers','Spelers en koppels','tab','spelers'],['clock','Planning','Speeldata en tijden','tab','planning'],['settings','Instellingen','Toernooi, uiterlijk en opslag','admin-settings',''],['tv','TV-weergave','Normaal / terugblik','admin-tv-recap',''],['award','Prijsuitreiking',award?'Eindstand en bediening':'Na definitieve eindstand','mobile-award','']];
  const tile=([ic,t,sub,a,tab])=>'<button class="ma-tile" data-act="'+a+'"'+(tab?' data-tab="'+tab+'"':'')+(a==='mobile-award'&&!award?' disabled':'')+'>'+maIcon(ic)+'<strong>'+esc(t)+'</strong><small>'+esc(sub)+'</small></button>';
- return '<div class="mobile-app-home"><div class="ma-intro"><h2>Hoofdmenu</h2><small>'+P.actief(T).length+' deelnemers</small></div><button class="ma-primary" data-act="'+act+'"'+extra+'><span class="ma-primary-top">'+maIcon(ico)+'<span><strong>'+esc(title)+'</strong><small>'+esc(desc)+'</small></span>'+maIcon('chevron')+'</span>'+(detail?'<span class="ma-detail">'+detail+'</span>':'')+'<span class="ma-cta">'+esc(cta)+'</span></button><div class="ma-grid">'+tiles.map(tile).join('')+'</div><div class="ma-secondary"><button class="btn sec" data-act="mobile-progress">Toernooivoortgang '+maIcon('chevron')+'</button><button class="btn sec" data-act="admin-all">Toernooibeheer '+maIcon('chevron')+'</button><button class="btn sec" data-act="admin-new">Nieuw toernooi '+maIcon('chevron')+'</button><button class="btn sec" data-act="admin-themes">Thema wijzigen '+maIcon('chevron')+'</button><button class="btn sec" data-act="tab" data-tab="regels">Regels '+maIcon('chevron')+'</button><button class="btn sec" data-act="ga-gegevens">Opslag &amp; back-up '+maIcon('chevron')+'</button><button class="btn sec" data-act="admin-faq">Hulp &amp; FAQ '+maIcon('chevron')+'</button><button class="btn sec" data-act="admin-changelog">Versie &amp; changelog '+maIcon('chevron')+'</button><button class="btn sec" data-act="mobile-classic">Klassieke beheerweergave '+maIcon('chevron')+'</button></div><div class="ma-build">Beheer · '+BEHEER_VERSIE+'</div></div>'}
+ return '<div class="mobile-app-home"><div class="ma-intro"><h2>Hoofdmenu</h2><small>'+P.actief(T).length+' deelnemers</small></div><button class="ma-primary" data-act="'+act+'"'+extra+'><span class="ma-primary-top">'+maIcon(ico)+'<span><strong>'+esc(title)+'</strong><small>'+esc(desc)+'</small></span>'+maIcon('chevron')+'</span>'+(detail?'<span class="ma-detail">'+detail+'</span>':'')+'<span class="ma-cta">'+esc(cta)+'</span></button><div class="ma-grid">'+tiles.map(tile).join('')+maTotoTile()+'</div><div class="ma-secondary"><button class="btn sec" data-act="mobile-progress">Toernooivoortgang '+maIcon('chevron')+'</button><button class="btn sec" data-act="admin-all">Toernooibeheer '+maIcon('chevron')+'</button><button class="btn sec" data-act="admin-new">Nieuw toernooi '+maIcon('chevron')+'</button><button class="btn sec" data-act="admin-themes">Thema wijzigen '+maIcon('chevron')+'</button><button class="btn sec" data-act="tab" data-tab="regels">Regels '+maIcon('chevron')+'</button><button class="btn sec" data-act="ga-gegevens">Opslag &amp; back-up '+maIcon('chevron')+'</button><button class="btn sec" data-act="admin-faq">Hulp &amp; FAQ '+maIcon('chevron')+'</button><button class="btn sec" data-act="admin-changelog">Versie &amp; changelog '+maIcon('chevron')+'</button><button class="btn sec" data-act="mobile-classic">Klassieke beheerweergave '+maIcon('chevron')+'</button></div><div class="ma-build">Beheer · '+BEHEER_VERSIE+'</div></div>'}
+function maTotoTile(){
+ return '<button type="button" class="ma-tile" data-toto-open><span class="ma-ico" aria-hidden="true">🎱</span><strong>TOTO</strong><small>Voorspellingen en beheer</small></button>';
+}
 function maBack(){if(UI.tab==='overzicht')return '';const label=UI.tab==='voortgang'?'Toernooivoortgang':UI.tab==='instellingen'?'Instellingen':UI.tab==='spelers'?'Deelnemers':(TABS.find(x=>x[0]===UI.tab)?.[1]||'Beheer');return '<div class="mobile-app-back noprint"><button class="btn sec" data-act="mobile-home">← Hoofdmenu</button><b>'+esc(label)+'</b></div>'}
 function maBottom(){return '<nav class="admin-bottom-nav noprint" aria-label="Mobiele appnavigatie">'+[['home','Home','mobile-home',UI.tab==='overzicht',false],['play','Wedstrijd','mobile-match',UI.matchMode,!maTarget()],['calendar','Speeldag','mobile-days',UI.tab==='dag'&&!UI.matchMode,false],['help','Hulp','mobile-help',false,false]].map(([ic,label,a,cur,off])=>'<button data-act="'+a+'"'+(cur?' aria-current="page"':'')+(off?' disabled':'')+'>'+maIcon(ic)+esc(label)+'</button>').join('')+'</nav>'}
 
@@ -5889,7 +5898,9 @@ function adminFaq(){
  }input.addEventListener('input',draw);overlay.querySelector('#faq-close').onclick=()=>overlay.remove();overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove()});const onKey=e=>{if(e.key==='Escape'){overlay.remove();document.removeEventListener('keydown',onKey)}};document.addEventListener('keydown',onKey);overlay.querySelector('#faq-close').addEventListener('click',()=>document.removeEventListener('keydown',onKey));draw();input.focus();
 }
 const ADMIN_CATALOG_KEY='pooltoernooi.admin.catalog.v1';
-const ADMIN_CHANGELOG=[['2026-12-13','Versie 2026.12.13.2 · Nu spelen werkt binnen het actieve blok. Na de pauze is voorrang weer mogelijk. Kijken houdt open wedstrijden onder Programma, ook na herstel van een uitslag.'],
+const ADMIN_CHANGELOG=[
+['2026-12-23','Pool Live TOTO staat in het hoofdmenu van Beheer en in het menu van de wedstrijdmodus (BMW). Stel voorspellingen, bonusvragen en het prijzenklassement per toernooi in. Publiceer TOTO vanuit de wizard voor het gekozen openbare toernooi.'],
+['2026-12-13','Versie 2026.12.13.2 · Nu spelen werkt binnen het actieve blok. Na de pauze is voorrang weer mogelijk. Kijken houdt open wedstrijden onder Programma, ook na herstel van een uitslag.'],
 ['2026-12-13','Versie 2026.12.13.1 · In BMW kun je via Nu spelen de volgende wedstrijd voor laten gaan. Daarna komt de overgeslagen partij aan de beurt. Het overzicht blijft op de oorspronkelijke volgorde. Met Terugzetten annuleer je de keuze vóór de uitslag. BMW toont bij Karroesel het rode cafélogo.'],
 ['2026-12-12','Versie 2026.12.12.9 · De pauze in de wedstrijdmodus duurt standaard 15 minuten. Met Beëindig pauze hervat je eerder. Kijken tv.9 laat de hapjes en drankjes bij Karroesel per pauzebeeld afnemen en vult ze daarna weer aan.'],
 ['2026-12-12','Versie 2026.12.12.8 · Kijken tv.8 toont bij Karroesel de bar met gehaktballetjes tijdens de pauze. Vue houdt het beeld met shotglaasjes. De pauzebediening en de wisseling om de 30 seconden blijven gelijk.'],
@@ -7203,6 +7214,6 @@ window.POOL_ONLINE = api;
 window.dispatchEvent(new CustomEvent('pool-online-ready', { detail: api }));
 init();
 </script>
-<script type="module" src="./toto/toto.js?v=20261223-rc3" data-pool-toto data-toto-kijken="./kijken/"></script>
+<script type="module" src="./toto/toto.js?v=20261223-menu" data-pool-toto data-toto-kijken="./kijken/"></script>
 </body>
 </html>

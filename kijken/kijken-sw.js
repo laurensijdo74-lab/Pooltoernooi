@@ -1,4 +1,4 @@
-const CACHE = 'pool-live-kijken-shell-20261223-02';
+const CACHE = 'pool-live-kijken-shell-20261223-03';
 const SHELL = new URL('./index.html', self.location.href).href;
 
 self.addEventListener('install', event => {

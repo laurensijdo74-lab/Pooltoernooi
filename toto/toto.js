@@ -143,8 +143,6 @@ function addTotoStyles() {
   if ($t('#pool-live-toto-styles')) return;
   const style = document.createElement('style'); style.id = 'pool-live-toto-styles';
   style.textContent = `
-    #pool-live-toto-button{position:fixed;right:16px;bottom:64px;z-index:2147482000;border:1px solid #d5a84c;border-radius:999px;background:linear-gradient(135deg,#251b34,#8b5a16);color:#ffe7a4;padding:11px 16px;font:800 14px system-ui;box-shadow:0 6px 24px #0006;cursor:pointer}
-    #pool-live-toto-button.toto-alert::after{content:'';display:inline-block;width:9px;height:9px;margin-left:7px;border-radius:50%;background:#ff4e59;box-shadow:0 0 0 3px #ff4e5933}
     #pool-live-toto-modal{position:fixed;inset:0;z-index:2147482500;background:#100b18cc;display:flex;align-items:center;justify-content:center;padding:12px;font-family:system-ui,sans-serif;color:#f8f2ff}
     .toto-card{width:min(980px,100%);max-height:min(94vh,900px);overflow:auto;background:linear-gradient(145deg,#21172c,#14111d);border:1px solid #d5a84c;border-radius:20px;box-shadow:0 20px 70px #000a}.toto-head{padding:18px 20px;border-bottom:1px solid #ffffff20;display:flex;gap:14px;align-items:center;justify-content:space-between}.toto-head h2{margin:0;color:#ffe4a0}.toto-close{border:0;background:#ffffff16;color:#fff;border-radius:9px;padding:8px 12px;font-size:18px;cursor:pointer}.toto-body{padding:18px 20px}.toto-tabs{display:flex;gap:7px;overflow:auto;margin-bottom:16px}.toto-tab,.toto-btn{border:1px solid #d5a84c66;background:#ffffff10;color:#fff;border-radius:9px;padding:9px 12px;cursor:pointer;font-weight:700}.toto-tab.active,.toto-btn.primary{background:#a86f1d;color:#fff2c7;border-color:#e5c16b}.toto-btn:disabled{opacity:.5;cursor:not-allowed}.toto-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.toto-section{border:1px solid #ffffff1e;border-radius:13px;padding:14px;background:#ffffff08;margin-bottom:13px}.toto-section h3{margin:0 0 10px;color:#ffe1a0}.toto-match{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;border-top:1px solid #ffffff16;padding:10px 0}.toto-match:first-child{border-top:0}.toto-team{border:1px solid #ffffff25;background:#fff1;border-radius:8px;padding:9px;text-align:left;color:#fff;cursor:pointer}.toto-team.selected{border-color:#e5c16b;background:#a86f1d;color:#fff6d5}.toto-small{font-size:12px;color:#cfc5d7}.toto-input,.toto-select{width:100%;box-sizing:border-box;background:#0e0b14;color:#fff;border:1px solid #ffffff35;border-radius:8px;padding:9px}.toto-label{display:block;font-size:13px;color:#e5d7bc;margin:8px 0 4px}.toto-status{padding:9px 11px;border-radius:8px;background:#ffffff0d;color:#dfd4e5;margin:8px 0}.toto-good{color:#8ee2a5}.toto-warn{color:#ffd27a}.toto-bad{color:#ff9b9b}.toto-rank{display:grid;grid-template-columns:42px 1fr auto auto;gap:10px;padding:9px;border-bottom:1px solid #ffffff16}.toto-float-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.toto-admin-step{border-left:3px solid #d5a84c;padding-left:13px;margin:14px 0}.toto-check{display:flex;gap:8px;align-items:center;margin:8px 0}.toto-check input{accent-color:#d5a84c}@media(max-width:600px){#pool-live-toto-button{right:10px;bottom:54px}.toto-body{padding:13px}.toto-match{grid-template-columns:1fr}.toto-match>span{display:none}}
     #pool-live-toto-modal .toto-input,#pool-live-toto-modal .toto-select{background:#0e0b14 !important;color:#fff !important;border-color:#ffffff55 !important;opacity:1}.toto-input::selection,.toto-select::selection{background:#a86f1d;color:#fff}
@@ -1036,30 +1034,19 @@ async function openToto() {
   if (!totoParticipantCache) { showModal(modalShell('POOL LIVE TOTO', nicknameBody())); return; }
   await renderParticipantApp();
 }
-async function addTotoButton() {
-  if (!$t('body') || !totoId() || $t('#pool-live-toto-button')) return;
-  if (TOTO_PUBLIC && privateTestId === null && !totoNavVisible) return;
-  addTotoStyles();
-  const button = document.createElement('button'); button.id = 'pool-live-toto-button'; button.textContent = '🎱 TOTO'; button.title = isAdminPage() ? 'TOTO-beheer openen' : 'POOL LIVE TOTO openen';
-  button.addEventListener('click', () => openToto().catch(error => alert(error.message || error))); document.body.appendChild(button);
-  if (privateTestId !== null) {
-    button.textContent = '🎱 TOTO PROEF';
-  }
+function canOpenCurrentToto() {
+  return totoNavVisible && totoNavId === totoId();
 }
 async function syncTotoEntry() {
-  if (!TOTO_PUBLIC || privateTestId !== null) {
-    await addTotoButton();
-    addTotoNavigationButton();
-    return;
-  }
+  if (!TOTO_PUBLIC || privateTestId !== null) return;
   const id = totoId();
   if (totoNavId !== id) {
     totoNavId = id;
     totoNavVisible = false;
     closeToto();
     totoParticipantCache = null;
-    $t('#pool-live-toto-button')?.remove();
-    $t('[data-toto-navigation]')?.remove();
+    const entry = $t('[data-toto-public-entry]');
+    if (entry) entry.hidden = true;
     const check = ++totoNavCheck;
     if (!id) return;
     let config;
@@ -1067,19 +1054,12 @@ async function syncTotoEntry() {
     if (check !== totoNavCheck || id !== totoId()) return;
     totoNavVisible = config?.active === true && config?.published === true && config?.privateTest !== true;
   }
-  await addTotoButton();
-  addTotoNavigationButton();
-}
-function addTotoNavigationButton() {
-  if (privateTestId !== null) return;
-  if (TOTO_PUBLIC && !totoNavVisible) return;
-  if ($t('[data-toto-navigation]')) return;
-  const nav = $t('.nav-in') || $t('.m-tabs');
-  if (!nav) return;
-  const button = document.createElement('button'); button.type = 'button'; button.dataset.totoNavigation = '1'; button.textContent = '🎱 TOTO'; button.title = 'POOL LIVE TOTO openen'; button.addEventListener('click', () => openToto().catch(error => alert(error.message || error))); nav.appendChild(button);
+  const entry = $t('[data-toto-public-entry]');
+  if (entry) entry.hidden = !canOpenCurrentToto();
 }
 function installToto() {
   addTotoStyles();
+  window.POOL_LIVE_TOTO = { canOpenCurrent: canOpenCurrentToto };
   const refresh = () => { void syncTotoEntry().catch(error => console.warn('TOTO niet beschikbaar', error)); };
   refresh();
   window.addEventListener('pool-online-status', refresh);
@@ -1088,6 +1068,11 @@ function installToto() {
   setTimeout(refresh, 1200);
   setInterval(refresh, 2500);
   document.addEventListener('click', async event => {
+    const entry = event.target.closest('[data-toto-open]');
+    if (entry && !entry.hidden && (!entry.hasAttribute('data-toto-public-entry') || canOpenCurrentToto())) {
+      try { await openToto(); } catch (error) { alert(error.message || error); }
+      return;
+    }
     if (event.target.closest('[data-toto-close]')) closeToto();
     if (event.target.closest('[data-toto-google]')) { try { const fb = await firebaseToto(); await fb.signInWithPopup(fb.auth, new fb.GoogleAuthProvider()); closeToto(); await openToto(); } catch (error) { alert(`Google-inloggen mislukt: ${error.message}`); } }
     if (event.target.closest('[data-toto-email]')) { try { const fb = await firebaseToto(); const email = textToto($t('#toto-email')?.value); if (!email) throw new Error('Vul een e-mailadres in.'); await fb.sendSignInLinkToEmail(fb.auth, email, { url: location.href, handleCodeInApp: true }); localStorage.setItem('pool-live-toto-email', email); alert('De inloglink is verstuurd.'); } catch (error) { alert(`Inloglink versturen mislukt: ${error.message}`); } }
