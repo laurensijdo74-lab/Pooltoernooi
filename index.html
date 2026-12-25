@@ -6,7 +6,8 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>Pooltoernooi Beheer</title>
-<meta name="pool-build" content="2026.12.23.5">
+<meta name="pool-build" content="2026.12.25.1">
+<script src="./pool-livestream.js?v=20261225-1"></script>
 <meta name="pool-source-build" content="2026.12.13.1"><meta name="pool-source-sha256" content="0138472165bf18bede6b02db258a95d28969a611061ce86a4c2b5274b47e10d4">
 <!-- Functieregister 2026.12.13.2 · mmWisselpaar, ADMIN_FAQ, ADMIN_CHANGELOG.
      BMW controleert voorrang bij tonen en aantikken binnen het actieve wedstrijdblok. -->
@@ -1650,6 +1651,7 @@ function nieuwToernooi(o) {
       lotingVertraging: 0.25,
       flyerTekst: '',          // Leeg = standaard op basis van deelnemersvorm
       kijklinkEigen: '',       // Leeg = automatisch POOL LIVE-link met eigen toernooi-ID
+      livestreamVideoId: '',
       overslaan: [],
       wekenTussen: 0,
       derden: {},
@@ -4981,6 +4983,7 @@ function viewInstellingen() {
 }
 function instToernooi() {
   const vrij = wijzigbaar(), i = T.instellingen;
+  const streamLink = window.POOL_LIVESTREAM?.watchUrl(i.livestreamVideoId || '') || '';
   const derdenSel = T.plan.rondes.slice(0, -1).map((r, idx) => '<label class="f"><span>' + esc(r.naam) + '</span><select data-chg="inst-derden" data-idx="' + idx + '"' + (vrij ? '' : ' disabled') + '>' +
     [['auto', 'Automatisch'], ['ja', 'Ja, beste nr. 3 per weekend'], ['nee', 'Nee, alleen top 2']].map(o => '<option value="' + o[0] + '"' + ((i.derden[idx] || 'auto') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>').join('');
   const preview = T.plan.rondes.length ? '<table class="t"><thead><tr><th>Ronde</th><th class="num">Spelers</th><th>Poules</th><th class="num">Wedstrijden p.p.</th><th>Doorgaan</th></tr></thead><tbody>' + T.plan.rondes.map(r => {
@@ -4992,6 +4995,7 @@ function instToernooi() {
     '<label class="f"><span>Tekst op flyers (grote titel)</span><input type="text" maxlength="80" data-chg="inst-flyertekst" value="' + esc(i.flyerTekst || '') + '" placeholder="' + esc(flyerKoptekst(T)) + '"><span class="hint">Bijvoorbeeld SINGLE TOERNOOI of DOUBLE TOERNOOI. Leeg = automatisch op basis van de deelnemersvorm. Geldt voor alle flyers van dit toernooi; hoofdletters en regelverdeling worden automatisch opgemaakt.</span></label>' +
     '<div class="f"><span>Toeschouwerslink voor deze editie (POOL LIVE)</span><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><a href="' + esc(standaardPubliekeToernooiUrl(T.id)) + '" target="_blank" rel="noopener noreferrer" style="word-break:break-all;flex:1;min-width:210px">' + esc(standaardPubliekeToernooiUrl(T.id)) + '</a><button class="btn sec sm" data-act="copy-standard-public-link">Kopieer standaardlink</button></div><span class="hint">Iedere editie heeft automatisch een eigen link via de unieke toernooi-ID. Deze standaardlink blijft geldig als je hieronder een eigen korte link instelt.</span></div>' +
     (testSlot.isTest(T)?'':'<label class="f"><span>Eigen kijklink (optioneel)</span><input type="url" maxlength="500" data-chg="inst-kijklink-eigen" value="' + esc(i.kijklinkEigen || '') + '" placeholder="https://tinyurl.com/jouw-toernooi"><span class="hint">Bijvoorbeeld een TinyURL die naar de standaardlink hierboven verwijst. Leeg = standaardlink gebruiken in alle overzichten en bij delen. Stel per nieuwe editie een nieuwe korte link in.</span></label>') +
+    (testSlot.isTest(T) ? '' : '<label class="f"><span>Livestream op mobiel</span><input type="text" inputmode="url" maxlength="500" data-chg="inst-livestream" value="' + esc(streamLink) + '" placeholder="Plak een openbare YouTube-livestreamlink"><span class="hint">Bij een openbaar toernooi verschijnt de knop Livestream in Kijken. Maak dit veld leeg om de knop te verbergen.</span></label>') +
     '<div class="grid2"><label class="f"><span>Eerste speeldag</span><input type="date" data-chg="inst-start" value="' + esc(i.startdatum) + '"' + (vrij ? '' : ' disabled') + '><span class="hint">' + esc(P.hoofd(P.dagNaam(i.startdatum))) + ' en ' + esc(P.dagNaam(P.plusDagen(i.startdatum, 1))) + ' vormen samen een weekend.</span></label>' +
     '<label class="f"><span>Extra weken tussen rondes</span><input type="number" min="0" max="6" data-chg="inst-tussen" value="' + (i.wekenTussen || 0) + '"' + (vrij ? '' : ' disabled') + '></label></div>' +
     '<label class="f"><span>Manier van loten</span><select data-chg="inst-loting-methode"><option value="app"' + ((i.lotingMethode || 'app') === 'app' ? ' selected' : '') + '>Automatisch via de app</option><option value="handmatig"' + (i.lotingMethode === 'handmatig' ? ' selected' : '') + '>Handmatig (uploaden of zelf indelen)</option></select><span class="hint">Bepaalt welke lotingsknoppen zichtbaar zijn. Kan ook na eerdere rondes worden aangepast.</span></label>' +
@@ -6137,7 +6141,7 @@ async function adminLoad(id,duplicate,direct=false){
    if(!keuze)return;
    item=JSON.parse(JSON.stringify(item));item.id=P.uid('t');
    item.naam+=keuze==='test'?' (test)':' (kopie)';
-   item.instellingen.kijklinkEigen='';delete item.instellingen.testSalt;delete item.instellingen.testtoernooi;
+   item.instellingen.kijklinkEigen='';item.instellingen.livestreamVideoId='';delete item.instellingen.testSalt;delete item.instellingen.testtoernooi;
    delete item.prijsuitreiking;delete item.tvRecap;delete item.laatsteOnline;delete item.laatsteBestand;
    item.online={toegang:'besloten',synchroniseren:true,gepubliceerd:false};
    item.aangemaakt=item.gewijzigd=new Date().toISOString();
@@ -6513,6 +6517,18 @@ const CHG = {
   'inst-naam'(el) { T.naam = el.value.trim() || 'Pooltoernooi'; commit(); },
   'inst-flyertekst'(el) { T.instellingen.flyerTekst=el.value.trim().replace(/\s+/g,' ').slice(0,80); commit(); },
   'inst-kijklink-eigen'(el) { const url=el.value.trim(); if(url && !/^https:\/\/[^\s/]+(?:\/[^\s]*)?$/i.test(url)){toast('Gebruik een volledige https://-link, of maak het veld leeg.',true);el.value=T.instellingen.kijklinkEigen||'';return;} T.instellingen.kijklinkEigen=url.slice(0,500);commit(); },
+  'inst-livestream'(el) {
+    const value = el.value.trim();
+    const stream = window.POOL_LIVESTREAM;
+    const id = stream?.videoId(value) || '';
+    if (value && !id) {
+      toast('Gebruik een openbare YouTube-livestreamlink.', true);
+      el.value = stream?.watchUrl(T.instellingen.livestreamVideoId || '') || '';
+      return;
+    }
+    T.instellingen.livestreamVideoId = id;
+    commit();
+  },
   'inst-start'(el) { if (el.value && wijzigbaar()) { T.instellingen.startdatum = el.value; P.herplan(T); commit(); } },
   'inst-tussen'(el) { T.instellingen.wekenTussen = Math.max(0, Math.min(6, parseInt(el.value, 10) || 0)); planOpnieuw(); commit(); },
   'inst-loting-methode'(el) { T.instellingen.lotingMethode=el.value;commit(); },
