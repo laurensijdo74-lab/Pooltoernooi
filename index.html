@@ -6,7 +6,7 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>Pooltoernooi Beheer</title>
-<meta name="pool-build" content="2026.12.25.1">
+<meta name="pool-build" content="2026.12.25.2">
 <script src="./pool-livestream.js?v=20261225-1"></script>
 <meta name="pool-source-build" content="2026.12.13.1"><meta name="pool-source-sha256" content="0138472165bf18bede6b02db258a95d28969a611061ce86a4c2b5274b47e10d4">
 <!-- Functieregister 2026.12.13.2 · mmWisselpaar, ADMIN_FAQ, ADMIN_CHANGELOG.
@@ -5883,6 +5883,12 @@ ADMIN_FAQ.splice(6,0,{title:'Wedstrijdmodus · volgorde wisselen',items:[
  ['Waar staat een overgeslagen wedstrijd?','Op mobiel blijft de open partij onder Programma. Alleen de gespeelde partij krijgt een uitslag. Herstel je die uitslag, dan staan beide partijen weer onder Programma. De wedstrijdnummers blijven gelijk.'],
  ['Wanneer staat Nu spelen in beeld?','Bij twee open reguliere wedstrijden in het actieve blok. Je kunt geen wedstrijd van na de pauze naar voren halen. Na afloop of eerder beëindigen van de pauze kun je binnen het tweede blok weer voorrang geven. Tijdens een play-off blijft de volgorde vast.']
 ]});
+ADMIN_FAQ.unshift({title:'Livestream op mobiel',items:[
+ ['Hoe stel ik een livestream in voor een toernooi?','Open het juiste openbare toernooi. Ga naar Instellingen → Toernooi → Livestream op mobiel. Plak de link naar de openbare YouTube-uitzending en tik buiten het veld om op te slaan. De knop Livestream verschijnt op mobiel zodra de wijziging online is gesynchroniseerd.'],
+ ['Hoe bereid ik een mobiele YouTube-livestream voor?','Plan de uitzending in de YouTube-app via + → Live en zet de zichtbaarheid op Openbaar. Kopieer de link via Delen voordat je live gaat. Iemand anders kan filmen en jou de link sturen. In Pool Live plakt een beheerder de link bij het juiste toernooi.'],
+ ['Waarom verschijnt de livestreamknop niet of speelt het beeld niet af?','Open Kijken op een telefoon en controleer de toernooinaam. Controleer in Beheer of het toernooi openbaar staat en de link online is opgeslagen. Controleer in YouTube of de uitzending is gestart en op andere websites mag worden afgespeeld. In Kijken kun je de uitzending ook openen via Open op YouTube.'],
+ ['Hoe verwijder of vervang ik de livestream voor dit toernooi?','Maak het veld Livestream op mobiel leeg om de knop te verbergen. Plak de link naar de nieuwe uitzending als je wilt wisselen. Tik buiten het veld en wacht tot de wijziging online is opgeslagen.']
+]});
 function adminFaq(){
  adminCloseMenu();
  const overlay=document.createElement('div');overlay.className='overlay admin-faq-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Hulp en FAQ');
@@ -5903,6 +5909,7 @@ function adminFaq(){
 }
 const ADMIN_CATALOG_KEY='pooltoernooi.admin.catalog.v1';
 const ADMIN_CHANGELOG=[
+['2026-12-25','Stel per openbaar toernooi een YouTube-livestream in via Instellingen → Toernooi → Livestream op mobiel. In Kijken kunnen toeschouwers op hun telefoon schakelen tussen de livestream en de wedstrijden. De uitleg staat bij Hulp & FAQ onder Livestream op mobiel.'],
 ['2026-12-23','Je kunt per toernooi een eenmalige TOTO-uitnodiging in Kijken inschakelen. De instelling staat standaard uit.'],
 ['2026-12-23','Je kunt TOTO per toernooi volledig resetten en daarna opnieuw instellen.'],
 ['2026-12-23','Nieuwe TOTO-variant met wedstrijdwinnaars, doorgangers en toernooivoorspellingen. De punten per fase zijn instelbaar.'],
