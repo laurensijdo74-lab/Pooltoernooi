@@ -7,7 +7,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
 <!-- Verhoog de versie bij elke publicatie van Kijken. Gebruik JJJJ.MM.DD.NN. -->
-<meta name="pool-release" content="2026.12.31.01">
+<meta name="pool-release" content="2026.12.31.02">
+<!-- Changelog en functieregister 2026.12.31.02 · ppVroegeDoorgang, vroegePlayoffUitslagHtml, dagDetailHtml.
+     Kijken toont de beslissing wanneer beide doorgangers uit een play-off van drie spelers zeker zijn.
+     Bron 2026.12.31.01 SHA256 2f1854ed40ee5616931923d196d61c06ab46335a1542877cd570eac6f906ef8d -->
 <!-- Changelog en functieregister 2026.12.31.01 · viewer-stand-points-weight.
      Alleen de punten in de kijkersstand zijn extra vet gemaakt; overige opmaak en werking blijven gelijk.
      Bron 2026.12.25.02 SHA256 4c8e48bac3b79a467dd86e3353c65bb7382351bf556b3c3b0ef696c5d23d8f30 -->
@@ -2468,7 +2471,20 @@ function herbouwSchemaBehoudUitslag(T, poule) {
   if (nieuw.length !== poule.schema.length || punten(nieuw) !== punten(poule.schema)) return false;
   poule.schema = nieuw; return true;
 }
-function herstelReferenties(T) { Object.keys(T.rondes).forEach(k => { const r = T.rondes[k]; if (r.geloot) r.poules.forEach(p => { if (isFinale(T, p)) synchroniseerPoule(T, p); }); }); }
+function herstelReferenties(T) {
+  for (const [key, ronde] of Object.entries(T.rondes)) {
+    if (!ronde.geloot) continue;
+    let vroegeDoorgang = false;
+    for (const poule of ronde.poules) {
+      if (isFinale(T, poule)) synchroniseerPoule(T, poule);
+      else if (ppVroegeDoorgang(poule.pp?.stappen[0])) {
+        synchroniseerPoule(T, poule);
+        vroegeDoorgang = vroegeDoorgang || poule.pp?.voltooid;
+      }
+    }
+    if (vroegeDoorgang) verwerkDerden(T, key);
+  }
+}
 function schemaMigratieNodig(T) { return (T.schemaVersie || 1) < 2 && Object.keys(T.rondes).some(k => T.rondes[k].geloot); }
 function migreerSchemas(T) {
   if ((T.schemaVersie || 1) >= 2) return { gedaan: false, mislukt: 0 };
@@ -2857,9 +2873,18 @@ function ppWins(stap) {
   if (stap.forfait && w[stap.forfait.winnaar] !== undefined) w[stap.forfait.winnaar] = ppDoel(stap);
   return w;
 }
+// Bij drie gelijke spelers op plaats 1 t/m 3 telt alleen wie er doorgaat.
+function ppVroegeDoorgang(stap) {
+  if (!stap || stap.start !== 1 || stap.plekken !== 2 || stap.groep.length !== 3) return null;
+  const open = stap.games.filter(g => !g.w);
+  if (!open.length) return null;
+  const wins = ppWins(stap), volgorde = stap.groep.slice().sort((a, b) => wins[b] - wins[a]);
+  const derde = volgorde[2], maxDerde = wins[derde] + open.filter(g => g.a === derde || g.b === derde).length;
+  return wins[volgorde[1]] > maxDerde ? volgorde.slice(0, 2) : null;
+}
 function ppGameNodig(stap, g) {
   if (stap.forfait) return !!g.w;
-  if (stap.groep.length !== 2) return true;
+  if (stap.groep.length !== 2) return !!g.w || !ppVroegeDoorgang(stap);
   const w = ppWins(stap), doel = ppDoel(stap);
   if (w[stap.groep[0]] >= doel || w[stap.groep[1]] >= doel) return !!g.w;
   return true;
@@ -2867,7 +2892,7 @@ function ppGameNodig(stap, g) {
 function ppStapKlaar(stap) {
   if (stap.forfait) return true;
   if (stap.groep.length === 2) { const w = ppWins(stap), d = ppDoel(stap); return w[stap.groep[0]] >= d || w[stap.groep[1]] >= d; }
-  return stap.games.every(g => g.w);
+  return stap.games.every(g => g.w) || !!ppVroegeDoorgang(stap);
 }
 function ppTieNodig(stap) {
   const w = ppWins(stap), n = stap.groep.length;
@@ -3097,6 +3122,12 @@ function zetPpUitslag(T, key, nr, stapIdx, gameNr, w) {
   if (s.forfait) return { ok: false, tekst: 'Deze play-off is beslist via een walk-over wegens verhindering.' };
   const g = s.games.find(x => x.nr === gameNr); if (!g) return { ok: false };
   if (!p.ontgrendeld && pouleAfgerond(T, p)) return { ok: false, vergrendeld: true, tekst: 'Deze speeldag is afgerond en vergrendeld. Ontgrendel hem eerst als je iets wilt wijzigen.' };
+  const door = ppVroegeDoorgang(s);
+  if (door && !g.w) return { ok: false, tekst: 'Beide doorgangers zijn bekend. Deze partij is vervallen.' };
+  if (door && g.w !== w) {
+    const herstel = herstelVroegePpPlaatsen(T, key, nr, door);
+    if (!herstel.ok) return herstel;
+  }
   g.w = w || null; g.t = w ? Date.now() : 0;
   // latere stappen vervallen als een eerdere wijzigt
   synchroniseerPoule(T, p); if (!pouleAfgerond(T, p)) p.ontgrendeld = false;
@@ -3218,6 +3249,20 @@ function herstelPlayoffPlaats(T, key, winnaar, token, meta) {
   }
   return {ok:true};
 }
+function herstelVroegePpPlaatsen(T, key, nr, door) {
+  const next = volgendeKey(T, key);
+  if (!next || !rondeGeloot(T, next)) return {ok:true};
+  const plaatsen = door.map((id, idx) => ({ id, idx, slot: idx + 1, token: 'phx:'+key+':p'+nr+':'+(idx+1) }));
+  const betrokken = T.rondes[next].poules.filter(p => plaatsen.some(x => p.spelers.includes(x.id) || p.spelers.includes(x.token)));
+  if (betrokken.some(heeftScores)) return {ok:false,tekst:'De volgende ronde bevat al uitslagen in een betrokken poule. Herstel is daarom geblokkeerd.'};
+  for (const { id, idx, slot, token } of plaatsen) {
+    if (!betrokken.some(p => p.spelers.includes(id))) continue;
+    T.ph = T.ph || {};
+    T.ph[token] = { key, soort: 'pool', poule: nr, slot, slots: plaatsen.length, idx };
+    vervangId(T, next, id, token);
+  }
+  return {ok:true};
+}
 function herstelDerdeVorige(T, key, i) {
   const po = T.derden[key] && T.derden[key][i];
   if (!po) return {ok:false,tekst:'Geen play-off gevonden.'};
@@ -3243,7 +3288,15 @@ function herstelVorige(T, key, nr) {
     for (let i = p.pp.stappen.length - 1; i >= 0; i--) {
       const s = p.pp.stappen[i]; let b = null;
       s.games.forEach(g => { if (g.w && (!b || g.t >= b.t)) b = g; });
-      if (b) { const h=herstelPlayoffPlaats(T,key,p.pp.voltooid?ppVolgorde(p.pp)[0]:null,'phx:'+key+':p'+nr+':1',{key,soort:'pool',poule:nr,slot:1,slots:1,idx:p.pp.start-1});if(!h.ok)return {fout:h.tekst};b.w = null; b.t = 0; synchroniseerPoule(T, p); if (!pouleAfgerond(T, p)) p.ontgrendeld = false; verwerkDerden(T, key); return { soort: 'pp', nr: b.nr }; }
+      if (b) {
+        const door = p.pp.voltooid && ppVroegeDoorgang(s);
+        const h = door ? herstelVroegePpPlaatsen(T, key, nr, door)
+          : herstelPlayoffPlaats(T,key,p.pp.voltooid?ppVolgorde(p.pp)[0]:null,'phx:'+key+':p'+nr+':1',{key,soort:'pool',poule:nr,slot:1,slots:1,idx:p.pp.start-1});
+        if (!h.ok) return {fout:h.tekst};
+        b.w = null; b.t = 0; synchroniseerPoule(T, p);
+        if (!pouleAfgerond(T, p)) p.ontgrendeld = false;
+        verwerkDerden(T, key); return { soort: 'pp', nr: b.nr };
+      }
     }
   }
   const g = laatsteGame(p); if (!g) return null;
@@ -3806,7 +3859,7 @@ const API = {
   planRonde, planDagen, planDag, ronde, rondeGeloot, rondeIndex, vorigeKey, volgendeKey, heeftScores, eersteNietGeloot,
   herplan, herplanVanaf, maakSchema, schemaParen, pauzeIndex, wedstrijdenPerSpeler, dagLabel, deelnemersVoor, capaciteitCheck,
   berekenLoting, loot, lootHandmatig, controleerLoting, resetRonde, opmerkingenBijLoting,
-  standPoule, pouleKansen, reguliereKlaar, grensGroep, ppFormaten, ppStandaardFormaat, ppWins, ppDoel, ppGameNodig, ppStapKlaar, ppTieNodig,
+  standPoule, pouleKansen, reguliereKlaar, grensGroep, ppFormaten, ppStandaardFormaat, ppWins, ppDoel, ppGameNodig, ppStapKlaar, ppTieNodig, ppVroegeDoorgang,
   synchroniseerPoule, eindvolgorde, pouleAfgerond, rondeAfgerond, rondeGespeeldAantal, zoekPoule,
   zetUitslag, herstelDerdeVorige, maakPlayoffOngedaan, zetPpUitslag, zetPpWalkover, resetPpWalkover, lootBreaksPp, lootBreaksDerde, telBreaks, zetPpFormaat, zetPpEersteBreak, resetPp, herstelVorige, eersteOpenGame, wisPouleUitslagen, laatsteGame,
   derdeZeker, isFinale, finaleTussenstand, herstelReferenties, vergrendeld, zetOntgrendeld, derdeVergrendeld, derdeVan, derdeBronPoules, derdePaarIndexVoorPoule, wisselDerdeKandidaten, derdeStatus, zetDerdeUitslag, zetDerdeWalkover, resetDerdeWalkover, zetDerdeFormaat, wisselDerdeStartteam, verwerkDerden, kwalificatie, spelerRondeStatus,
@@ -5865,6 +5918,13 @@ function verslagBlokHtml(soort, key, nr) {
 }
 
 /* ---------- play-offs ---------- */
+function vroegePlayoffUitslagHtml(p){
+  const stap=p.pp?.stappen[0], door=p.pp?.voltooid&&P.ppVroegeDoorgang(stap);
+  if(!door)return '';
+  const vervallen=stap.games.filter(g=>!g.w).length;
+  return '<div class="note good"><b>Play-off beslist.</b> '+door.map(id=>esc(spelerNaam(id))).join(' en ')+' gaan door. '+
+    (vervallen===1?'De laatste partij vervalt.':vervallen+' resterende partijen vervallen.')+'</div>';
+}
 function tvPouleStap(p){
   if(!p.pp||p.pp.voltooid||p.ppLater||p.ppOvergeslagen||!P.reguliereKlaar(p))return null;
   const stappen=p.pp.stappen;
@@ -5976,7 +6036,7 @@ function tvPlayoffScreenHtml(key,p) {
     const pp=P.zoekPoule(T,vk,+n)?.pp;
     if(!pp||pp.voltooid)return;
     const st=pp.stappen[pp.stappen.length-1];
-    blocks.push({title:'Play-off poule '+n,ids:st.groep,wins:P.ppWins(st),games:st.games,needed:g=>P.ppGameNodig(st,g)});
+    blocks.push({title:'Play-off poule '+n,ids:st.groep,wins:P.ppWins(st),games:st.games,plekken:st.plekken,needed:g=>P.ppGameNodig(st,g)});
   });
   Object.keys(derde).forEach(i=>{
     const st=P.derdeStatus(T,vk,+i);
@@ -5986,7 +6046,7 @@ function tvPlayoffScreenHtml(key,p) {
   });
   if(!blocks.length)return '';
   const games=blocks.map(b=>'<div class="tv-po-group"><div class="tv-po-subtitle">'+esc(b.title)+'</div><div class="games public-match-list">'+gameKopHtml()+b.games.filter(b.needed).map(g=>gameRijHtml(g,()=>0,{locked:true})).join('')+'</div></div>').join('');
-  const standings=blocks.map(b=>tvPlayoffStandingHtml(b.ids,b.wins,b.games)).join('');
+  const standings=blocks.map(b=>tvPlayoffStandingHtml(b.ids,b.wins,b.games,b.plekken)).join('');
   return '<div class="viewer-playoff-top"><div class="tv-po-grid"><section class="sect tv-po-matches"><header><h3>Play-off wedstrijden</h3></header><div class="body">'+games+'</div></section><div class="tv-po-standings">'+standings+'</div></div></div>';
 }
 function komendeDerdeViewerHtml(key,i) {
@@ -6253,7 +6313,7 @@ function mobielDag({key,nr,p,s,d,vorige,volgendeOpenbaar,actief,playoffs,wachtPh
  const gespeeld=p.schema.filter(g=>g.w).length,klaar=P.pouleAfgerond(T,p);
  const ref=refereeName(key,nr);
  const stand='<div class="sect m-ranking"><header><h3>'+(klaar?'Eindstand':gespeeld?'Tussenstand':'Stand')+'</h3><span>'+gespeeld+' van '+p.schema.length+' gespeeld</span></header><div class="m-scroll">'+standHtml(key,p,false,true)+'</div></div>';
- const po=playoffs?'<div class="playoff-fullwidth">'+playoffs+'</div>':'';
+ const po=playoffs?'<div class="playoff-fullwidth">'+vroegePlayoffUitslagHtml(p)+playoffs+'</div>':'';
  const vandaag=poolLiveVandaag(),speeldag=d.datum===vandaag;
  const toonKaart=klaar||(!earlyPlayoff&&speeldag);
  // De eerdere openingsdag heeft wel een vaste stand, maar geen livekaart of live-accent.
@@ -6355,7 +6415,7 @@ function dagDetailHtml(key, nr) {
   const links = UI.viewer&&mobielWeergave()?'':finalTv?'<div>'+finaleTvMatches(key,p)+'</div>':'<div>' + uitleg + (tvStap?tvPouleGames(p,tvStap):gamesHtml(key,p)) + (UI.viewer && refereeName(key,nr)?'<div class="referee-day"><span>Scheidsrechter(s): </span><strong>'+esc(refereeName(key,nr))+'</strong></div>':'') + '</div>';
   const derdePp = UI.viewer && !mobielWeergave() ? '' : derdeBlokkenVoorPoule(key, p);
   const rechts = UI.viewer&&mobielWeergave()?'':tvStap?'<div class="stack">'+tvPlayoffStandingHtml(tvStap.groep,P.ppWins(tvStap),tvStap.games,tvStap.plekken)+'</div>':
-    '<div class="stack"><div class="sect"><header><h3>' + esc(UI.viewer && !mobielWeergave() ? (s.code === 'klaar' ? 'Eindstand - ' : p.schema.some(g => g.w) ? 'Stand - ' : '') + rondeNaam(key) : 'Stand') + '</h3><span class="muted small">' + p.schema.filter(g => g.w).length + ' van ' + p.schema.length + ' gespeeld</span></header><div class="body stack">' + standHtml(key, p) + (UI.viewer ? '' : pouleSamenvatting(key, p)) + (!UI.viewer && actief && actief.soort === 'reg' ? '<div class="small muted" id="viewerNextMatch">Nu aan tafel: <b>' + esc(spelerNaam(actief.g.a)) + '</b> (break) tegen <b>' + esc(spelerNaam(actief.g.b)) + '</b></div>' : '') + '</div></div>' + brPaneel(key,nr) + testHulpHtml(key, p) + '</div>';
+    '<div class="stack"><div class="sect"><header><h3>' + esc(UI.viewer && !mobielWeergave() ? (s.code === 'klaar' ? 'Eindstand - ' : p.schema.some(g => g.w) ? 'Stand - ' : '') + rondeNaam(key) : 'Stand') + '</h3><span class="muted small">' + p.schema.filter(g => g.w).length + ' van ' + p.schema.length + ' gespeeld</span></header><div class="body stack">' + (UI.viewer ? vroegePlayoffUitslagHtml(p) : '') + standHtml(key, p) + (UI.viewer ? '' : pouleSamenvatting(key, p)) + (!UI.viewer && actief && actief.soort === 'reg' ? '<div class="small muted" id="viewerNextMatch">Nu aan tafel: <b>' + esc(spelerNaam(actief.g.a)) + '</b> (break) tegen <b>' + esc(spelerNaam(actief.g.b)) + '</b></div>' : '') + '</div></div>' + brPaneel(key,nr) + testHulpHtml(key, p) + '</div>';
   const playoffs = (pouleTv || finalTv || (UI.viewer && !mobielWeergave() && key==='FIN' && P.pouleAfgerond(T,p)) || UI.viewer && wachtPh ? '' : ppBlokHtml(key, p) + derdePp);
   const earlyPlayoff = wachtPh && viewerPlayoffEarly(key,p);
   const tvPlayoffHtml = UI.viewer && wachtPh && (!earlyPlayoff || d.datum === poolLiveVandaag()) ? tvPlayoffScreenHtml(key,p) : '';
