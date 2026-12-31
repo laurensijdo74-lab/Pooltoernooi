@@ -7,7 +7,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
 <!-- Verhoog de versie bij elke publicatie van Kijken. Gebruik JJJJ.MM.DD.NN. -->
-<meta name="pool-release" content="2026.12.31.02">
+<meta name="pool-release" content="2026.12.31.03">
+<!-- Changelog en functieregister 2026.12.31.03 · fitTvMatchRows.
+     Play-offpartijen op tv gebruiken de rijmaat en typografie van een regulier wedstrijdblok.
+     Bron 2026.12.31.02 SHA256 92bdc10374d187f2b3bfbf4b93480c4bf5d9a578d43f075d20997e39c4161af7 -->
 <!-- Changelog en functieregister 2026.12.31.02 · ppVroegeDoorgang, vroegePlayoffUitslagHtml, dagDetailHtml.
      Kijken toont de beslissing wanneer beide doorgangers uit een play-off van drie spelers zeker zijn.
      Bron 2026.12.31.01 SHA256 2f1854ed40ee5616931923d196d61c06ab46335a1542877cd570eac6f906ef8d -->
@@ -1782,6 +1785,8 @@ html.viewer-tv .games:has(.tv-pause-panel) > .ghead,html.viewer-tv .games:has(.t
  html.viewer-tv:not(.viewer-compact) .dag-detail-stack>.public-dag-kop {width:calc(56.521739% - 7.913px)!important;max-width:100%}
  html.viewer-tv:not(.viewer-compact) .viewer-day-cols {align-items:start!important;min-height:0!important}
  html.viewer-tv:not(.viewer-compact) .viewer-day-cols>div:first-child>.games.tv-readable-list {min-height:0!important;flex:1 1 auto}
+ html.viewer-tv:not(.viewer-compact) .viewer-day-cols>div:first-child>.games.tv-poule-games.tv-readable-list {flex:none;align-self:flex-start;width:100%}
+ html.viewer-tv:not(.viewer-compact) .viewer-playoff-top .tv-po-matches {align-self:start}
  html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game:not(.tv-half-hidden) {height:var(--tv-match-row,48px)!important;min-height:var(--tv-match-row,48px)!important;flex:0 0 var(--tv-match-row,48px)!important;grid-template-columns:minmax(0,1fr) 2.45em minmax(0,1fr)!important;align-items:stretch}
  html.viewer-tv:not(.viewer-compact) .tv-readable-list>.ghead.viewer-ghead {grid-template-columns:minmax(0,1fr) 2.45em minmax(0,1fr)!important;flex:0 0 auto;font-size:clamp(12px,1vw,17px);text-align:center}
  html.viewer-tv:not(.viewer-compact) .tv-readable-list>.ghead.viewer-ghead>span {text-align:center;padding:6px 4px;line-height:1.15}
@@ -1972,7 +1977,7 @@ html.viewer-tv:not(.viewer-compact) .tv-readable-list>.game.viewer-game.actief .
     background:transparent;
     color:#f3d392;
   }
-  /* Bij meerdere gelijktijdige series wordt de rijhoogte niet via fitTvMatchRows bepaald. */
+  /* Gebruik de compacte lettermaat totdat de rijmaten zijn berekend. */
   html.viewer-tv:not(.viewer-compact) .tv-po-matches .games:not(.tv-readable-list) .game.viewer-game .pl .nm {
     font-size:clamp(14.45px,1.1475vw,20.4px);
   }
@@ -5131,23 +5136,22 @@ function fitTvMatchRows(){
  const h=window.innerHeight,w=window.innerWidth;
  const lists=Array.from(document.querySelectorAll('.viewer-day-cols>div:first-child .games.public-match-list, .viewer-playoff-top .tv-po-matches .games, .finale-tv-matches .games.public-match-list'));
  const visible=el=>el.getClientRects().length&&getComputedStyle(el).display!=='none';
+ const dag=UI.dag&&P.zoekPoule(T,UI.dag.key,UI.dag.nr);
+ const split=dag?P.pauzeIndex(T,dag):0;
+ // De tweede reguliere helft bepaalt de maat, ook als het play-offblok maar één partij toont.
+ const reguliereRijen=Math.max(1,(dag?.schema?.length||10)-split);
  for(const list of lists){
   if(!visible(list))continue;
-  const poulePlayoff=list.classList.contains('tv-poule-games');
-  let rows=Array.from(list.children).filter(el=>el.classList.contains('viewer-game')&&(poulePlayoff||visible(el)));
-  if(!rows.length)continue;
-  const top=list.getBoundingClientRect().top+window.scrollY;
-  const footer=list.closest('.finale-tv-matches,.tv-po-matches');
-  const rectWidth=list.getBoundingClientRect().width;
   const wrapper=list.closest('.finale-tv-matches,.tv-po-matches');
-  // Reserve space for the playoff score, referee or any additional existing block.
-  let reserve=footer?12:0;
-  if(wrapper){
-   const other=Array.from(wrapper.querySelectorAll('.games')).filter(el=>el!==list&&visible(el));
-   if(other.length>0){list.classList.remove('tv-readable-list');continue;}
-   const score=wrapper.querySelector('.finale-tv-score');if(score&&visible(score))reserve+=score.offsetHeight+30;
-  }
-  const ref=list.parentElement.querySelector('.referee-day');if(ref&&visible(ref))reserve+=ref.offsetHeight+12;
+  const playoff=list.classList.contains('tv-poule-games')||!!wrapper;
+  let rows=Array.from(list.children).filter(el=>el.classList.contains('viewer-game')&&(playoff||visible(el)));
+  if(!rows.length)continue;
+  const rect=list.getBoundingClientRect(), top=rect.top+window.scrollY, rectWidth=rect.width;
+  const andereSeries=wrapper&&Array.from(wrapper.querySelectorAll('.games')).some(el=>el!==list&&visible(el));
+  const score=wrapper?.querySelector('.finale-tv-score');
+  const playoffReserve=(wrapper?12:0)+(score&&visible(score)?score.offsetHeight+30:0);
+  const ref=list.parentElement.querySelector('.referee-day');
+  let reserve=ref&&visible(ref)?ref.offsetHeight+12:0;
   const extras=Array.from(document.querySelectorAll('.dag-detail-stack>.playoff-fullwidth,.dag-detail-stack>.verslagblok')).filter(visible);
   for(const el of extras)reserve+=el.offsetHeight+12;
   list.classList.add('tv-readable-list');
@@ -5155,18 +5159,31 @@ function fitTvMatchRows(){
   for(const child of list.children)if(!child.classList.contains('game')&&visible(child))chrome+=child.offsetHeight;
   // Preserve a strip of the billiard background, while using more of the empty height.
   const bottom=h-Math.max(8,Math.round(h*.02));
-  if(poulePlayoff){
-   // Houd in een lang schema de partij aan tafel in beeld, ook na een vensterwijziging.
-   const aantal=Math.max(1,Math.floor((bottom-top-reserve-chrome-12)/24));
+  const beschikbareHoogte=bottom-top-reserve-playoffReserve-chrome-12;
+  let pasHoogte=beschikbareHoogte;
+  if(playoff){
+   // Bij een apart play-offvak begint de reguliere lijst direct onder de speeldagkop.
+   const dagBlok=wrapper&&list.closest('.dag-detail-stack');
+   const kop=dagBlok?.querySelector(':scope > .public-dag-kop');
+   const reguliereTop=kop&&visible(kop)
+     ? kop.getBoundingClientRect().bottom+window.scrollY+(parseFloat(getComputedStyle(dagBlok).rowGap)||0)
+     : top;
+   const pauzebalk=split?20:0; // De lege balk onder het reguliere blok na de pauze.
+   pasHoogte=bottom-reguliereTop-reserve-chrome-pauzebalk-12;
+  }
+  const row=Math.max(22,Math.min(180,Math.floor(pasHoogte/(playoff?reguliereRijen:rows.length))));
+  if(playoff&&!andereSeries){
+   // Houd in een lang schema de partij aan tafel in beeld, met dezelfde rijmaat.
+   const aantal=Math.max(1,Math.floor(beschikbareHoogte/row));
    const index=rows.findIndex(el=>el.classList.contains('actief'));
    const vanaf=Math.max(0,Math.min(rows.length-aantal,Math.floor(Math.max(0,index)/aantal)*aantal));
    rows.forEach((el,i)=>el.classList.toggle('tv-half-hidden',i<vanaf||i>=vanaf+aantal));
    rows=rows.slice(vanaf,vanaf+aantal);
+  }else if(playoff){
+   rows.forEach(el=>el.classList.remove('tv-half-hidden'));
   }
-  const row=Math.max(22,Math.min(180,Math.floor((bottom-top-reserve-chrome-12)/rows.length)));
   const single=viewerSingles();
-   const font=Math.max(12,Math.min(single?64:44,Math.floor(row*(single ? .76 : .62)),Math.floor(w*(single ? .036 : .025)),Math.floor(rectWidth*(single ? .065 : .045))));
-  const playoff=poulePlayoff||!!wrapper;
+  const font=Math.max(12,Math.min(single?64:44,Math.floor(row*(single ? .76 : .62)),Math.floor(w*(single ? .036 : .025)),Math.floor(rectWidth*(single ? .065 : .045))));
   const signature=[row,font,playoff,w,h,Math.round(rectWidth),rows.map(el=>Array.from(el.querySelectorAll('.nm,.sc')).map(n=>n.textContent).join(':')+el.className).join('|')].join(':');
   if(list.dataset.tvFitSignature===signature)continue;
   list.dataset.tvFitSignature=signature;
@@ -6045,7 +6062,11 @@ function tvPlayoffScreenHtml(key,p) {
     blocks.push({title:'Play-off beste nummer 3',ids:[po.a,po.b],wins,games:po.games,needed:g=>!(wins[po.a]>=Math.floor(po.games.length/2)+1||wins[po.b]>=Math.floor(po.games.length/2)+1)||!!g.w});
   });
   if(!blocks.length)return '';
-  const games=blocks.map(b=>'<div class="tv-po-group"><div class="tv-po-subtitle">'+esc(b.title)+'</div><div class="games public-match-list">'+gameKopHtml()+b.games.filter(b.needed).map(g=>gameRijHtml(g,()=>0,{locked:true})).join('')+'</div></div>').join('');
+  const games=blocks.map(b=>{
+    const partijen=b.games.filter(b.needed), actief=partijen.find(g=>!g.w);
+    return '<div class="tv-po-group"><div class="tv-po-subtitle">'+esc(b.title)+'</div><div class="games public-match-list">'+gameKopHtml()+
+      partijen.map(g=>gameRijHtml(g,()=>0,{locked:true,actief:g===actief})).join('')+'</div></div>';
+  }).join('');
   const standings=blocks.map(b=>tvPlayoffStandingHtml(b.ids,b.wins,b.games,b.plekken)).join('');
   return '<div class="viewer-playoff-top"><div class="tv-po-grid"><section class="sect tv-po-matches"><header><h3>Play-off wedstrijden</h3></header><div class="body">'+games+'</div></section><div class="tv-po-standings">'+standings+'</div></div></div>';
 }
