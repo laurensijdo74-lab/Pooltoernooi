@@ -7,7 +7,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
 <!-- Verhoog de versie bij elke publicatie van Kijken. Gebruik JJJJ.MM.DD.NN. -->
-<meta name="pool-release" content="2026.12.25.02">
+<meta name="pool-release" content="2026.12.31.01">
+<!-- Changelog en functieregister 2026.12.31.01 · viewer-stand-points-weight.
+     Alleen de punten in de kijkersstand zijn extra vet gemaakt; overige opmaak en werking blijven gelijk.
+     Bron 2026.12.25.02 SHA256 4c8e48bac3b79a467dd86e3353c65bb7382351bf556b3c3b0ef696c5d23d8f30 -->
 <script src="../pool-livestream.js?v=20261225-1"></script>
 <!-- Changelog en functieregister 2026.12.13-mobile.11 · mobielVolgorde, mobielSchema, mobielPlayoff, mobielTerug, mobielFavorietBlad.
      Vast op wedstrijdnummer. De uitleg van de break staat alleen bij de actuele partij.
@@ -2168,6 +2171,13 @@ html:has(.pool-livestream-dialog[open]) {overflow:hidden;overscroll-behavior:non
 .pool-livestream-video {display:grid;place-items:center;min-height:200px;background:#000;border-radius:12px;overflow:hidden}
 .pool-livestream-video iframe {display:block;width:100%;height:auto;min-height:200px;aspect-ratio:16/9;border:0}
 .pool-livestream-external {display:inline-flex;align-items:center;min-height:44px;margin-top:8px;color:var(--accent,#ffd67f)}
+</style>
+<style id="viewer-stand-points-weight-release">
+/* Alleen de puntenkolom in de kijkersstand: extra vet voor dupliceren, uitbreiden en TV-browser. */
+.viewer-stand-table td.viewer-points,
+.viewer-stand-table td.viewer-points b {
+  font-weight: 900 !important;
+}
 </style>
 </head>
 <body>
