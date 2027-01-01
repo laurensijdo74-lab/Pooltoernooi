@@ -7,7 +7,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
 <!-- Verhoog de versie bij elke publicatie van Kijken. Gebruik JJJJ.MM.DD.NN. -->
-<meta name="pool-release" content="2027.01.01.02">
+<meta name="pool-release" content="2027.01.01.03">
+<!-- Changelog en functieregister 2027.01.01.03 · TV_BROWSER_LG, poolLiveStart, poolLiveFout, Firebase-adapter.
+     Via de aparte LG-tv-link opent de editie direct met Firestore-long-polling.
+     Bron 2027.01.01.02 SHA256 2dad6913b18029828de79e04b19cecdbc1763d6cae94af4e097e286dfc4c9571 -->
 <!-- Changelog en functieregister 2027.01.01.02 · mobiele standenpagina.
      Namen in Standen gebruiken dezelfde lettergrootte als in Loting.
      Bron 2027.01.01.01 SHA256 ab5121e5974e7047b709dbb52d19101fd0b144d0da00ba006a4ac21012d1a67c -->
@@ -3964,7 +3967,8 @@ const $ = (sel, el) => (el || document).querySelector(sel);
 const $$ = (sel, el) => Array.from((el || document).querySelectorAll(sel));
 function slug(s) { return String(s || 'toernooi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, ''); }
 function nu() { return new Date(); }
-function mobielWeergave() { return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 980px) and (hover: none) and (pointer: coarse)').matches; }
+const TV_BROWSER_LG = new URLSearchParams(location.search).get('tvBrowser') === 'lg';
+function mobielWeergave() { return !TV_BROWSER_LG && typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 980px) and (hover: none) and (pointer: coarse)').matches; }
 const PUBLIEKE_APP_URL = 'https://laurensijdo74-lab.github.io/Pooltoernooi/kijken/';
 const PUBLIEKE_ALIASES = { tmvdkmjd0h8pa1: 'vue' };
 function publiekeToernooiUrl(id) {
@@ -4755,13 +4759,15 @@ function poolLiveSwitcherHtml(){
     '<button type="button" data-toto-open data-toto-public-entry data-toto-menu-entry'+(window.POOL_LIVE_TOTO?.canOpenCurrent()?'':' hidden')+'>🎱 TOTO<small>Voorspellen en klassement</small></button>'+
     (mobielWeergave()?'<button type="button" data-m="favoriet" data-toto-menu-favorite'+(window.POOL_LIVE_TOTO?.canOpenCurrent()?'':' hidden')+'>☆ Favoriet</button>':'')+
     '<details class="pool-live-changelog"><summary>Changelog</summary><div style="padding:8px 0">'+
+    '<div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>01-01-2027</small><div>Via de LG-tv-link uit Beheer kun je Kijken op een LG-tv met een aangepaste verbinding openen.</div></div>'+
     '<div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>25-12-2026</small><div>Op mobiel kun je bij een toernooi met een livestream schakelen tussen de uitzending en de wedstrijden. Tik op Livestream en gebruik Terug naar Kijken om verder te gaan waar je was.</div></div>'+
     '<div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>23-12-2026</small><div>TV: namen in wedstrijden en stand zijn beter in balans. De behaalde punten in de stand vallen iets meer op.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>23-12-2026</small><div>Toernooien staan per locatie, met de nieuwste editie bovenaan en het locatielogo bij de naam. Als Beheer het inschakelt, toont Kijken eenmalig een uitnodiging voor TOTO.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>23-12-2026</small><div>Het rode Karroesel-logo heeft een crèmekleurig randje voor beter contrast.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>23-12-2026</small><div>Op mobiel staat TOTO onderaan zodra het toernooi TOTO gebruikt. In de nieuwe variant voorspel je wedstrijdwinnaars, doorgangers en de bezetting van halve finale en finale.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>21-12-2026</small><div>Toernooiselectie: automatische statusbadges, voortgang, startdatum en winnaar indien bekend.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>21-12-2026</small><div>Spelerfilter wordt gewist bij het verlaten van een speeldag. Changelog toegevoegd aan het menu; het vragenblok is verwijderd.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>21-12-2026</small><div>Mobiel: swipe naar vorige of volgende speeldag vanaf de hele pagina, inclusief de stand.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>21-12-2026</small><div>Bezoekstatistieken via Google Analytics uitsluitend na toestemming; keuze blijft wijzigbaar, advertenties blijven uit.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.13-mobile.11</small><div>Vast op wedstrijdnummer. De uitleg van de break staat alleen bij de actuele partij.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.13-mobile.10</small><div>Standaard op wedstrijdnummer. Overzicht en terugkijken delen de optionele sortering op invoertijd.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.13-mobile.9</small><div>Gespeeld en Programma volgen de uitslag per partij, ook na voorrang en herstel.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.13-mobile.8</small><div>Bij de oudste openstaande speeldag in het verleden blijft de stand in beeld zonder live-aanduiding.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.13-mobile.7</small><div>Bij openen krijgt de oudste openstaande gelote speeldag tot en met vandaag voorrang op de kalender.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.13-mobile.6</small><div>BMW-voorrang tonen op mobiel en TV met vaste plekken in het schema. Terugkijken volgt de werkelijke speeltijden.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.13-mobile.5</small><div>Mobiel: reserves uitgesloten, kolomvolgorde Gew / Ver / Ges / EB en uitleg via de infoknop.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.13-mobile.4</small><div>Mobiel: geen laatste accent na afloop, uniforme play-offs, automatische wissel op dag vijf en wedstrijdkaart op de speeldatum.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.12-mobile.3</small><div>Mobiel: uitslagen op registratietijd, laatste uitslag gemarkeerd, pauze op de ingestelde plek.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.12-mobile.2</small><div>Ptn / Ges / Max, vs en een vaststaande live-stand. Break &amp; Run per actieve partij en per toernooi in Statistieken.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.12-mobile.1</small><div>Toeschouwers op mobiel: vaste onderbalk, dagkiezer, livekaart, eindstand, filter en lokale favoriet.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.12-tv.9</small><div>Pauzes van 15 minuten met gedeelde starttijd. Karroesel toont per cyclus een ander beeld. Vue blijft gelijk.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.12-tv.8</small><div>Karroesel toont in de pauze op TV de houten bar met gehaktballetjes. Vue behoudt de shotglaasjes.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.12-tv.7</small><div>TV: één kleine 8-bal per Break &amp; Run achter de naam, legenda alleen bij zichtbare registraties. Mobiele voetnoot blijft.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.12-tv.6</small><div>Alleen op TV bij play-offs kleinere wedstrijdnamen, grotere namen in de play-offstand en zachtere achtergrond bij In de race.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.12-tv.5</small><div>Een poule-play-off vervangt pas na de start in Beheer het reguliere schema op TV.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.12-tv.4</small><div>TV-wedstrijdoverzicht voor enkel- en dubbelspel met beide namen gecentreerd in de eigen kolom. Puntjes en inspringing verwijderd. Break, scorekolommen en rijhoogte blijven gelijk.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.12-tv.3</small><div>Test met kijklink handmatig kiezen met pincode, ook als er alleen tests zijn. Geen automatische keuze of lotingnieuws.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.12-tv.2</small><div>Geen testtoernooien in automatische selectie, toernooimenu of lotingnieuws.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.12-tv.1</small><div>TV: grotere, iets vettere wedstrijdnamen binnen dezelfde rijen. Karroesel: bordeauxrode pauzebalk met goudoranje rand.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.06-tvplayoff.1</small><div>finale-play-off TV: compacte stand, grotere wedstrijdregels via bestaande viewport-fit.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.06-tvscore.2</small><div>grotere singles, centrale scores, breakmarkering, live zekere finaleplaatsen.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.06-tvheight.3</small><div>TV benut hoogte tot circa 2% ondermarge; grotere namen en scores, gelijke onderlijn.</div></div><div style="padding:9px 0;border-bottom:1px solid var(--line)"><small>2026.12.05-recap.3</small><div>recap 10s per onderdeel; volledige speeldag fade 1.2s uit / 1.6s in.</div></div></div></details>'+'<div class="pool-live-menu-title">Privacy</div><button type="button" class="pool-live-analytics-settings">Bezoekstatistieken / privacy</button></div>';
 }
 function poolLiveFout(bericht){
   document.title='POOL LIVE – openbare toernooien';
   const app=document.getElementById('app');if(!app)return;
-  app.innerHTML='<main style="max-width:570px;margin:11vh auto;padding:22px;font:16px/1.5 system-ui,Arial,sans-serif"><h1>🎱 POOL LIVE</h1><p>'+esc(bericht)+'</p><button type="button" id="poolLiveRetry" style="padding:12px 18px;border:0;border-radius:8px;background:#17613f;color:white;font-weight:700;cursor:pointer">Opnieuw proberen</button></main>';
+  const modus=TV_BROWSER_LG?'<p><small>LG-tv-modus · '+esc(document.querySelector('meta[name="pool-release"]').content)+'</small></p>':'';
+  app.innerHTML='<main style="max-width:570px;margin:11vh auto;padding:22px;font:16px/1.5 system-ui,Arial,sans-serif"><h1>🎱 POOL LIVE</h1><p>'+esc(bericht)+'</p>'+modus+'<button type="button" id="poolLiveRetry" style="padding:12px 18px;border:0;border-radius:8px;background:#17613f;color:white;font-weight:700;cursor:pointer">Opnieuw proberen</button></main>';
   const retry=document.getElementById('poolLiveRetry');if(retry)retry.onclick=()=>location.reload();
 }
 async function poolLiveOpen(id, wijzigUrl, handmatig=true){
@@ -4852,8 +4858,10 @@ async function poolLiveStart(){
     if (direct) {
       // Een gedeelde directe kijklink mag nooit afhankelijk zijn van het kunnen
       // opvragen van de complete lijst met openbare toernooien.
-      try { poolLiveToernooien = await api.listPublicTournaments(); }
-      catch (e) { console.warn('POOL LIVE: toernooilijst niet beschikbaar; directe link blijft werken',e); }
+      if (!TV_BROWSER_LG) {
+        try { poolLiveToernooien = await api.listPublicTournaments(); }
+        catch (e) { console.warn('POOL LIVE: toernooilijst niet beschikbaar; directe link blijft werken',e); }
+      }
       const ok = await poolLiveOpen(direct,false);
       if (!ok) return;
       if(testSlot.isTest(T)){poolLiveLotingNieuws=null;koppelEvents();return;}
@@ -4866,7 +4874,9 @@ async function poolLiveStart(){
           lotingKenmerk:poolLiveLotingKenmerk(T)});
       }
       poolLiveNieuwsBijToernooi(T);poolLiveNieuwsVerwerkLijst(poolLiveToernooien);
-      poolLiveNieuwsLaatst=Date.now();koppelEvents();return;
+      poolLiveNieuwsLaatst=Date.now();koppelEvents();
+      if (TV_BROWSER_LG) poolLiveNieuwsControle();
+      return;
     }
     poolLiveToernooien = await api.listPublicTournaments();
     if (!poolLiveToernooien.length) {poolLiveFout('Er zijn momenteel geen openbare toernooien gepubliceerd.');return;}
@@ -7888,7 +7898,7 @@ import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut
 } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
 import {
-  getFirestore, doc, getDoc, setDoc, onSnapshot, serverTimestamp, collection, getDocs, query, where
+  getFirestore, initializeFirestore, doc, getDoc, setDoc, onSnapshot, serverTimestamp, collection, getDocs, query, where
 } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
 
 /* Firebase slaat geen arrays direct binnen arrays op. Handmatige
@@ -7982,7 +7992,10 @@ async function init() {
   try {
     app = initializeApp(firebaseConfig);
     auth = getAuth(app);
-    db = getFirestore(app);
+    // Alleen via de LG-link wordt het HTTP-antwoord direct na ontvangst van gegevens gesloten.
+    db = TV_BROWSER_LG
+      ? initializeFirestore(app, { experimentalForceLongPolling: true, experimentalAutoDetectLongPolling: false })
+      : getFirestore(app);
     onAuthStateChanged(auth, user => {
       currentUser = user || null;
       state.user = user ? { uid: user.uid, email: user.email || '' } : null;
