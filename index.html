@@ -6,9 +6,11 @@
      dubbelnamen en beide wedstrijdkolommen direct binnen het telefoonscherm vallen. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>Pooltoernooi Beheer</title>
-<meta name="pool-build" content="2026.12.31.2">
+<meta name="pool-build" content="2027.01.01.1">
 <script src="./pool-livestream.js?v=20261225-1"></script>
-<meta name="pool-source-build" content="2026.12.31.1"><meta name="pool-source-sha256" content="f16525f96a7ba1e331aed04ea7c7221c1c382856aa5d338906db54e77d350c44">
+<meta name="pool-source-build" content="2026.12.31.2"><meta name="pool-source-sha256" content="fd809916b17de49db5b18a65d4538ec9b0ccb064a0fa96572c3494955a6a842a">
+<!-- Functieregister 2027.01.01.1 · dagDetailHtml, printSpeeldag, ADMIN_FAQ, ADMIN_CHANGELOG.
+     Beheer kan het programma en de actuele turfstand op één liggende A4 afdrukken. -->
 <!-- Functieregister 2026.12.31.2 · ppVroegeDoorgang, ppStapKlaar, ppGameNodig, herstelVroegePpPlaatsen.
      Drie spelers om twee doorgangsplekken: niet meer benodigde partijen vervallen zodra de doorgangers vaststaan. -->
 <!-- Functieregister 2026.12.31.1 · mmRender, mmLiveStandHtml, BMW-pauze, ADMIN_FAQ, ADMIN_CHANGELOG.
@@ -1541,11 +1543,112 @@ label.btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; 
 body:has(.overlay,.match-mode,.admin-menu-panel) #beheerUpdate{display:none}
 @media(max-width:980px){#beheerUpdate{bottom:calc(76px + env(safe-area-inset-bottom,0px))}}
 @media print{#beheerUpdate{display:none}}
+
+/* ---------- Speeldag op papier ---------- */
+@page speeldag { size: A4 landscape; margin: 9mm; }
+#print-speeldag { display: none; }
+body.print-speeldag #print-speeldag {
+  display: block;
+  width: 277mm;
+  background: #fff;
+  color: #000;
+  font: 10pt/1.18 Arial, sans-serif;
+  color-scheme: light;
+}
+@media screen {
+  body.print-speeldag #print-speeldag {
+    position: fixed;
+    top: 0;
+    right: 100%;
+    visibility: hidden;
+  }
+}
+@media print {
+  body.print-speeldag { display: block !important; margin: 0 !important; padding: 0 !important; }
+  body.print-speeldag > :not(#print-speeldag) { display: none !important; }
+  body.print-speeldag #print-speeldag { page: speeldag; zoom: var(--pd-zoom, 1); }
+}
+#print-speeldag h1, #print-speeldag h2, #print-speeldag p {
+  margin: 0;
+  color: #000;
+  font-family: Arial, sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+#print-speeldag h1 { font-size: 19pt; }
+#print-speeldag h2 { font-size: 12pt; margin-bottom: 1.4mm; }
+#print-speeldag .pd-kop {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 5mm;
+  border-bottom: .35mm solid #000;
+  padding-bottom: 2mm;
+  margin-bottom: 3mm;
+}
+#print-speeldag .pd-kop p { margin-top: 1mm; }
+#print-speeldag .pd-datum { text-align: right; }
+#print-speeldag .pd-kolommen {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2.4fr);
+  gap: 5mm;
+  align-items: start;
+}
+#print-speeldag table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+#print-speeldag th, #print-speeldag td {
+  border: .2mm solid #969696;
+  padding: .6mm 1.3mm;
+  vertical-align: middle;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#print-speeldag th { font-weight: bold; border-bottom-color: #000; }
+#print-speeldag .pd-nr { width: 9mm; }
+#print-speeldag .pd-match-winst { width: 9mm; }
+#print-speeldag .pd-score { width: 35mm; }
+#print-speeldag .pd-nummer, #print-speeldag .pd-markering, #print-speeldag .pd-turf { text-align: center; }
+#print-speeldag .pd-wedstrijd td { height: 4.65mm; }
+#print-speeldag .pd-pauze th { padding: .75mm; text-align: center; border: .3mm solid #000; }
+#print-speeldag .pd-vak {
+  display: inline-flex;
+  width: 2.9mm;
+  height: 3.25mm;
+  border: .23mm solid #444;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  font: bold 8pt/1 Arial, sans-serif;
+}
+#print-speeldag .pd-vak + .pd-vak { border-left: 0; }
+#print-speeldag .pd-vak:nth-child(6) { margin-left: .8mm; border-left: .23mm solid #444; }
+#print-speeldag .pd-turf { white-space: nowrap; padding-inline: .5mm; }
+#print-speeldag .pd-uitleg { font-size: 9pt; margin: 1.8mm 0 0; }
+#print-speeldag .pd-playoffkop { margin-top: 3.5mm; }
+#print-speeldag .pd-playoff + .pd-playoff { margin-top: 2mm; }
+#print-speeldag .pd-playoff caption { text-align: left; font-weight: bold; padding-bottom: .7mm; }
+#print-speeldag .pd-kijklink {
+  display: flex;
+  align-items: center;
+  gap: 2mm;
+  width: 100%;
+  margin-top: 3mm;
+  font-size: 9pt;
+  color: #000;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+#print-speeldag .pd-kijklink svg { flex: 0 0 25mm; width: 25mm; height: 25mm; display: block; }
 </style>
 </head>
 <body>
 <div id="app"></div>
 <div id="print-overview" aria-hidden="true"></div>
+<div id="print-speeldag"></div>
 <input type="file" id="bestandInput" accept=".json,application/json" class="sr" aria-hidden="true" tabindex="-1">
 <noscript><div class="noscript">Deze pagina heeft JavaScript nodig. Open het bestand in een gewone browser (Chrome, Edge, Firefox of Safari).</div></noscript>
 <script>
@@ -4879,9 +4982,10 @@ function dagDetailHtml(key, nr) {
   catch(err) { console.error('POOL: actieve play-off kon niet worden bepaald', err); }
   const kanHerstel = !!herstelDoel(key,nr);
   const viewerRefresh = UI.viewer ? '<button class="btn accent viewer-refresh" data-act="viewer-refresh" aria-label="Vernieuwen" title="Haal de actuele stand op">↻</button>' : '';
-  const beheerKnoppen = '<button class="btn sec sm" data-act="scorebord">Scorebord</button><button class="btn sec sm" data-act="scorebord-venster" title="Opent het scorebord in een eigen venster, bijvoorbeeld voor een tweede scherm of tv">Scorebord in eigen venster</button><button class="btn sec sm" data-act="print">Afdrukken</button>';
+  const beheerKnoppen = '<button class="btn sec sm" data-act="scorebord">Scorebord</button><button class="btn sec sm" data-act="scorebord-venster" title="Opent het scorebord in een eigen venster, bijvoorbeeld voor een tweede scherm of tv">Scorebord in eigen venster</button>';
+  const printKnop = '<button class="btn sec sm" data-act="print-speeldag" data-key="' + esc(key) + '" data-nr="' + nr + '">Print programma (A4)</button>';
   const ondertitel = UI.viewer ? P.datumLang(d.datum) : P.datumLang(d.datum) + ' · ' + locNaam(dagLocatie(key, nr));
-  const navigatie = (!UI.viewer ? '<button class="btn mm-launch" data-act="match-mode">Wedstrijdmodus</button>' : '') + '<button class="btn sec sm" data-act="dag-nav" data-d="-1"' + (vorige ? '' : ' disabled') + '>← Vorige</button><button class="btn sec sm" data-act="dag-nav" data-d="1"' + (volgendeOpenbaar ? '' : ' disabled') + '>Volgende →</button>' + (UI.viewer ? viewerRefresh : '<span class="admin-desktop-only">' + beheerKnoppen + '</span>');
+  const navigatie = (!UI.viewer ? '<button class="btn mm-launch" data-act="match-mode">Wedstrijdmodus</button>' : '') + '<button class="btn sec sm" data-act="dag-nav" data-d="-1"' + (vorige ? '' : ' disabled') + '>← Vorige</button><button class="btn sec sm" data-act="dag-nav" data-d="1"' + (volgendeOpenbaar ? '' : ' disabled') + '>Volgende →</button>' + (UI.viewer ? viewerRefresh : '<span class="admin-desktop-only">' + beheerKnoppen + '</span>' + printKnop);
   const titelBlok = UI.viewer ? '<div class="stack"><div class="public-dag-datum">' + esc(P.datumLang(d.datum)) + '</div><div class="public-dag-ronde">' + esc(rondeNaam(key)) + ' · ' + esc(s.tekst) + '</div></div>' : '<div class="stack"><div class="row"><h2>' + esc(rondePoule(key, nr)) + '</h2><span class="chip ' + s.cls + '">' + esc(s.tekst) + '</span></div><div class="muted">' + esc(ondertitel) + '</div></div>';
   const kop = '<div class="sect admin-day-top ' + (UI.viewer ? 'public-dag-kop' : '') + '"><div class="body"><div class="row between">' + titelBlok +
     '<div class="row noprint' + (UI.viewer ? ' public-dag-controls' : '') + '">' + navigatie + '</div></div></div></div>';
@@ -4899,6 +5003,128 @@ function dagDetailHtml(key, nr) {
   const verslagen = verslagBlokHtml('poule', key, nr) + verslagBlokHtml('weekend', key, nr);
   return '<div class="stack-l dag-detail-stack' + (!UI.viewer ? ' admin-mobile-day' : '') + '">' + kop + waarschuw + '<div class="admin-pre-playoffs">' + vorigePlayoffsHtml(key, p) + '</div>' + '<div class="printtitle"><h2>' + esc(T.naam) + ' – ' + esc(rondePoule(key, nr)) + ' – ' + esc(P.datumLang(d.datum)) + ' – ' + esc(locNaam(dagLocatie(key, nr))) + '</h2></div><div class="cols">' + links + rechts + '</div>' + (playoffs ? '<div class="playoff-fullwidth">' + playoffs + '</div>' : '') + (UI.viewer ? brVoetnoot() : '') + verslagen + '</div>';
 }
+
+const KARROESEL_PRINT_LINK = 'https://tinyurl.com/pooltoernooi035';
+// Vectorweergave van de gedeelde kijklink, met vier lege modules rondom.
+const KARROESEL_PRINT_QR = [
+  '11111110011100011111101111111',
+  '10000010011000000100101000001',
+  '10111010111110101001101011101',
+  '10111010110000000101001011101',
+  '10111010101111110111101011101',
+  '10000010101101111000001000001',
+  '11111110101010101010101111111',
+  '00000000110011011010000000000',
+  '10111110010010111100101111100',
+  '10110101010110000001101110001',
+  '11011011000100011000100110000',
+  '11111001011100100011100001010',
+  '00010010010010011101000101100',
+  '00010100001101100111001110001',
+  '11111010101111110100110001100',
+  '10100100001011010000111100010',
+  '01001010100100111101000001100',
+  '11011100101100000011111110101',
+  '10001011010110011000101110100',
+  '10010000000110110001110000010',
+  '10110110101100000101111110111',
+  '00000000100001101000100011111',
+  '11111110000011111111101011100',
+  '10000010110011001011100010001',
+  '10111010101110100100111110110',
+  '10111010100010001111110001111',
+  '10111010111101111100011111110',
+  '10000010010111001010101011010',
+  '11111110110111000101011111100'
+];
+
+function printSpeeldagKijklink(locatie) {
+  const kijklink = publiekeToernooiUrl(T.id, T);
+  const karroesel = !testSlot.isTest(T) && !T.test &&
+    (kijklink === KARROESEL_PRINT_LINK || /karroesel/i.test(T.naam + ' ' + locatie));
+  const link = karroesel ? KARROESEL_PRINT_LINK : kijklink;
+  let qr = '';
+  if (karroesel) {
+    const maat = KARROESEL_PRINT_QR.length + 8;
+    const pad = KARROESEL_PRINT_QR.flatMap((rij, y) => Array.from(rij, (module, x) =>
+      module === '1' ? 'M' + (x + 4) + ' ' + (y + 4) + 'h1v1h-1z' : ''
+    )).join('');
+    qr = '<svg xmlns="http://www.w3.org/2000/svg" aria-label="QR-code voor Pool Live Karroesel" role="img" viewBox="0 0 ' +
+      maat + ' ' + maat + '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="white"/><path d="' + pad + '"/></svg>';
+  }
+  return '<a class="pd-kijklink" href="' + esc(link) + '">' + qr + '<span><b>Pool Live Kijken</b><br>' +
+    esc(link.replace(/^https:\/\//, '')) + '</span></a>';
+}
+
+function printSpeeldagVak(ingevuld) {
+  return '<span class="pd-vak">' + (ingevuld ? '/' : '') + '</span>';
+}
+
+function printSpeeldagRij(nr, breekt, tegen, winstLinks, winstRechts) {
+  return '<tr class="pd-wedstrijd"><td class="pd-nummer">' + esc(nr) + '</td><td>' + esc(breekt) +
+    '</td><td class="pd-markering">' + printSpeeldagVak(winstLinks) + '</td><td>' + esc(tegen) +
+    '</td><td class="pd-markering">' + printSpeeldagVak(winstRechts) + '</td></tr>';
+}
+
+function printSpeeldagTabel(rijen, bijschrift = '') {
+  return '<table' + (bijschrift ? ' class="pd-playoff"><caption>' + esc(bijschrift) + '</caption>' : '>') +
+    '<colgroup><col class="pd-nr"><col><col class="pd-match-winst"><col><col class="pd-match-winst"></colgroup>' +
+    '<thead><tr><th class="pd-nummer">Nr.</th><th>Breekt</th><th class="pd-markering">Win</th>' +
+    '<th>Tegenstander</th><th class="pd-markering">Win</th></tr></thead><tbody>' + rijen + '</tbody></table>';
+}
+
+function printSpeeldagPlayoffs(dag, selector, titel) {
+  // Volg de kaarten van deze speeldag, ook als Beheer een uitgestelde play-off toont.
+  const tabellen = $$(selector + ' .playoff-block', dag).map(blok => {
+    const rijen = $$('.game:not(.skip)', blok).map(rij => {
+      const beide = $$('.pl', rij);
+      return printSpeeldagRij($('.gnr', rij)?.textContent || '',
+        $('.nm', beide[0]).textContent, $('.nm', beide[1]).textContent,
+        beide[0].classList.contains('win'), beide[1].classList.contains('win'));
+    }).join('');
+    return rijen ? printSpeeldagTabel(rijen, $('h3', blok).textContent) : '';
+  }).join('');
+  return tabellen ? '<h2 class="pd-playoffkop">' + titel + '</h2>' + tabellen : '';
+}
+
+function printSpeeldag(knop) {
+  if (UI.viewer) return;
+  const key = knop.dataset.key, nr = Number(knop.dataset.nr);
+  const dag = P.planDag(T, key, nr), poule = P.zoekPoule(T, key, nr);
+  const dagBeheer = knop.closest('.dag-detail-stack'), blad = $('#print-speeldag');
+  if (!dag || !poule || !dagBeheer || !blad) return;
+
+  const locatie = locNaam(dagLocatie(key, nr));
+  const pauze = P.pauzeIndex(T, poule);
+  const programma = poule.schema.map(g => printSpeeldagRij(g.nr, spelerNaam(g.a), spelerNaam(g.b), g.w === g.a, g.w === g.b) +
+    (g.nr === pauze ? '<tr class="pd-pauze"><th colspan="5">Pauze</th></tr>' : '')).join('');
+  const stand = P.standPoule(T, poule).map(r => {
+    const vakjes = aantal => Array.from({length: r.totaal}, (_, i) => printSpeeldagVak(i < aantal)).join('');
+    return '<tr><td>' + esc(spelerNaam(r.id)) + '</td><td class="pd-turf">' + vakjes(r.gespeeld) +
+      '</td><td class="pd-turf">' + vakjes(r.punten) + '</td></tr>';
+  }).join('');
+  blad.innerHTML = '<header class="pd-kop"><div><h1>' + esc(T.naam) + '</h1><p>' + esc(rondePoule(key, nr)) +
+    '</p></div><div class="pd-datum">' + esc(P.datumLang(dag.datum)) + (locatie ? '<br>' + esc(locatie) : '') +
+    '</div></header><div class="pd-kolommen"><section><h2>Wedstrijdprogramma</h2>' + printSpeeldagTabel(programma) +
+    '<p class="pd-uitleg">Kruis de winnaar aan bij elke wedstrijd.</p></section><section><h2>Stand</h2>' +
+    '<table><colgroup><col><col class="pd-score"><col class="pd-score"></colgroup><thead><tr><th>Speler / koppel</th>' +
+    '<th class="pd-turf">Gespeeld</th><th class="pd-turf">Winstpunten</th></tr></thead><tbody>' + stand + '</tbody></table>' +
+    '<p class="pd-uitleg">Turf bij beide spelers één partij en bij de winnaar één punt.</p>' +
+    printSpeeldagKijklink(locatie) + printSpeeldagPlayoffs(dagBeheer, '.admin-pre-playoffs', 'Play-offs vooraf') +
+    printSpeeldagPlayoffs(dagBeheer, '.playoff-fullwidth', 'Play-offs na de poule') + '</section></div>';
+
+  document.body.classList.add('print-speeldag');
+  // Houd bij langere schema's en namen de volledige inhoud binnen de printermarges.
+  const maxHoogte = 190 * 96 / 25.4;
+  blad.style.setProperty('--pd-zoom', Math.min(1, maxHoogte / blad.getBoundingClientRect().height));
+  window.addEventListener('afterprint', () => {
+    document.body.classList.remove('print-speeldag');
+    blad.style.removeProperty('--pd-zoom');
+    blad.replaceChildren();
+  }, { once: true });
+  window.print();
+}
+
 function pasPubliekeStandToe(remote, melding) {
   if (!remote || !remote.id || !T || remote.id !== T.id) return false;
   const huidigeTab = UI.tab;
@@ -5977,6 +6203,10 @@ ADMIN_FAQ.splice(6,0,{title:'Wedstrijdmodus · volgorde wisselen',items:[
  ['Waar staat een overgeslagen wedstrijd?','Op mobiel blijft de open partij onder Programma. Alleen de gespeelde partij krijgt een uitslag. Herstel je die uitslag, dan staan beide partijen weer onder Programma. De wedstrijdnummers blijven gelijk.'],
  ['Wanneer staat Nu spelen in beeld?','Bij twee open reguliere wedstrijden in het actieve blok. Je kunt geen wedstrijd van na de pauze naar voren halen. Na afloop of eerder beëindigen van de pauze kun je binnen het tweede blok weer voorrang geven. Tijdens een play-off blijft de volgorde vast.']
 ]});
+ADMIN_FAQ.unshift({title:'Speeldag afdrukken',items:[
+ ['Hoe print ik een back-up van een speeldag?','Open een gelote speeldag in gewoon Beheer en kies Print programma (A4). Het is één liggende pagina met de reguliere wedstrijden, pauze, bekende play-offs en een turfstand. Bij Karroesel staat ook de QR-code voor Kijken op het blad.'],
+ ['Hoe houd ik de stand op papier bij?','Kruis de winnaar aan bij de wedstrijd. Turf bij Gespeeld voor beide spelers één vakje en bij Winstpunten één vakje voor de winnaar. De al ingevoerde uitslagen en bijbehorende turven zijn vooraf ingevuld. Play-offs tellen apart.']
+]});
 ADMIN_FAQ.unshift({title:'Livestream op mobiel',items:[
  ['Hoe stel ik een livestream in voor een toernooi?','Open het juiste openbare toernooi. Ga naar Instellingen → Toernooi → Livestream op mobiel. Plak de link naar de openbare YouTube-uitzending en tik buiten het veld om op te slaan. De knop Livestream verschijnt op mobiel zodra de wijziging online is gesynchroniseerd.'],
  ['Hoe bereid ik een mobiele YouTube-livestream voor?','Plan de uitzending in de YouTube-app via + → Live en zet de zichtbaarheid op Openbaar. Kopieer de link via Delen voordat je live gaat. Iemand anders kan filmen en jou de link sturen. In Pool Live plakt een beheerder de link bij het juiste toernooi.'],
@@ -6003,6 +6233,7 @@ function adminFaq(){
 }
 const ADMIN_CATALOG_KEY='pooltoernooi.admin.catalog.v1';
 const ADMIN_CHANGELOG=[
+['2027-01-01','In Beheer kun je per gelote speeldag het programma op één liggende A4 printen. Het blad toont de pauze, bekende play-offs, invulvakjes voor winnaars en een turfstand met de actuele gespeelde wedstrijden en winstpunten. Bij Karroesel staat de QR-code voor Kijken erbij.'],
 ['2026-12-31','Bij drie gelijke spelers op plaats 1 t/m 3 stopt de play-off om twee doorgangsplekken zodra beide doorgangers vaststaan. Open partijen die de doorgang niet meer kunnen veranderen, vervallen.'],
 ['2026-12-31','In BMW krijg je na de laatste wedstrijd vóór de pauze de tussenstand. Kies Start pauze voor direct beginnen, of wacht 20 seconden tot de pauze automatisch begint.'],
 ['2026-12-25','Stel per openbaar toernooi een YouTube-livestream in via Instellingen → Toernooi → Livestream op mobiel. In Kijken kunnen toeschouwers op hun telefoon schakelen tussen de livestream en de wedstrijden. De uitleg staat bij Hulp & FAQ onder Livestream op mobiel.'],
@@ -6435,6 +6666,7 @@ const ACT = {
   scorebord() { UI.scorebord = true; render(); },
   'scorebord-venster'() { openScorebordVenster(); },
   'scorebord-uit'() { UI.scorebord = false; render(); },
+  'print-speeldag'(knop) { printSpeeldag(knop); },
   print() {
     const loting = UI.tab === 'loting' && !!document.getElementById('lotkaarten');
     const sheet=document.getElementById('print-overview');
