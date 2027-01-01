@@ -7,7 +7,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
 <!-- Verhoog de versie bij elke publicatie van Kijken. Gebruik JJJJ.MM.DD.NN. -->
-<meta name="pool-release" content="2026.12.31.03">
+<meta name="pool-release" content="2027.01.01.01">
+<!-- Changelog en functieregister 2027.01.01.01 · mobiel standaardtabblad.
+     Op de dag vóór de eerste speeldag opent Kijken direct met Standen/Speeldag.
+     De tijdelijke loting-preview blijft alleen actief vóór die vooravond.
+     Bron 2026.12.31.03 SHA256 dea0b5b3b05a19f2a195492f1b3093a1b1e4b8f709f11beaa7827158c9990b55 -->
 <!-- Changelog en functieregister 2026.12.31.03 · fitTvMatchRows.
      Play-offpartijen op tv gebruiken de rijmaat en typografie van een regulier wedstrijdblok.
      Bron 2026.12.31.02 SHA256 92bdc10374d187f2b3bfbf4b93480c4bf5d9a578d43f075d20997e39c4161af7 -->
@@ -4771,8 +4775,8 @@ async function poolLiveOpen(id, wijzigUrl, handmatig=true){
     UI.viewer=true;UI.combined=true;poolLiveMenuOpen=false;UI.tab='dag';UI.dag=null;UI.stand=null;UI.scorebord=false;UI.lotingPreview=false;
     UI.dagLijst=!mobielWeergave();
     migreerNaLaden();UI.locEdit=T.locatieId;
-    // Automatische keuze op mobiel opent ook op de vooravond de loting van een volgend toernooi.
-    if(!handmatig&&mobielWeergave()&&T.plan.dagen?.length&&alleDagen()[0].datum>poolLiveVandaag())UI.lotingPreview=true;
+    // Automatische keuze op mobiel opent alleen vóór de vooravond de loting van een volgend toernooi.
+    if(!handmatig&&mobielWeergave()&&T.plan.dagen?.length&&poolLiveVoorStart())UI.lotingPreview=true;
     if(poolLiveVoorStart()||UI.lotingPreview)UI.tab='standen';
     const d=publiekeActueleSpeeldag()||actueleSpeeldag();
     if(d)UI.dag={key:d.ronde,nr:d.poule};
