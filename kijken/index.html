@@ -7,7 +7,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=3, user-scalable=yes">
 <title>POOL LIVE – Toeschouwers</title>
 <!-- Verhoog de versie bij elke publicatie van Kijken. Gebruik JJJJ.MM.DD.NN. -->
-<meta name="pool-release" content="2027.01.01.03">
+<meta name="pool-release" content="2027.01.02.01">
+<!-- Changelog en functieregister 2027.01.02.01 · mobiel kijken.
+     De extra livekaart bovenaan is verwijderd. Mobiel toont countdown, stand en wedstrijdlijst.
+     TV, LG-modus en Beheer zijn ongewijzigd. -->
 <!-- Changelog en functieregister 2027.01.01.03 · TV_BROWSER_LG, poolLiveStart, poolLiveFout, Firebase-adapter.
      Via de aparte LG-tv-link opent de editie direct met Firestore-long-polling.
      Bron 2027.01.01.02 SHA256 2dad6913b18029828de79e04b19cecdbc1763d6cae94af4e097e286dfc4c9571 -->
@@ -6354,12 +6357,11 @@ function mobielDag({key,nr,p,s,d,vorige,volgendeOpenbaar,actief,playoffs,wachtPh
  const stand='<div class="sect m-ranking"><header><h3>'+(klaar?'Eindstand':gespeeld?'Tussenstand':'Stand')+'</h3><span>'+gespeeld+' van '+p.schema.length+' gespeeld</span></header><div class="m-scroll">'+standHtml(key,p,false,true)+'</div></div>';
  const po=playoffs?'<div class="playoff-fullwidth">'+vroegePlayoffUitslagHtml(p)+playoffs+'</div>':'';
  const vandaag=poolLiveVandaag(),speeldag=d.datum===vandaag;
- const toonKaart=klaar||(!earlyPlayoff&&speeldag);
- // De eerdere openingsdag heeft wel een vaste stand, maar geen livekaart of live-accent.
+ // Mobiel toont countdown, stand en wedstrijdlijst zonder extra livekaart.
  const eerderOpen=d.datum<vandaag&&!klaar&&s.code!=='klaar'&&!earlyPlayoff&&volgendeSpeeldag()===d;
  if(!speeldag||earlyPlayoff||klaar)actief=null;
  const standModus=eerderOpen?' m-open-dag':!klaar&&actief&&s.code!=='klaar'&&!earlyPlayoff?' m-running':'';
- return '<div data-vandaag="'+vandaag+'" class="m-day'+(earlyPlayoff?' viewer-early-playoff':'')+'">'+nav+(d.datum>=vandaag?countdownHtml():'')+(toonKaart?mobielKaart(key,p,s,actief):'')+
+ return '<div data-vandaag="'+vandaag+'" class="m-day'+(earlyPlayoff?' viewer-early-playoff':'')+'">'+nav+(d.datum>=vandaag?countdownHtml():'')+
  (wachtPh?'<div class="viewer-playoff-mobile">'+vorigePlayoffsHtml(key,p)+'</div>':'')+
  '<div class="viewer-day-cols'+standModus+'"><div>'+(!klaar?po:'')+mobielSchema(p,actief)+(ref?'<div class="referee-day">Scheidsrechter(s) · '+esc(ref)+'</div>':'')+(klaar?po:'')+'</div><div class="m-holder">'+stand+'</div></div>'+verslagen+'</div>';
 }
